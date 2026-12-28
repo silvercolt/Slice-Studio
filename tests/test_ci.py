@@ -72,7 +72,11 @@ def test_smtp_verifies_hostname(monkeypatch, tmp_path):
     )
 
 
-def test_assignment_disallows_options(monkeypatch):
+def test_assignment_disallows_options(monkeypatch, tmp_path):
+    monkeypatch.setattr(app, "ROOT", tmp_path)
+    folder = tmp_path / "library"
+    folder.mkdir()
+    (folder / "PLA-1.json").write_text("{}")
     cli = MagicMock(return_value="ok")
     monkeypatch.setattr(app, "run", cli)
     client = app.app.test_client()
@@ -86,6 +90,7 @@ def test_assignment_disallows_options(monkeypatch):
         )
 
     assert assign("--stage").status_code == 400
+    assert assign("unknown").status_code == 400
     cli.assert_not_called()
     assert assign("PLA-1").status_code == 200
     cli.assert_called_once_with(["--assign=PLA-1", "--slot", "1"])

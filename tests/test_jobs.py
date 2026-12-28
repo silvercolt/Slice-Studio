@@ -115,6 +115,30 @@ def test_changed_model(model):
         previews91.attach(model, (model / "output.gcode").read_bytes())
 
 
+def test_history_snapshot_is_bound_to_run(model, monkeypatch):
+    root = model.parent.parent
+    row = dict(job_id="12", filename="sample.gcode", start_time=10)
+    token = jobs91.identity(row)
+    (root / "dashboard/v61").mkdir(parents=True)
+    retain(root / "dashboard/v61", dict(job=token, at=1), b"image")
+    a = Flask("history")
+    a.view_functions["history"] = lambda: []
+    monkeypatch.setattr(jobs91.review, "history", lambda: ([row], {}))
+    monkeypatch.setattr(jobs91.review, "candidate", lambda *_: None)
+    monkeypatch.setattr(jobs91.review, "press", lambda _: {})
+    monkeypatch.setattr(tracking67, "info", lambda _: None)
+    monkeypatch.setattr(
+        jobs91.runs,
+        "summary",
+        lambda _: dict(id="12", name="sample", status="completed", at=50, start=10, duration=40),
+    )
+    jobs91.install(a, root, lambda _: model, app.summary, threading.Lock(), lambda _: None)
+    client = a.test_client()
+    assert client.get("/api/jobs91/frame/" + token).data == b"image"
+    assert client.get("/api/jobs91/frame/" + ("d" * 64)).status_code == 404
+    assert client.get("/api/jobs91/thumb/" + token).status_code == 404
+
+
 def test_restage_and_delete(model, monkeypatch):
     root = model.parent.parent
     calls = []

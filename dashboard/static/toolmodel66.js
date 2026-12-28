@@ -143,5 +143,5 @@ export function mountToolmodel(host,buffer){
   }catch{label.textContent='3D preview unavailable'}
  }
  timer=setTimeout(batch,0);
- return ()=>{dead=true;clearTimeout(timer);observer?.disconnect();controls?.dispose();wrap._release?.();geo?.dispose();mat?.dispose();renderer?.dispose();renderer?.forceContextLoss();wrap.remove();host.style.position=prev};
+ return ()=>{dead=true;clearTimeout(timer);observer?.disconnect();controls?.dispose();wrap._release?.();geo?.dispose();mat?.dispose();renderer?.dispose();renderer?.forceContextLoss();wrap.remove();host.style.position=prev;};
 }

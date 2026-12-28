@@ -244,7 +244,15 @@ def handle(action):
                 and data["slot"] in range(1, 5)
                 and re.fullmatch("[A-Za-z0-9_][A-Za-z0-9_-]{0,59}", data["key"])
             )
-            return jsonify(result=run(["--assign=" + data["key"], "--slot", str(data["slot"])]))
+            profiles = {
+                p.stem: p.stem
+                for p in (ROOT / "library").glob("*.json")
+                if p.is_file() and not p.is_symlink()
+            }
+            check(data["key"] in profiles, "Unknown profile")
+            selected = profiles[data["key"]]
+            slot_arg = {1: "1", 2: "2", 3: "3", 4: "4"}[data["slot"]]
+            return jsonify(result=run(["--assign=" + selected, "--slot", slot_arg]))
         if action == "save":
             check(data["material"] in ["PLA", "PETG"] and type(data["color"]) is int)
             brand = data["brand"].strip()

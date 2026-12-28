@@ -6,7 +6,7 @@ RUN python -m pip wheel --no-cache-dir --wheel-dir /wheels -r /build/requirement
 FROM python:3.12-slim
 RUN apt-get update && apt-get install -y --no-install-recommends libjpeg62-turbo zlib1g && rm -rf /var/lib/apt/lists/*
 COPY --from=wheels /wheels /wheels
-RUN python -m pip install --no-cache-dir --no-index /wheels/*.whl && python -m pip check && rm -rf /wheels
+RUN python -m pip install --only-binary :all: --no-cache-dir --no-index /wheels/*.whl && python -m pip check && rm -rf /wheels
 
 WORKDIR /app
 

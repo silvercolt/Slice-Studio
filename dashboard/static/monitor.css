@@ -110,7 +110,7 @@
  .qr66 .qrow{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
  .qr66 .qctrl{display:flex;align-items:center;gap:10px;margin:8px 0}
  .qr66 canvas{display:block;width:min(100%,440px);height:auto;aspect-ratio:1;margin:10px auto;border-radius:10px;background:#f1efe6;position:static}
- .qr66 button{cursor:pointer;min-height:34px;min-width:36px;padding:6px 10px;line-height:1.2;border-radius:9px;border:1px solid #c3cfc2;background:#fff;color:#2c493d;font:600 13px system-ui;white-space:normal;width:auto}
+ .qr66 button{cursor:pointer;min-height:34px;min-width:36px;padding:6px 10px;border-radius:9px;border:1px solid #c3cfc2;background:#fff;color:#2c493d;font:600 13px/1.2 system-ui;white-space:normal;width:auto}
  .qr66 button[aria-pressed=true]{background:#305544;color:#fff}.qr66 button:disabled{opacity:.4;cursor:default}
  .qr66 input[type=range]{min-width:0;width:100%;flex:1;margin:0;accent-color:#436a54;padding:0;border:0;box-shadow:none;height:32px}
  .qr66 .qkey{display:flex;gap:5px 14px;flex-wrap:wrap;font-size:12px}.qr66 .qkey i{display:inline-block;width:9px;height:9px;border-radius:3px;margin-right:5px}
