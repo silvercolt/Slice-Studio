@@ -1,7 +1,5 @@
-import hmac
 import ipaddress
 import os
-import secrets
 import sys
 import threading
 import time
@@ -37,12 +35,9 @@ before[before.index(studio.auth)] = verify_origin
 secret = (HERE / "login.hash").read_text().strip()
 attempts = {}
 lock = threading.Lock()
-last_good = None
-salt = secrets.token_bytes(32)
 
 
 def authenticate(addr, auth):
-    global last_good
     if (
         not auth
         or auth.type.lower() != "basic"
@@ -51,10 +46,7 @@ def authenticate(addr, auth):
         or len(auth.password) > 200
     ):
         return False
-    token = hmac.digest(salt, auth.password.encode(), "sha256")
     with lock:
-        if last_good and hmac.compare_digest(token, last_good):
-            return True
         now = time.monotonic()
         q = attempts.setdefault(addr, deque())
         while q and q[0] < now - 60:
@@ -62,7 +54,6 @@ def authenticate(addr, auth):
         if len(q) >= 8:
             return False
         if check_password_hash(secret, auth.password):
-            last_good = token
             q.clear()
             return True
         q.append(now)

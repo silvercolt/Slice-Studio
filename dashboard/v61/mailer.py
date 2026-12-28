@@ -12,7 +12,23 @@ import studio_config as config
 DIR = Path(__file__).resolve().parent
 ACCOUNT = config.EMAIL
 URL = "https://" + config.HOST + "/?monitor"
-FILE = DIR / "smtp.secret"
+
+
+def credential():
+    folder = os.environ.get("CREDENTIALS_DIRECTORY")
+    if not folder or not Path(folder).is_absolute():
+        return None
+    path = Path(folder) / "studio-smtp"
+    if path.is_symlink() or not path.is_file() or path.stat().st_mode & 0o077:
+        return None
+    return path
+
+
+def password_from_service():
+    path = credential()
+    if path is None:
+        raise RuntimeError("Configure a private studio-smtp service credential.")
+    return path.read_text().strip()
 
 
 def send(subject, body, password=None, photo=None, event=None):
@@ -44,10 +60,11 @@ def send(subject, body, password=None, photo=None, event=None):
                 disposition="inline",
                 filename="plus4.jpg",
             )
-    with smtplib.SMTP_SSL(
-        "smtp.gmail.com", 465, timeout=14, context=ssl.create_default_context()
-    ) as c:
-        c.login(ACCOUNT, password or FILE.read_text().strip())
+    context = ssl.create_default_context()
+    context.check_hostname = True
+    context.verify_mode = ssl.CERT_REQUIRED
+    with smtplib.SMTP_SSL("smtp.gmail.com", 465, timeout=14, context=context) as c:
+        c.login(ACCOUNT, password or password_from_service())
         c.send_message(msg)
 
 
@@ -55,8 +72,8 @@ if __name__ == "__main__":
     os.umask(0o077)
     if not sys.stdin.isatty():
         sys.exit("Interactive terminal required")
-    if FILE.exists():
-        sys.exit("Already configured. No additional test sent.")
+    if not ACCOUNT:
+        sys.exit("Set STUDIO_EMAIL before testing.")
     print("Slice Studio alerts: " + ACCOUNT)
     print("Use only a dedicated Google app password. Enter nothing to exit.")
     while True:
@@ -77,8 +94,6 @@ if __name__ == "__main__":
             continue
         except Exception as e:
             sys.exit("Delivery uncertain: " + type(e).__name__ + ". Check inbox before retrying.")
-        with FILE.open("x") as f:
-            f.write(pw)
-        print("Gmail accepted the test email. Setup complete.")
+        print("Gmail accepted the test. No password was saved.")
         (DIR / "smtp-tested").write_text(str(int(time.time())))
         break

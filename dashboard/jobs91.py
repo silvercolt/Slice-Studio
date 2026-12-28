@@ -32,8 +32,15 @@ def identity(x):
     ).hexdigest()
 
 
+def record_key(key):
+    if not isinstance(key, str) or not re.fullmatch(r"[a-f0-9]{32}|s?[a-f0-9]{64}", key):
+        abort(404)
+    prefix = "s" if key.startswith("s") else ""
+    return prefix + bytes.fromhex(key.removeprefix("s")).hex()
+
+
 def archived(root, key):
-    return (root / "deleted91" / key).is_file()
+    return (root / "deleted91" / record_key(key)).is_file()
 
 
 def origin(p):
@@ -212,7 +219,7 @@ def install(app, root, job, summary, guard, run):
 
     @app.get("/api/jobs91/frame/<token>")
     def frame91(token):
-        history_row(token)
+        token = identity(history_row(token))
         return send_file(root / "dashboard/v61/runs91" / (token + ".jpg"), mimetype="image/jpeg")
 
     @app.get("/api/jobs91/thumb/<key>")
@@ -248,7 +255,7 @@ def install(app, root, job, summary, guard, run):
                     return send_file(io.BytesIO(data), mimetype="image/png")
             except OSError:
                 continue
-        abort(404)
+        return abort(404)
 
     @app.post("/api/jobs91/<key>/<action>")
     def change91(key, action):
@@ -256,6 +263,7 @@ def install(app, root, job, summary, guard, run):
             r"[a-f0-9]{32}|s?[a-f0-9]{64}", key
         ):
             abort(404)
+        key = record_key(key)
         a = request.get_json()
         if not isinstance(a, dict) or a.get("confirmed") is not True:
             abort(400)
@@ -333,6 +341,6 @@ def install(app, root, job, summary, guard, run):
                         raise
             return jsonify(id=target.name)
         except (ValueError, KeyError) as exc:
-            abort(409, str(exc)[:180])
+            return abort(409, str(exc)[:180])
         finally:
             guard.release()
