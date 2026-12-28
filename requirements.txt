@@ -1,6 +1,6 @@
 Flask>=3.1,<4
 waitress>=3,<4
-gunicorn>=23
+gunicorn>=27.0.1
 cryptography>=45
 requests>=2.32
 pywebpush>=2,<3
