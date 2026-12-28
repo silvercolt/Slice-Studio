@@ -203,10 +203,10 @@ async function openFile(f){
 }
 import {mountToolpath} from './pathreview66.js?v=88'
 import {mountToolmodel} from './toolmodel66.js'
-let clean66,model66,auto66=true,showing66='',serial66=0,request66=0,history66=[],filter66='all'
+let clean66,model66,auto66=true,showing66='',serial66=0,request66=0
 const stageButton66=$('latest66'),panel66=$('result')
 const original66=$('studio').querySelector('.layout')
-const labelled66=(j)=>j.name.replace(/\.stl$/i,'')
+
 const direct66=new URLSearchParams(location.search).get('review')
 function clear66(){
  serial66++
@@ -1227,7 +1227,7 @@ function history65(rows){
  if(list.dataset.rev===rev)return
  list.dataset.rev=rev
  list.innerHTML=rows.map((j,i)=>{
- const name=/^(?:[A-Za-z0-9][A-Za-z0-9-]{0,55}__)?mcp-[a-f0-9]{32}-plus4-s([1-4]).+\.gcode$/.exec(j.name)
+
  const label=title67(j.name)
  return '<button type="button" class="mitem run65" data-row="'+i+'"><span>'+fmt(label||'Unknown file')+'<small>#'+fmt(j.id)+' · '+mdate(j.at)+'</small></span><b>'+fmt(j.status)+' ›<small>'+time65(j.total??j.duration)+'</small></b></button>'
  }).join('')||'<p>No history available.</p>'
@@ -1268,7 +1268,7 @@ async function open65(j){
    const past=await api('past66')
    const item=past.find(j=>j.printed===r.id&&String(j.at)===String(r.at))
    if(!item){link.textContent='Original file unavailable';return}
-   if(item.unavailable){d.close();await tab('history');$('search66').value=String(item.printed);$('filter66').value=filter66='past';drawJobs66();return}
+   if(item.unavailable){d.close();await tab('history');$('search66').value=String(item.printed);$('filter66').value='past';drawJobs66();return}
    d.close()
    if(item.raw)await raw66(item);else await openJob66(item)
   }finally{link.disabled=false}

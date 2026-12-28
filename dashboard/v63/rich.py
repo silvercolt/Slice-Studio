@@ -1,3 +1,4 @@
+import logging
 import html
 import json
 import math
@@ -68,7 +69,7 @@ def model(name):
         if size:
             rows.append(size)
     except Exception:
-        pass
+        logging.debug("Model dimensions unavailable")
     rows.append(f"{spool['brand']} {spool['product']} · Slot {spool['slot']}")
     rows.append(f"Nozzle {spool['nozzle']} °C · Bed {spool['bed']} °C · {spool['plate']}")
     with (p / "output.gcode").open("rb") as f:
