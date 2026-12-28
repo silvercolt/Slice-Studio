@@ -1,0 +1,99 @@
+name: slice-studio
+x-dashboard: &dashboard
+  image: slice-studio-dashboard:local
+  user: "${STUDIO_UID:?Use bash studio}:${STUDIO_GID:?Use bash studio}"
+  working_dir: ${STUDIO_ROOT}
+  read_only: true
+  tmpfs: ["/tmp:rw,nosuid,nodev,size=256m"]
+  cap_drop: [ALL]
+  security_opt: [no-new-privileges:true]
+
+services:
+  local:
+    <<: *dashboard
+    build:
+      context: .
+      dockerfile: deploy/Dockerfile
+    network_mode: host
+    stdin_open: true
+    volumes:
+      - "${STUDIO_ROOT}:${STUDIO_ROOT}"
+    command: ["python", "dashboard/app.py"]
+
+  lan:
+    <<: *dashboard
+    profiles: [printer]
+    network_mode: host
+    group_add: ["${SOCKET_GID:-65534}"]
+    environment:
+      STUDIO_HOST: ${STUDIO_HOST:-127.0.0.1:8766}
+      STUDIO_USER: ${STUDIO_USER:-operator}
+      STUDIO_NETWORK: ${STUDIO_NETWORK:-127.0.0.0/8}
+      STUDIO_EMAIL: ${STUDIO_EMAIL:-}
+      STUDIO_VISION: ${STUDIO_VISION:-0}
+      STUDIO_DETECTOR: ${STUDIO_DETECTOR:-slice-studio-vision:local}
+      MOONRAKER_URL: ${MOONRAKER_URL:-http://127.0.0.1:7125}
+      CAMERA_BASE: ${CAMERA_BASE:-http://127.0.0.1:10088}
+      PYTHONPATH: ${STUDIO_ROOT}
+    volumes:
+      - "${STUDIO_ROOT}:${STUDIO_ROOT}"
+      - /var/run/docker.sock:/var/run/docker.sock
+      - /var/opt/qidi-mcp/staging:/var/opt/qidi-mcp/staging
+      - type: bind
+        source: ${STUDIO_CERT:-/nonexistent/studio-cert}
+        target: /tls/cert.pem
+        read_only: true
+        bind: {create_host_path: false}
+      - type: bind
+        source: ${STUDIO_KEY:-/nonexistent/studio-key}
+        target: /tls/key.pem
+        read_only: true
+        bind: {create_host_path: false}
+      - /var/opt/slice-studio/engine:/var/opt/slice-studio/engine:ro
+    command:
+      - gunicorn
+      - --chdir=dashboard/lan
+      - --bind=${STUDIO_HOST:-127.0.0.1:8766}
+      - --workers=1
+      - --threads=5
+      - --timeout=960
+      - --graceful-timeout=930
+      - --certfile=/tls/cert.pem
+      - --keyfile=/tls/key.pem
+      - studio_lan:application
+
+  connector:
+    profiles: [printer]
+    container_name: qidi-mcp
+    image: slice-studio-connector:local
+    build:
+      context: .
+      dockerfile: connector/Dockerfile
+    user: "${STUDIO_UID}:${STUDIO_GID}"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    tmpfs:
+      - /tmp:rw,nosuid,nodev
+      - /run/slice-studio:rw,nosuid,nodev,uid=${STUDIO_UID},gid=${STUDIO_GID},mode=0700
+    env_file:
+      - path: connector/calibration/checksums.env
+        required: false
+    environment:
+      MOONRAKER_URL: ${MOONRAKER_URL:-http://127.0.0.1:7125}
+      CAMERA_BASE: ${CAMERA_BASE:-http://127.0.0.1:10088}
+    volumes:
+      - /var/opt/qidi-mcp/staging:/staging:ro
+      - ./connector/calibration/empty.jpg:/app/empty.jpg:ro
+      - ./connector/calibration/chain.rgb:/app/chain.rgb:ro
+      - ./connector/plate74:/app/plate74
+
+  vision:
+    profiles: [images]
+    image: ${STUDIO_DETECTOR:-slice-studio-vision:local}
+    build: dashboard/v61/model
+
+  slicer:
+    profiles: [images]
+    image: slice-studio-qidi:2.7.2.73
+    build: build
