@@ -56,9 +56,12 @@ Open `https://HOST:PORT/` and log in with `STUDIO_USER` and the password you cho
 
 ## 4. Optional verified upload and print approval
 
+The connector and vision containers build Pillow from the [upstream fix](https://github.com/python-pillow/Pillow/pull/10641) for CVE-2026-137940. This temporary development build is pinned by commit and archive checksum. The following host dependency example uses Ubuntu. Use matching Python headers for your virtual environment. Revalidate your camera references before enabling printer controls.
+
 The dashboard calls the local container by the name `qidi-mcp` using Docker exec. It requires an empty-bed reference and an alternate cable-chain pose from the same fixed camera. Inspect the bed in person and obtain two distinct, full-resolution 640 × 480 stills with the bed empty, the same camera framing, a clear lens and consistent light. Do not use stock images, cropped images, or another printer's references. The alternate frame supplies the chain region only. If the camera or printer differs, stop and validate the plate-check geometry before enabling starts.
 
 ```bash
+sudo apt-get install build-essential python3-dev libjpeg-dev zlib1g-dev
 python -m pip install -r connector/requirements.txt
 python connector/calibrate.py /private/empty.jpg /private/alternate.jpg --verified-empty
 install -d -m 0700 connector/plate74

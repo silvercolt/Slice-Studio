@@ -28,6 +28,6 @@ The workflows use GitHub-hosted runners. Keep production connectivity and printe
 
 ## Review policy
 
-Review Bandit low-severity findings and the complexity report even when the blocking checks succeed. Two B108 annotations identify Docker tmpfs mount arguments in the slicers. The paths refer to an isolated container filesystem. Dependency auditing has no advisory allowlist. If it reports a vulnerable version, inspect the affected path and test a patched release before deployment.
+Review Bandit low-severity findings and the complexity report even when the blocking checks succeed. Two B108 annotations identify Docker tmpfs mount arguments in the slicers. The paths refer to an isolated container filesystem. Dependency auditing uses OSV for every resolved package version, including upstream development builds. It has no advisory allowlist. If it reports a vulnerable version, inspect the affected path and test a patched release before deployment.
 
 References include [SonarQube Cloud and GitHub Actions](https://docs.sonarsource.com/sonarqube-cloud/advanced-setup/ci-based-analysis/github-actions-for-sonarcloud), [automatic analysis](https://docs.sonarsource.com/sonarqube-cloud/advanced-setup/automatic-analysis), [CodeQL](https://github.com/github/codeql-action) and the [ZAP baseline](https://www.zaproxy.org/docs/docker/baseline-scan/).

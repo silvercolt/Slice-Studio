@@ -1,4 +1,12 @@
+FROM python:3.12-slim AS wheels
+RUN apt-get update && apt-get install -y --no-install-recommends gcc libc6-dev libjpeg62-turbo-dev zlib1g-dev
+COPY connector/requirements.txt /build/requirements.txt
+RUN python -m pip wheel --no-cache-dir --wheel-dir /wheels -r /build/requirements.txt
+
 FROM python:3.12-slim
+RUN apt-get update && apt-get install -y --no-install-recommends libjpeg62-turbo zlib1g && rm -rf /var/lib/apt/lists/*
+COPY --from=wheels /wheels /wheels
+RUN python -m pip install --no-cache-dir --no-index /wheels/*.whl && python -m pip check && rm -rf /wheels
 
 WORKDIR /app
 
@@ -6,9 +14,7 @@ ENV PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1 \
     QIDI_STAGING_DIR=/staging
 
-COPY connector/requirements.txt /app/requirements.txt
-RUN pip install --no-cache-dir -r /app/requirements.txt \
-    && mkdir -p /staging \
+RUN mkdir -p /staging \
     && chmod 0555 /staging
 
 COPY tracking67.py guard89.py connector/server.py /app/

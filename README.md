@@ -104,10 +104,10 @@ node --experimental-test-coverage --test --test-reporter=lcov tests/jobs.test.mj
 ruff format --check
 ruff check --ignore E402,C901
 ruff check --select C901 --exit-zero
-bandit -r dashboard connector *.py slice -ll
-pip-audit -r requirements.txt
-pip-audit -r connector/requirements.txt
-pip-audit -r dashboard/v61/model/requirements.txt
+bandit -r dashboard connector tools *.py slice -ll
+python tools/audit.py requirements.txt reports/dashboard.json
+python tools/audit.py connector/requirements.txt reports/connector.json
+python tools/audit.py dashboard/v61/model/requirements.txt reports/vision.json
 ```
 
 Tests use synthetic models, isolated job directories and mocked printer history. No printer connection, GitHub PAT or Sonar token is needed. Integration tests on actual hardware remain the operator’s responsibility.
