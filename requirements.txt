@@ -3,6 +3,6 @@ waitress>=3,<4
 gunicorn>=27.0.1
 cryptography>=45
 requests>=2.32
-pywebpush>=2,<3
+pywebpush>=2.5.0,<3
 defusedxml>=0.7.1,<1
 tzdata>=2026.6
