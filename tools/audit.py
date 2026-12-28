@@ -62,4 +62,13 @@ def audit(requirements, output):
 
 
 if __name__ == "__main__":
-    audit(*sys.argv[1:])
+    for requirements, report in (
+        ("requirements.txt", "reports/dashboard.json"),
+        ("connector/requirements.txt", "reports/connector.json"),
+        ("dashboard/v61/model/requirements.txt", "reports/vision.json"),
+    ):
+        if sys.argv[1:] == [requirements, report]:
+            audit(requirements, report)
+            break
+    else:
+        raise SystemExit("Choose a documented requirements and report pair.")

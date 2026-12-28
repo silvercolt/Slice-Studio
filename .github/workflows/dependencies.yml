@@ -29,9 +29,9 @@ jobs:
       - name: Check dashboard and both container dependency sets
         run: |
           failed=0
-          for file in requirements.txt connector/requirements.txt dashboard/v61/model/requirements.txt; do
-            python tools/audit.py "$file" "reports/${file//\//-}.json" || failed=1
-          done
+          python tools/audit.py requirements.txt reports/dashboard.json || failed=1
+          python tools/audit.py connector/requirements.txt reports/connector.json || failed=1
+          python tools/audit.py dashboard/v61/model/requirements.txt reports/vision.json || failed=1
           exit "$failed"
       - name: Check the pinned image library with JPEG and PNG
         run: |

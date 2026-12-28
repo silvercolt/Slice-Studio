@@ -55,8 +55,12 @@ def secure(r):
         {
             "Cache-Control": "no-store",
             "Referrer-Policy": "no-referrer",
+            "Permissions-Policy": "camera=(), microphone=(), geolocation=(), payment=(), usb=()",
+            "Cross-Origin-Embedder-Policy": "require-corp",
+            "Cross-Origin-Resource-Policy": "same-origin",
+            "Cross-Origin-Opener-Policy": "same-origin",
             "X-Content-Type-Options": "nosniff",
-            "Content-Security-Policy": "default-src 'self'; img-src 'self' blob:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'; object-src 'none'",
+            "Content-Security-Policy": "default-src 'self'; img-src 'self' blob:; style-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'; object-src 'none'",
         }
     )
     return r
@@ -238,9 +242,9 @@ def handle(action):
             check(
                 type(data["slot"]) is int
                 and data["slot"] in range(1, 5)
-                and re.fullmatch("[A-Za-z0-9_-]{1,60}", data["key"])
+                and re.fullmatch("[A-Za-z0-9_][A-Za-z0-9_-]{0,59}", data["key"])
             )
-            return jsonify(result=run(["--assign", data["key"], "--slot", str(data["slot"])]))
+            return jsonify(result=run(["--assign=" + data["key"], "--slot", str(data["slot"])]))
         if action == "save":
             check(data["material"] in ["PLA", "PETG"] and type(data["color"]) is int)
             brand = data["brand"].strip()

@@ -1151,7 +1151,10 @@ async def v3b_local_cli():
     print("correct nozzle, actual material and slot, reviewed toolpath and temperatures;")
     print("filament sensor cautions addressed; stay at printer to supervise. Do not arm if unsafe.")
     phrase = "ARM " + a.action.upper()
-    if input("Type " + phrase + " to authorize once for 5 minutes: ") != phrase:
+    if (
+        await v3b_asyncio.to_thread(input, "Type " + phrase + " to authorize once for 5 minutes: ")
+        != phrase
+    ):
         print("Not armed. Existing approval, if any, is unchanged; use revoke to clear it.")
         return
     plate = await v3c_require() if a.action == "start" else None

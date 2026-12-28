@@ -16,6 +16,21 @@ import tracking67
 from v61.archive91 import retain
 
 
+def test_dashboard_policy():
+    client = app.app.test_client()
+    page = client.get("/", base_url=app.ORIGIN)
+    assert page.status_code == 200
+    policy = page.headers["Content-Security-Policy"]
+    assert "form-action 'none'" in policy
+    assert "unsafe-inline" not in policy
+    assert page.headers["Cross-Origin-Embedder-Policy"] == "require-corp"
+    assert "camera=()" in page.headers["Permissions-Policy"]
+    assert b"<style" not in page.data and b" style=" not in page.data
+    for name in ("layout.css", "monitor.css"):
+        css = client.get("/static/" + name, base_url=app.ORIGIN)
+        assert css.status_code == 200 and css.mimetype == "text/css"
+
+
 def test_session_and_origin():
     client = app.app.test_client()
 

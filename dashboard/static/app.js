@@ -2,13 +2,14 @@ import {setup} from './viewer.js?v=88'
 import {installAlerts} from './center79.js'
 const $=id=>document.getElementById(id)
 if(location.protocol==='https:')document.querySelector('footer').firstChild.textContent='Slice Studio  /  v9.1.0'
-const key=location.hash.slice(1)||sessionStorage.getItem('session')||''
+const candidate=location.hash.slice(1)||sessionStorage.getItem('session')||''
+const key=/^[0-9a-f]{64}$/.test(candidate)?candidate:''
 history.replaceState(null,'','/'+location.search)
 sessionStorage.setItem('session',key)
 const fmt=val=>String(val).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;').replaceAll("'","&#39;")
 const color=c=>/^#[a-f0-9]{6}$/i.test(c)?c:'#cccccc'
 const duration=t=>t>=3600?Math.floor(t/3600)+'h '+Math.floor(t%3600/60)+'m':Math.floor(t/60)+'m '+t%60+'s'
-const swatch=c=>'<span class="swatch" style="--color:'+color(c)+'"></span>'
+const swatch=c=>'<svg class="swatch" aria-hidden="true" viewBox="0 0 10 10"><circle cx="5" cy="5" r="5" fill="'+color(c)+'"/></svg>'
 let box,slot,model,job,view,working=false,version=0
 const alerts77=installAlerts(async(action,s)=>{
  if(action==='copy'){
@@ -93,7 +94,7 @@ function save88(blob,name){
 }
 async function select88(parts,n,defaults){
  const d=$('picker88')
- $('colors88').innerHTML=Array.from({length:n},(_,i)=>'<label style="display:block;margin:14px 0">T'+i+' · '+fmt(parts.filter(r=>r.tool===i).map(r=>r.name).join(', '))+'<select style="width:100%" aria-label="T'+i+' slot">'+box.slots.map(s=>'<option value="'+s.slot+'" '+(defaults[i]===s.slot?'selected':'')+'>Slot '+s.slot+' · '+fmt(s.brand+' '+s.product+' '+s.rgb)+' · '+s.nozzle+' °C</option>').join('')+'</select></label>').join('')
+ $('colors88').innerHTML=Array.from({length:n},(_,i)=>'<label class="tool-picker">T'+i+' · '+fmt(parts.filter(r=>r.tool===i).map(r=>r.name).join(', '))+'<select aria-label="T'+i+' slot">'+box.slots.map(s=>'<option value="'+s.slot+'" '+(defaults[i]===s.slot?'selected':'')+'>Slot '+s.slot+' · '+fmt(s.brand+' '+s.product+' '+s.rgb)+' · '+s.nozzle+' °C</option>').join('')+'</select></label>').join('')
  d.returnValue='';d.showModal()
  await new Promise(resolve=>d.addEventListener('close',resolve,{once:true}))
  if(d.returnValue!=='slice')return null
@@ -553,7 +554,7 @@ function controls69(s,lost){
   button.type='button'
   button.className='outline'
   button.textContent=cancel?'Cancel print':'Pause print'
-  if(cancel)button.style.cssText='color:#ffad9c;background:#511f1d;border-color:#ac5248'
+  if(cancel)button.classList.add('cancel-operation')
   button.disabled=busy69
   button.onclick=async()=>{
    if(busy69)return

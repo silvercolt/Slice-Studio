@@ -60,9 +60,10 @@ def send(subject, body, password=None, photo=None, event=None):
                 disposition="inline",
                 filename="plus4.jpg",
             )
-    with smtplib.SMTP_SSL(
-        "smtp.gmail.com", 465, timeout=14, context=ssl.create_default_context()
-    ) as c:
+    context = ssl.create_default_context()
+    context.check_hostname = True
+    context.verify_mode = ssl.CERT_REQUIRED
+    with smtplib.SMTP_SSL("smtp.gmail.com", 465, timeout=14, context=context) as c:
         c.login(ACCOUNT, password or password_from_service())
         c.send_message(msg)
 
