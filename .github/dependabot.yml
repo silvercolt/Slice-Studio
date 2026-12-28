@@ -1,11 +1,23 @@
 version: 2
 updates:
   - package-ecosystem: github-actions
+    groups:
+      actions:
+        patterns: ["*"]
+        update-types: ["minor", "patch"]
     directory: /
     schedule: {interval: weekly}
   - package-ecosystem: pip
+    groups:
+      python:
+        patterns: ["*"]
+        update-types: ["minor", "patch"]
     directories: ["/", "/connector", "/dashboard/v61/model"]
     schedule: {interval: weekly}
   - package-ecosystem: docker
+    groups:
+      containers:
+        patterns: ["*"]
+        update-types: ["minor", "patch"]
     directories: ["/build", "/connector", "/dashboard/v61/model"]
     schedule: {interval: weekly}

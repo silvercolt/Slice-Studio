@@ -1,3 +1,4 @@
+import logging
 import dispatch89
 
 import studio_config as config
@@ -137,6 +138,7 @@ def install(app, root, job, summary, guard):
             m = JOB.fullmatch(tracking.lookup(f.name))
             if m and m[5] == p.name and digest(f) == ref:
                 return f
+        return None
 
     def describe(p, files):
         j = summary(p)
@@ -156,7 +158,7 @@ def install(app, root, job, summary, guard):
                 if j["staged"] and usable(p / "input.stl"):
                     return j
             except Exception:
-                pass
+                logging.debug("No matching source for the staged item")
         t = f.stat().st_mtime
         return dict(id=tag(f), raw=tag(f), staged=True, name=f.name, at=t, stageAt=t)
 
@@ -308,7 +310,7 @@ def install(app, root, job, summary, guard):
                         items.append(dict(j, **old))
                         continue
                 except Exception:
-                    pass
+                    logging.debug("Printer history has no retained matching slice")
             file = candidate(x, names)
             if file:
                 old["raw"] = "r" + str(x["job_id"])
@@ -383,7 +385,7 @@ def install(app, root, job, summary, guard):
             dispatch89.map_confirmed(p, j, a.get("observed"))
             return jsonify(verified=True)
         except (ValueError, KeyError, TypeError, OSError) as exc:
-            abort(409, str(exc)[:170])
+            return abort(409, str(exc)[:170])
         finally:
             guard.release()
 

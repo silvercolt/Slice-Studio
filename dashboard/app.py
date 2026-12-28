@@ -1,4 +1,5 @@
 #!/usr/bin/python3
+import logging
 import hashlib
 import hmac
 import json
@@ -54,8 +55,12 @@ def secure(r):
         {
             "Cache-Control": "no-store",
             "Referrer-Policy": "no-referrer",
+            "Permissions-Policy": "camera=(), microphone=(), geolocation=(), payment=(), usb=()",
+            "Cross-Origin-Embedder-Policy": "require-corp",
+            "Cross-Origin-Resource-Policy": "same-origin",
+            "Cross-Origin-Opener-Policy": "same-origin",
             "X-Content-Type-Options": "nosniff",
-            "Content-Security-Policy": "default-src 'self'; img-src 'self' blob:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'; object-src 'none'",
+            "Content-Security-Policy": "default-src 'self'; img-src 'self' blob:; style-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'; object-src 'none'",
         }
     )
     return r
@@ -82,7 +87,9 @@ import jobs91
 
 
 def job(j):
-    check(re.fullmatch("[0-9a-f]{32}", j))
+    if not isinstance(j, str) or not re.fullmatch("[0-9a-f]{32}", j):
+        abort(400, "Invalid job identifier.")
+    j = uuid.UUID(hex=j).hex
     p = jobs / j
     check(not jobs91.archived(ROOT, j), "Job deleted.")
     check(not p.is_symlink() and (p / "report.json").is_file(), "Job not found.")
@@ -90,6 +97,7 @@ def job(j):
 
 
 def read(p):
+    check(not p.is_symlink(), "Invalid metadata file.")
     return json.loads(p.read_text())
 
 
@@ -157,7 +165,7 @@ def status():
             state[2][n]["match"] = state[2][n]["configured"] and not box.plan(s, state)
         live = state[2]
     except Exception:
-        pass
+        logging.debug("Box unavailable. Showing local profiles.")
     return jsonify(
         slots=local, library=library, live=live, palette=palette, free=shutil.disk_usage(ROOT).free
     )
@@ -234,9 +242,17 @@ def handle(action):
             check(
                 type(data["slot"]) is int
                 and data["slot"] in range(1, 5)
-                and re.fullmatch("[A-Za-z0-9_-]{1,60}", data["key"])
+                and re.fullmatch("[A-Za-z0-9_][A-Za-z0-9_-]{0,59}", data["key"])
             )
-            return jsonify(result=run(["--assign", data["key"], "--slot", str(data["slot"])]))
+            profiles = {
+                p.stem: p.stem
+                for p in (ROOT / "library").glob("*.json")
+                if p.is_file() and not p.is_symlink()
+            }
+            check(data["key"] in profiles, "Unknown profile")
+            selected = profiles[data["key"]]
+            slot_arg = {1: "1", 2: "2", 3: "3", 4: "4"}[data["slot"]]
+            return jsonify(result=run(["--assign=" + selected, "--slot", slot_arg]))
         if action == "save":
             check(data["material"] in ["PLA", "PETG"] and type(data["color"]) is int)
             brand = data["brand"].strip()
@@ -259,11 +275,11 @@ def handle(action):
                 box.validate(s, 1)
             except Exception:
                 abort(400, "Check brand, product name and temperature limits.")
-            key = re.sub("[^a-z0-9]+", "-", brand.lower())[:25] + "-" + uuid.uuid4().hex[:8]
+            key = uuid.uuid4().hex
             with (ROOT / "library" / (key + ".json")).open("x") as out:
                 json.dump(s, out, indent=2)
             return jsonify(key=key)
-        abort(404)
+        return abort(404)
     finally:
         guard.release()
 

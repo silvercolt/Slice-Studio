@@ -1,3 +1,4 @@
+import hashlib
 import re
 
 import eta68
@@ -151,7 +152,7 @@ def boundary(name, size):
         if path.is_file() and not path.is_symlink() and size == a.st_size:
             return staged_boundary(path, (a.st_ino, a.st_mtime_ns, a.st_size))
     except OSError:
-        pass
+        logging.debug("Local job metadata unavailable")
     return None
 
 
@@ -221,7 +222,6 @@ def setup_motion(prev, obj, pos):
 
 @lru_cache(maxsize=8)
 def changes90(path, identity, digest):
-    import hashlib
     import mmap
 
     # Match only complete QIDI sequences, in byte offsets as used by virtual_sdcard.
@@ -245,26 +245,54 @@ def changes90(path, identity, digest):
     return tuple(rows)
 
 
+def identity(q):
+    p = q["print_stats"]
+    sd = q["virtual_sdcard"]
+    mode = p["state"]
+    if mode not in ("printing", "paused") or not p["filename"] or q["webhooks"]["state"] != "ready":
+        return None
+    if q["pause_resume"]["is_paused"] is not (mode == "paused"):
+        return None
+    if mode == "printing" and sd.get("is_active") is not True:
+        return None
+    jobs = get("/server/history/list?limit=1&order=desc")["jobs"]
+    if not jobs:
+        return None
+    j = jobs[0]
+    if (
+        j.get("status") != "in_progress"
+        or j.get("end_time") is not None
+        or not j.get("job_id")
+        or not j.get("start_time")
+        or j.get("filename") != p["filename"]
+    ):
+        return None
+    return hashlib.sha256(
+        json.dumps([j["job_id"], j["start_time"], p["filename"]]).encode()
+    ).hexdigest()
+
+
 def switch90(name, size, pos, meta):
     if not meta or not meta.get("tools89") or pos is None:
-        return
+        return None
     path = _STAGED / name
     try:
         if path.is_symlink() or not path.is_file():
-            return
+            return None
         a = path.stat()
         if a.st_size != size:
-            return
+            return None
         for start, end, old, new in changes90(
             path, (a.st_ino, a.st_mtime_ns, a.st_size), meta["sha256"]
         ):
             if start > pos:
                 break
-            if start <= pos <= end:
+            if pos <= end:
                 slots = meta["tools89"]
                 return dict(start=start, source=slots[old]["slot"], target=slots[new]["slot"])
     except (OSError, ValueError, IndexError, KeyError, TypeError, OverflowError):
-        return
+        return None
+    return None
 
 
 def evaluate(prev, data, now):
@@ -402,7 +430,7 @@ def evaluate(prev, data, now):
             warn("inactive", "Print reports running but the file has been inactive for a minute.")
 
     # PRINT_START sets CURRENT_LAYER=1 immediately before ENABLE_ALL_SENSOR.
-    layer = number((p.get("info") or {}).get("current_layer"))
+
     meta = tracking.info(name) if active else None
     finishing = (
         active
@@ -560,7 +588,7 @@ def pause75(prev, s, data, now):
                     reason = "Filament clog reported. Check the extruder before resuming."
                     break
         except Exception:
-            pass
+            logging.debug("No console pause reason available")
         if not reason:
             marker = DIR / ("request-pause-" + token)
             if marker.exists() and abs(marker.stat().st_mtime - stamp) < 25:
@@ -587,7 +615,7 @@ def pause75(prev, s, data, now):
                             )
                             break
             except Exception:
-                pass
+                logging.debug("No recent pause evidence available")
         if not reason and data["status"]["print_stats"].get("message"):
             reason = "Printer reported: " + str(data["status"]["print_stats"]["message"])[:140]
     s["pauseInfo"] = dict(id=token, at=stamp, reason=reason)
@@ -618,9 +646,7 @@ def cycle():
         updated.pop("controlId", None)
         if updated.get("online") and updated.get("mode") in ("printing", "paused"):
             try:
-                import control69
-
-                updated["controlId"] = control69.identity(data["status"])
+                updated["controlId"] = identity(data["status"])
             except Exception:
                 logging.warning("Live job identity unavailable")
         if updated.get("online"):
@@ -634,7 +660,7 @@ def cycle():
             try:
                 history(updated, recent(), now)
             except Exception:
-                pass
+                logging.debug("Printer history unavailable")
         save(updated)
         from v61 import notify
 
@@ -706,7 +732,7 @@ def install(app):
             if img[:8] != b"\x89PNG\r\n\x1a\n" or img[16:24] != struct.pack(">II", n, n):
                 abort(404)
             return Response(img, mimetype="image/png")
-        abort(404)
+        return abort(404)
 
     @app.get("/api/snapshot")
     def camera():
@@ -715,7 +741,7 @@ def install(app):
             if b.startswith(b"\xff\xd8") and b.endswith(b"\xff\xd9"):
                 return Response(b, mimetype="image/jpeg")
         except Exception:
-            pass
+            logging.debug("Snapshot unavailable")
         return jsonify(error="Camera unavailable"), 503
 
 
