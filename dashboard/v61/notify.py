@@ -1,3 +1,4 @@
+import logging
 import fcntl
 import hashlib
 import json
@@ -132,7 +133,7 @@ def deliver(path):
                 None,
                 data["text"],
             )
-        if mailer.FILE.exists():
+        if mailer.credential() is not None:
             try:
                 mailer.send(data["title"], body, photo=photo, event=event)
                 result["mail"] = "Accepted by Gmail"
@@ -148,7 +149,7 @@ def deliver(path):
                 elif rc == 2:
                     p.unlink(missing_ok=True)
             except Exception:
-                pass
+                logging.debug("Push delivery failed for one device")
         if total:
             result["push"] = f"{ok}/{total} accepted"
     write(D / "last-delivery.json", result)
@@ -174,7 +175,7 @@ def dispatch():
                     if time.time() - p.stat().st_mtime > 604800:
                         p.unlink()
         except BlockingIOError:
-            pass
+            logging.debug("Notification dispatch lock busy")
         except Exception:
             __import__("logging").exception("Notification processing error")
         time.sleep(5)
@@ -192,7 +193,7 @@ def routes(app):
     def channels():
         return jsonify(
             key=push.PUB.read_text() if push.PUB.exists() else "",
-            mail=mailer.FILE.exists(),
+            mail=mailer.credential() is not None,
             tested=(D / "smtp-tested").exists(),
             devices=len(list(SUB.glob("*.json"))),
             test=read(D / "push-tested.json"),

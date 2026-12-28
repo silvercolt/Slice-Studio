@@ -1,12 +1,16 @@
 name: Dependency audit
 on:
   push:
+    branches: [main]
   pull_request:
   workflow_dispatch:
   schedule:
     - cron: '17 6 * * 1'
 permissions:
   contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   audit:
     runs-on: ubuntu-latest
@@ -20,13 +24,28 @@ jobs:
           python-version: '3.12'
       - run: mkdir -p reports
       - run: python -m pip install pip-audit
+      - name: Install Pillow build prerequisites
+        run: sudo apt-get update && sudo apt-get install -y libjpeg-dev zlib1g-dev
       - name: Check dashboard and both container dependency sets
         run: |
           failed=0
-          for file in requirements.txt connector/requirements.txt dashboard/v61/model/requirements.txt; do
-            pip-audit -r "$file" -f json -o "reports/${file//\//-}.json" || failed=1
-          done
+          python tools/audit.py requirements.txt reports/dashboard.json || failed=1
+          python tools/audit.py connector/requirements.txt reports/connector.json || failed=1
+          python tools/audit.py dashboard/v61/model/requirements.txt reports/vision.json || failed=1
           exit "$failed"
+      - name: Check the pinned image library with JPEG and PNG
+        run: |
+          python -m pip install "$(grep '^Pillow @ ' connector/requirements.txt)"
+          python - <<'PY'
+          from io import BytesIO
+          from PIL import Image, ImageFilter
+          for kind in ("JPEG", "PNG"):
+              buf = BytesIO()
+              Image.new("RGB", (640, 480), "white").save(buf, format=kind)
+              buf.seek(0)
+              with Image.open(buf) as im:
+                  assert im.filter(ImageFilter.GaussianBlur(1)).size == (640, 480)
+          PY
       - name: Save reports
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

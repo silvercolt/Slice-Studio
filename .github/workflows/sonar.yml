@@ -17,6 +17,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
@@ -41,10 +42,36 @@ jobs:
             echo "::error::Add the SonarQube Cloud analysis token as the Actions secret SONAR_TOKEN. See SECURITY.md."
             exit 1
           fi
+      - name: Provide full history to the scanner on SHA-256 repositories
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ "$(git rev-parse --show-object-format)" == sha256 ]]; then
+            # JGit cannot read this object format. Translate history in the
+            # disposable checkout only. Preserve GitHub's real revision for decoration.
+            rev=$(git rev-parse HEAD)
+            echo "SONAR_REVISION=$rev" >> "$GITHUB_ENV"
+            mirror=$(mktemp -d "$RUNNER_TEMP/sonar.XXXXXXXX")
+            git init --quiet --object-format=sha1 -b scanner-head "$mirror"
+            git branch scanner-head "$rev"
+            git fast-export refs/remotes/origin/main refs/heads/scanner-head |
+              git -C "$mirror" fast-import --quiet
+            git diff --no-ext-diff --numstat origin/main...HEAD > "$mirror/original"
+            mv .git "$mirror/original.git"
+            mv "$mirror/.git" .git
+            git read-tree HEAD
+            git diff --exit-code HEAD
+            git diff --no-ext-diff --numstat origin/main...HEAD > "$mirror/translated"
+            diff -u "$mirror/original" "$mirror/translated"
+          else
+            echo "SONAR_REVISION=$(git rev-parse HEAD)" >> "$GITHUB_ENV"
+          fi
       - name: Analyze source and wait for the quality gate
         uses: SonarSource/sonarqube-scan-action@df8fcbf68e4d0aa897a60b23717c13dec6bfe079 # v9.0.0
         env:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+        with:
+          args: -Dsonar.scm.revision=${{ env.SONAR_REVISION }}
       - name: Save coverage
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

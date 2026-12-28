@@ -16,6 +16,21 @@ import tracking67
 from v61.archive91 import retain
 
 
+def test_dashboard_policy():
+    client = app.app.test_client()
+    page = client.get("/", base_url=app.ORIGIN)
+    assert page.status_code == 200
+    policy = page.headers["Content-Security-Policy"]
+    assert "form-action 'none'" in policy
+    assert "unsafe-inline" not in policy
+    assert page.headers["Cross-Origin-Embedder-Policy"] == "require-corp"
+    assert "camera=()" in page.headers["Permissions-Policy"]
+    assert b"<style" not in page.data and b" style=" not in page.data
+    for name in ("layout.css", "monitor.css"):
+        css = client.get("/static/" + name, base_url=app.ORIGIN)
+        assert css.status_code == 200 and css.mimetype == "text/css"
+
+
 def test_session_and_origin():
     client = app.app.test_client()
 
@@ -98,6 +113,30 @@ def test_changed_model(model):
     (model / "input.stl").write_bytes(b"changed")
     with pytest.raises(ValueError, match="changed"):
         previews91.attach(model, (model / "output.gcode").read_bytes())
+
+
+def test_history_snapshot_is_bound_to_run(model, monkeypatch):
+    root = model.parent.parent
+    row = dict(job_id="12", filename="sample.gcode", start_time=10)
+    token = jobs91.identity(row)
+    (root / "dashboard/v61").mkdir(parents=True)
+    retain(root / "dashboard/v61", dict(job=token, at=1), b"image")
+    a = Flask("history")
+    a.view_functions["history"] = lambda: []
+    monkeypatch.setattr(jobs91.review, "history", lambda: ([row], {}))
+    monkeypatch.setattr(jobs91.review, "candidate", lambda *_: None)
+    monkeypatch.setattr(jobs91.review, "press", lambda _: {})
+    monkeypatch.setattr(tracking67, "info", lambda _: None)
+    monkeypatch.setattr(
+        jobs91.runs,
+        "summary",
+        lambda _: dict(id="12", name="sample", status="completed", at=50, start=10, duration=40),
+    )
+    jobs91.install(a, root, lambda _: model, app.summary, threading.Lock(), lambda _: None)
+    client = a.test_client()
+    assert client.get("/api/jobs91/frame/" + token).data == b"image"
+    assert client.get("/api/jobs91/frame/" + ("d" * 64)).status_code == 404
+    assert client.get("/api/jobs91/thumb/" + token).status_code == 404
 
 
 def test_restage_and_delete(model, monkeypatch):
