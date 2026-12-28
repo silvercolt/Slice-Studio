@@ -2,15 +2,16 @@
 
 ![AI generated with Astra and OpenAI Codex](docs/ai.svg)
 
-Slice Studio is a self-hosted print workspace for a **QIDI Plus4 with a QIDI Box**. It helps an operator answer three questions throughout a print. Which model, material and settings am I about to send? What is happening at the printer now? If the print fails, what should I check before trying again?
+**Design a part in a Codex conversation, preview it in Fusion, slice it with QIDI Studio and supervise the print from the same chat.** Slice Studio connects those steps for the QIDI Plus4 and QIDI Box. The conversation carries design intent and decisions. The dashboard gives the operator a place to inspect geometry, toolpaths, material choices, live evidence and past attempts.
 
-A Linux host runs the dashboard, keeps the files and talks to the printer over the local network. Open the dashboard in a browser to inspect a model, match its colors to the loaded spools, slice with QIDI Studio, and review the toolpath. Upload and print approval are separate steps. During a print you can follow the camera, inspect possible failures and record feedback. Afterwards, Jobs links the slice to its print attempts, snapshots and event timeline.
+In the author's setup, Codex coordinates Autodesk Fusion through its Model Context Protocol (MCP) tools, the Slice Studio host through an authorized workspace or shell, and the printer through a QIDI Plus4 MCP connector. QIDI Studio supplies the slicing engine. Slice Studio keeps the relationship between the design export, slice, uploaded file and actual print runs. You can also work directly in the dashboard.
 
-The supported setup uses a **0.4 mm nozzle, 1.75 mm filament and a textured PEI plate**. The supplied profiles target PLA and PETG, with a separate multipart PLA workflow. Start with the sample model before configuring hardware. The camera detector and the local language model are optional. Neither is required to slice a model.
+The supported hardware uses a **0.4 mm nozzle, 1.75 mm filament and a textured PEI plate**. The supplied profiles target PLA and PETG, with a separate multipart PLA workflow. The Detect Agent and local language model are optional.
 
-[Quick start](#quick-start) · [Components](#how-the-components-work-together) · [Dependencies](#dependencies) · [Configuration](#configuration) · [Print workflow](#from-model-to-print) · [Detect Agent](#detect-agent) · [Local LLM](#local-llm-setup) · [Troubleshooting](#troubleshooting)
+[Start with Docker](#quick-start) · [Chat walkthrough](#from-a-chat-to-a-finished-part) · [Components](#how-the-components-work-together) · [Dependencies](#dependencies) · [Configuration](#configuration) · [Jobs and replay](#jobs-and-replay) · [Detect Agent](#detect-agent) · [Local LLM](#local-llm-setup)
 
 [![Unit tests](https://github.com/silvercolt/Slice-Studio/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/silvercolt/Slice-Studio/actions/workflows/tests.yml)
+[![Docker compatibility](https://github.com/silvercolt/Slice-Studio/actions/workflows/containers.yml/badge.svg?branch=main)](https://github.com/silvercolt/Slice-Studio/actions/workflows/containers.yml)
 [![Code quality](https://github.com/silvercolt/Slice-Studio/actions/workflows/quality.yml/badge.svg?branch=main)](https://github.com/silvercolt/Slice-Studio/actions/workflows/quality.yml)
 [![Security scans](https://github.com/silvercolt/Slice-Studio/actions/workflows/security.yml/badge.svg?branch=main)](https://github.com/silvercolt/Slice-Studio/actions/workflows/security.yml)
 [![Dependency audit](https://github.com/silvercolt/Slice-Studio/actions/workflows/dependencies.yml/badge.svg?branch=main)](https://github.com/silvercolt/Slice-Studio/actions/workflows/dependencies.yml)
@@ -24,6 +25,34 @@ The supported setup uses a **0.4 mm nozzle, 1.75 mm filament and a textured PEI 
 [![Security rating](https://sonarcloud.io/api/project_badges/measure?project=silvercolt_Slice-Studio&metric=security_rating)](https://sonarcloud.io/dashboard?id=silvercolt_Slice-Studio)
 
 These badges link to workflow runs and the SonarQube Cloud project. They can show no status until the first analysis. A green workflow means its configured checks finished successfully. See the [local review](docs/REVIEW.md) for measured results, open findings and checks still pending.
+
+## From a chat to a finished part
+
+Suppose you need a cable guide that fits an existing desk. You can keep the design, review and print decisions in one Codex thread. These are example requests, each made after reviewing the previous result.
+
+| Your message to Codex | What happens and what to verify |
+| --- | --- |
+| “In Fusion, make a 60 mm cable guide for three 6 mm cables. Round the edges and show the model before export.” | Codex uses the connected Fusion session to create or edit the design. Inspect the 3D view, dimensions and clearances. Ask for revisions while the model is still editable. |
+| “Increase the center channel by 1 mm. Export the approved body in millimetres and show me the mesh.” | Fusion exports the selected revision. Make the file accessible to the Slice Studio host. Confirm the body, scale and orientation in Workspace. |
+| “Check the loaded Box slots. Slice this revision in PLA using the matching slot. Show layer height, time, grams, warnings and the first layer. Stop before staging.” | The host runs the QIDI Studio engine. Open the Jobs preview to check toolpaths, unsupported regions, colors and bed contact. Request another slice if needed. |
+| “Stage the slice I reviewed. Show its filename and checksum.” | Slice Studio creates a staged export. Match the exact job identity and selected tool to the preview. The printer has not started. |
+| “Upload that file, verify the transfer and report readiness. Wait for my approval.” | The QIDI connector checks the staged file and printer metadata. Inspect the thumbnail, bed, nozzle, actual filament and machine state in person. An upload is a separate operation from a start. |
+| “I inspected the printer and approved this specific file locally. Start it now.” | A start still requires the connector's matching, time-limited local authorization and live readiness checks. A chat message alone cannot supply that authorization. Stay with the printer. |
+| “Show me the latest camera frame and explain the detection near layer four. Keep the print paused while I inspect.” | Codex can retrieve status and a snapshot. Compare the image and detection timeline with the actual print. Resume requires a fresh, explicit approval. |
+| “Replay the interrupted attempt and suggest what to change before I try again.” | Open Jobs to compare evidence and recommendations. Revise the model or slice when needed. Restage an unchanged verified slice before reprinting. |
+
+**Human in the loop** means you choose the design revision, inspect the slice and authorize physical actions. **Human on the loop** means you continue supervising while the monitor and Detect Agent collect evidence, issue alerts and, if enabled, request a guarded pause. A language model cannot certify a clear bed or a successful print.
+
+### Connect the conversation
+
+| Connection | Role in the author's setup | What to provide |
+| --- | --- | --- |
+| Codex ↔ Autodesk Fusion MCP | Work with a live CAD session, revise geometry and show a 3D preview. | A separately installed Fusion integration, access to the intended document and permission to export the selected body. |
+| Codex ↔ Slice Studio ↔ QIDI Studio | Use the [host CLI](slice) to slice, inspect reports and stage reviewed exports. The dashboard provides visual review. | An authorized host workspace or shell, a shared export path and the [locally supplied QIDI Studio distribution](docs/DOCKER.md#prepare-a-print-host). The bundled slicer interface is a CLI and dashboard, with no separate QIDI Studio MCP server in this repository. |
+| Codex ↔ QIDI Plus4 MCP | List staged files, validate and upload an export, read estimates, query status, retrieve camera images and request guarded controls. | An authorized private printer connection. See the [connector implementation](connector/server.py) and [calibration guide](docs/PRINTER.md#4-optional-verified-upload-and-print-approval). |
+| Detect Agent ↔ optional Qwen reviewer | Check images locally and summarize selected observations for inspection. | A fixed camera, the [detector image](#detect-agent) and optionally a [local text model](#local-llm-setup). This reviewer is independent of the Codex conversation. |
+
+Installing Slice Studio does not give a chat session access to CAD files, the host or the printer. Configure each connection separately. The dashboard uses a private Docker bridge to the connector. Keep the MCP service private. If one connection is unavailable, export the mesh manually, use the dashboard for the next step, or stop at the review point. Never infer that a file was transferred or a print started from a chat reply alone.
 
 ## How the components work together
 
@@ -50,6 +79,20 @@ These badges link to workflow runs and the SonarQube Cloud project. They can sho
 
 ## Quick start
 
+On Linux x86-64 with Git, Docker Engine and Compose v2.24+, run as a non-root operator.
+
+```bash
+git clone https://github.com/silvercolt/Slice-Studio.git
+cd Slice-Studio
+bash studio demo
+```
+
+Open the full temporary URL from the terminal. The demo builds the dashboard and initializes the sample workspace. It needs no printer, cloud account or host Python installation. Stop it with Ctrl+C.
+
+**For a print host**, follow the [Docker deployment guide](docs/DOCKER.md). It covers vendor files, HTTPS, calibration, staging and the optional detector. Once configured, use `bash studio up`, `bash studio logs` and `bash studio down`. Only the trusted LAN service receives access to the Docker daemon.
+
+### Alternative Python setup
+
 Use Linux x86-64 with Python 3.11 or 3.12, pip, venv, Git and a browser with WebGL. On Windows use a Linux environment such as WSL2. The Python services use Linux file locking. Docker and a printer are optional for exploring the application.
 
 For a first checkout, run the following in Bash. Skip the first two commands if you already have the source and are in its root directory.
@@ -75,6 +118,8 @@ Open the **complete temporary URL** shown in the terminal, including its fragmen
 
 | Component | Required for | Installation |
 | --- | --- | --- |
+| Docker Engine, Compose v2.24+, Bash | Containerized dashboard and printer deployment | [Docker guide](docs/DOCKER.md) |
+| Codex, Fusion MCP and private QIDI Plus4 MCP access | Optional chat-driven design and printer operations | [Connection roles](#connect-the-conversation) |
 | Flask, Waitress, Gunicorn, Werkzeug | API, local launcher and authenticated service | `requirements.txt` includes the web stack |
 | defusedxml, tzdata, requests, cryptography, pywebpush | Project parsing, timestamps and alert integrations | Installed with the dashboard |
 | Three.js, OrbitControls, STLLoader | In-browser 3D review | Included with the [MIT notice](dashboard/static/THREE-LICENSE.txt) |
@@ -88,7 +133,7 @@ Open the **complete temporary URL** shown in the terminal, including its fragmen
 
 ## Configuration
 
-The default dashboard is loopback-only. Copy [the example](.env.example) to `.env` and edit the values. The application reads the process environment at startup. In Bash use `set -a; . ./.env; set +a` before launching. Keep credentials and model files out of version control.
+The default dashboard is loopback-only. Compose reads the checkout’s `.env` for the LAN service. The following shell setup applies to the native Python launch. Copy [the example](.env.example) to `.env` and edit the values. The application reads the process environment at startup. In Bash use `set -a; . ./.env; set +a` before launching. Keep credentials and model files out of version control.
 
 | Setting | Default | Meaning |
 | --- | --- | --- |
@@ -251,11 +296,11 @@ Tests use synthetic models, isolated job directories and mocked printer history.
 - `slice`, `prepare.py`, `box42.py`, `tracking67.py` and `guard89.py` handle headless slicing, profiles and staged file integrity.
 - `connector/` contains the local print connector and calibration utility.
 - `examples/slots/` supplies initial profiles. `initialize.py` preserves existing slot files.
-- `tests/` contains the Python and JavaScript suites. `.github/workflows/` contains the seven CI workflows.
+- `tests/` contains the Python and JavaScript suites. `.github/workflows/` contains the eight CI workflows.
 
 ### CI and security
 
-Tests publish JUnit files, a summary and coverage. Ruff checks formatting and correctness and reports complex functions. Bandit and Gitleaks scan the source. pip-audit checks each runtime dependency set. CodeQL analyzes Python and JavaScript. OWASP ZAP passively inspects a disposable local fixture. SonarQube Cloud imports coverage and evaluates the project quality gate. Reports are retained as workflow artifacts for 14 days where configured. Dependabot checks Actions, pip and Docker weekly.
+Docker checks build the dashboard, connector, detector and slicer runtime. The slicer uses a test entrypoint in place of the proprietary AppImage. Tests publish JUnit files, a summary and coverage. Ruff checks formatting and correctness and reports complex functions. Bandit and Gitleaks scan the source. pip-audit checks each runtime dependency set. CodeQL analyzes Python and JavaScript. OWASP ZAP passively inspects a disposable local fixture. SonarQube Cloud imports coverage and evaluates the project quality gate. Reports are retained as workflow artifacts for 14 days where configured. Dependabot checks Actions, pip and Docker weekly.
 
 Read [Security and Sonar setup](SECURITY.md) before enabling CI or connecting hardware. The scans cover specific checks and carry no certification or guarantee.
 

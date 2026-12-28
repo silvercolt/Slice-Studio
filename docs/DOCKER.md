@@ -1,0 +1,70 @@
+# Run Slice Studio with Docker
+
+Use a dedicated Linux x86-64 host with Bash, Docker Engine and Docker Compose v2.24 or newer. Run from a private checkout as its non-root owner. The wrapper uses the local Linux Docker daemon, host networking and Linux file permissions. On Windows, keep the checkout in the WSL Linux filesystem and use a Linux daemon. Run `docker version` and `docker compose version` first.
+
+## Explore in one command
+
+```bash
+bash studio demo
+```
+
+Open the complete temporary URL printed by the launcher on the same host. Use **Workspace** to rotate the twist cup and **Filaments** to inspect the example slots. Stop with Ctrl+C. The demo binds to loopback, starts no printer services and receives no Docker socket. It uses the checkout for local data. No Python installation, vendor software, model weights or cloud account is needed on the host.
+
+## Prepare a print host
+
+The live setup controls equipment. Use a trusted checkout on a private host. **The LAN dashboard receives the Docker socket**, which grants control of the host daemon. It uses this access to start isolated slicer and detector jobs and call the private connector. Do not expose the dashboard or daemon to the internet. Keep untrusted users and pull request code off this host. The demo is the appropriate choice for evaluating changes.
+
+1. Copy a verified QIDI Studio 2.7.2.73 Linux AppImage to `build/studio.AppImage`. The wrapper extracts it if `build/squashfs-root` is absent. It reuses existing extracted files on later builds. Check the [vendor profiles and optional 3MF template](PRINTER.md#1-add-the-slicing-engine).
+2. Create your private configuration and staging directory. For an existing installation, preserve the current owner and permissions. Use an absolute path for each TLS file. The service account must be able to read them.
+
+```bash
+cp -n .env.example .env
+sudo install -d -m 0700 -o "$(id -u)" -g "$(id -g)" /var/opt/qidi-mcp/staging
+```
+
+Edit `.env`. Use a local interface address and port for `STUDIO_HOST`, a matching certificate, a narrow trusted CIDR for `STUDIO_NETWORK`, and a login name for `STUDIO_USER`. Set `STUDIO_CERT` and `STUDIO_KEY` to the certificate chain and private key files. Set `MOONRAKER_URL` and `CAMERA_BASE` to origins reachable from **both** the host and the bridge-network connector. Container loopback points to the container itself. Leave `STUDIO_VISION=0` until its image is built. Compose reads these settings from the checkout. Shell environment values take precedence.
+
+3. Build the dashboard, slicer and connector, initialize private storage and set the HTTPS password.
+
+```bash
+bash studio config
+bash studio build
+bash studio password
+```
+
+4. Confirm the actual bed is clear. Follow the [two-frame calibration instructions](PRINTER.md#4-optional-verified-upload-and-print-approval). Only after personally verifying the empty bed and alternate cable-chain position, run the following with your own full-resolution images.
+
+```bash
+bash studio calibrate /private/empty.jpg /private/alternate.jpg --verified-empty
+```
+
+The command intentionally refuses to overwrite an existing calibration folder. Preserve it privately before recalibration. Review `slots/1.json` through `slots/4.json` against the loaded spools. Do not use sample profiles for a real print without verification.
+
+5. Optionally run `bash studio vision` and set `STUDIO_VISION=1`. Start with alerts only. See [Detect Agent](../README.md#detect-agent) and [local LLM setup](../README.md#local-llm-setup) for resource limits and optional files. For Web Push, configure `STUDIO_EMAIL`, run `bash studio push` and subscribe over HTTPS. The Compose setup does not provision an SMTP credential. The [systemd instructions](PRINTER.md#5-optional-detection-and-alerts) cover that deployment.
+
+6. Stop the demo. Check that no other deployment owns the port or the container name `qidi-mcp`. Start the services and open the HTTPS address you configured.
+
+```bash
+bash studio up
+bash studio logs
+bash studio slice --slots
+```
+
+The dashboard uses one Gunicorn worker. The connector exposes no host port. The slicer and vision images are started on demand. The checkout is mounted at its original absolute path so sibling containers see the same job and profile files. Opening the dashboard does not start a print.
+
+## Use from chat or a terminal
+
+Give the authorized Codex session access to a **specific** model file in the checkout or a shared directory beneath it. For example, after confirming slot 1 is appropriate, ask it to run the following on the print host.
+
+```bash
+bash studio slice --stl dashboard/static/twist.stl --slot 1
+```
+
+Inspect the resulting Jobs entry and layer preview. Only after review, a separate `bash studio slice --stage JOB_ID` publishes that job to the staging directory. See the [chat walkthrough](../README.md#from-a-chat-to-a-finished-part) for the separate transfer and print approvals. The wrapper passes arguments to the same CLI the dashboard uses. It does not register Fusion or a remote MCP connection in Codex.
+
+## Maintain and verify
+
+- `bash studio config` validates Compose syntax without printing configuration. It cannot validate hardware or the contents of a certificate.
+- `bash studio down` stops the Compose services. Wait for a safe idle state first. Stopping the dashboard does not stop a printer. Local jobs, accounts, evidence and profiles persist on disk.
+- Back up the private checkout data, calibration and staging directory before upgrades. With the printer idle, run `bash studio down`, update the checkout, run `bash studio build`, rebuild vision if used, and run `bash studio up`. Recheck device status, slots and calibration before a start.
+- On a **clean development checkout**, run `bash tests/containers.sh dashboard`, then repeat with `connector`, `vision` and `slicer`. The dashboard test initializes sample data. The checks exercise TLS login protection, MCP registration, camera decoding, ONNX inference, and the Ubuntu runtime with a disposable Xvfb entrypoint. The proprietary QIDI binary, actual slicing, the optional LLM and physical printer actions require separate verification.

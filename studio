@@ -1,0 +1,67 @@
+#!/usr/bin/env bash
+# Linux host with Docker Engine and Compose v2.24+.
+set -euo pipefail
+cd "$(dirname "$0")"
+export STUDIO_ROOT="$(pwd -P)" STUDIO_UID="$(id -u)" STUDIO_GID="$(id -g)"
+export SOCKET_GID="$(stat -c %g /var/run/docker.sock 2>/dev/null || echo 65534)"
+compose=(docker compose -f compose.yaml)
+if [[ "$STUDIO_UID" == 0 ]]; then
+  echo "Run as the non-root Linux operator who owns this checkout." >&2
+  exit 1
+fi
+setup() {
+  "${compose[@]}" build local
+  "${compose[@]}" run --rm -T local python initialize.py
+}
+case "${1:-demo}" in
+  demo)
+    setup
+    exec "${compose[@]}" run --rm local
+    ;;
+  init) setup ;;
+  password|push)
+    setup
+    exec "${compose[@]}" run --rm local python initialize.py "--$1"
+    ;;
+  build)
+    setup
+    test -f build/studio.AppImage || { echo "Supply build/studio.AppImage first." >&2; exit 1; }
+    if [[ ! -d build/squashfs-root ]]; then
+      chmod u+x build/studio.AppImage
+      docker run --rm --network=none --cap-drop=ALL --security-opt=no-new-privileges \
+        --user "$STUDIO_UID:$STUDIO_GID" -v "$STUDIO_ROOT/build:/build" \
+        -w /build slice-studio-dashboard:local ./studio.AppImage --appimage-extract
+    fi
+    "${compose[@]}" run --rm -T local python prepare.py
+    "${compose[@]}" build slicer connector
+    ;;
+  vision) exec "${compose[@]}" build vision ;;
+  calibrate)
+    if [[ $# != 4 || "$4" != --verified-empty || ! -f "$2" || ! -f "$3" ]]; then
+      echo "Provide two verified empty-bed JPEG paths and --verified-empty." >&2
+      exit 1
+    fi
+    exec docker run --rm --network=none --cap-drop=ALL --security-opt=no-new-privileges \
+      --user "$STUDIO_UID:$STUDIO_GID" -w /work -v "$STUDIO_ROOT/connector:/work/connector" \
+      -v "$(realpath "$2"):/empty.jpg:ro" -v "$(realpath "$3"):/alternate.jpg:ro" \
+      slice-studio-connector:local python connector/calibrate.py /empty.jpg /alternate.jpg --verified-empty
+    ;;
+  up)
+    for f in dashboard/lan/login.hash connector/calibration/{empty.jpg,chain.rgb,checksums.env} profiles/machine.json; do
+      [[ -s "$f" ]] || { echo "Missing $f. See docs/DOCKER.md." >&2; exit 1; }
+    done
+    [[ -S /var/run/docker.sock && -w /var/opt/qidi-mcp/staging ]] || {
+      echo "Check the Docker socket and staging directory. See docs/DOCKER.md." >&2; exit 1;
+    }
+    mkdir -p -m 0700 connector/plate74
+    exec "${compose[@]}" up -d --no-build connector lan
+    ;;
+  slice)
+    shift
+    exec "${compose[@]}" exec -T lan python slice "$@"
+    ;;
+  down) exec "${compose[@]}" --profile printer down ;;
+  logs) exec "${compose[@]}" --profile printer logs --tail 80 lan connector ;;
+  config) exec "${compose[@]}" --profile printer --profile images config --quiet ;;
+  *) echo "Usage: bash studio [demo|init|password|push|build|vision|calibrate|slice|up|down|logs|config]" >&2; exit 2 ;;
+esac
