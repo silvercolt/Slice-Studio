@@ -517,7 +517,7 @@ def install(app, job, summary, guard):
             zipfile.BadZipFile,
             IndexError,
         ) as e:
-            abort(
+            return abort(
                 400,
                 str(e)[:170]
                 if type(e) is ValueError

@@ -145,7 +145,11 @@ def validate(s, n):
 
 
 def profile(n):
-    return validate(json.loads((ROOT / "slots" / f"{n}.json").read_text()), n)
+    paths = {1: "1.json", 2: "2.json", 3: "3.json", 4: "4.json"}
+    require(type(n) is int and n in paths, "Invalid slot")
+    f = ROOT / "slots" / paths[n]
+    require(not f.is_symlink(), "Invalid profile file")
+    return validate(json.loads(f.read_text()), n)
 
 
 def ids(s):

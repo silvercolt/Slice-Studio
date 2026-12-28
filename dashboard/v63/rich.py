@@ -1,3 +1,4 @@
+import logging
 import html
 import json
 import math
@@ -68,7 +69,7 @@ def model(name):
         if size:
             rows.append(size)
     except Exception:
-        pass
+        logging.debug("Model dimensions unavailable")
     rows.append(f"{spool['brand']} {spool['product']} · Slot {spool['slot']}")
     rows.append(f"Nozzle {spool['nozzle']} °C · Bed {spool['bed']} °C · {spool['plate']}")
     with (p / "output.gcode").open("rb") as f:
@@ -164,8 +165,6 @@ def install(app):
                 abort(404)
             return send_file(EVENTS / (key + ".jpg"), mimetype="image/jpeg")
         picture = (
-            f'<img style="width:100%" src="/alerts/{key}/photo.jpg" alt="Printer at alert time">'
-            if r["image"]
-            else ""
+            f'<img src="/alerts/{key}/photo.jpg" alt="Printer at alert time">' if r["image"] else ""
         )
-        return f'<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Slice Studio alert</title><main style="margin:2rem auto;max-width:640px;padding:1rem;font:16px/1.5 system-ui;color:#183344"><a href="/?monitor">Slice Studio · Monitor</a><h1>{html.escape(r["title"])}</h1>{picture}<p style="white-space:pre-line;overflow-wrap:anywhere">{html.escape(r["summary"])}</p></main>'
+        return f'<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Slice Studio alert</title><link rel="stylesheet" href="/static/monitor.css"><main class="alert-page"><a href="/?monitor">Slice Studio · Monitor</a><h1>{html.escape(r["title"])}</h1>{picture}<p>{html.escape(r["summary"])}</p></main>'
