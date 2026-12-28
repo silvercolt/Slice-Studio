@@ -249,7 +249,7 @@ def decide(s, job, position, filename, started):
                     ok = True
                     break
     except Exception:
-        pass
+        logging.warning("Unable to verify automatic pause")
     s["status"] = "Automatic pause confirmed" if ok else "Pause unconfirmed · inspect printer now"
     s["action"] = dict(at=s["at"], text=s["status"])
     n.queue(
@@ -358,7 +358,9 @@ def query83(prompt):
         return json.loads(p.stdout.readline(4096))
     except Exception:
         p.stdin.close()
-        _reviewer83 = None
+        if p.poll() is None:
+            p.terminate()
+        p.wait(timeout=5)
         raise
 
 
@@ -722,7 +724,7 @@ def loop():
                 if time.time() - n.read(FILE, {}).get("at", 0) >= 3:
                     scan()
         except BlockingIOError:
-            pass
+            logging.debug("Another worker has the scan lock")
         except Exception:
             logging.exception("Vision worker error")
         time.sleep(3)
