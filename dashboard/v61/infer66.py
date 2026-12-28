@@ -1,3 +1,4 @@
+import logging
 import studio_config as config
 
 """One network-isolated copy of the existing image per active job."""
@@ -33,7 +34,7 @@ class Detector:
                 try:
                     proc.terminate()
                 except OSError:
-                    pass
+                    logging.debug("Worker already exited")
             finally:
                 proc.stdout.close()
 

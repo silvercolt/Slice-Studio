@@ -904,7 +904,7 @@ async def v42_check(filename):
     if entry:
         base = entry["identity"]
     if not base.startswith("plus4-s"):
-        return
+        return None
     match = re.fullmatch(
         r"plus4-s([1-4])-v([01])-f(6|7|39)-c([1-9]|1[0-9]|2[0-4])-[0-9a-f]{32}\.gcode", base
     )
@@ -912,6 +912,7 @@ async def v42_check(filename):
         raise ValueError("Invalid Box job identifier")
     slot, vendor, filament, color = map(int, match.groups())
     await check_box_profile80(slot, vendor, filament, color)
+    return None
 
 
 async def check_box_profile80(slot, vendor, filament, color, loaded=False):
@@ -1150,7 +1151,10 @@ async def v3b_local_cli():
     print("correct nozzle, actual material and slot, reviewed toolpath and temperatures;")
     print("filament sensor cautions addressed; stay at printer to supervise. Do not arm if unsafe.")
     phrase = "ARM " + a.action.upper()
-    if input("Type " + phrase + " to authorize once for 5 minutes: ") != phrase:
+    if (
+        await v3b_asyncio.to_thread(input, "Type " + phrase + " to authorize once for 5 minutes: ")
+        != phrase
+    ):
         print("Not armed. Existing approval, if any, is unchanged; use revoke to clear it.")
         return
     plate = await v3c_require() if a.action == "start" else None

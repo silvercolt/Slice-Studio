@@ -1,35 +1,54 @@
 name: Dependency audit
 on:
   push:
+    branches: [main]
   pull_request:
   workflow_dispatch:
   schedule:
     - cron: '17 6 * * 1'
 permissions:
   contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   audit:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.12'
       - run: mkdir -p reports
       - run: python -m pip install pip-audit
+      - name: Install Pillow build prerequisites
+        run: sudo apt-get update && sudo apt-get install -y libjpeg-dev zlib1g-dev
       - name: Check dashboard and both container dependency sets
         run: |
           failed=0
-          for file in requirements.txt connector/requirements.txt dashboard/v61/model/requirements.txt; do
-            pip-audit -r "$file" -f json -o "reports/${file//\//-}.json" || failed=1
-          done
+          python tools/audit.py requirements.txt reports/dashboard.json || failed=1
+          python tools/audit.py connector/requirements.txt reports/connector.json || failed=1
+          python tools/audit.py dashboard/v61/model/requirements.txt reports/vision.json || failed=1
           exit "$failed"
+      - name: Check the pinned image library with JPEG and PNG
+        run: |
+          python -m pip install "$(grep '^Pillow @ ' connector/requirements.txt)"
+          python - <<'PY'
+          from io import BytesIO
+          from PIL import Image, ImageFilter
+          for kind in ("JPEG", "PNG"):
+              buf = BytesIO()
+              Image.new("RGB", (640, 480), "white").save(buf, format=kind)
+              buf.seek(0)
+              with Image.open(buf) as im:
+                  assert im.filter(ImageFilter.GaussianBlur(1)).size == (640, 480)
+          PY
       - name: Save reports
         if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: dependencies
           path: reports/
