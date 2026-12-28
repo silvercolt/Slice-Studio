@@ -131,6 +131,23 @@ Open the **complete temporary URL** shown in the terminal, including its fragmen
 | Linux CPU `llama-cli`, its runtime libraries, a compatible Qwen GGUF model and the detector image | Optional local LLM for text-based inspection advice | Supply the engine and weights separately using [Local LLM setup](#local-llm-setup). They are not installed by pip. |
 | Node.js 22+, pytest, pytest-cov, Ruff, Bandit, pip-audit | Tests, coverage and local review | `requirements-dev.txt` plus Node.js |
 
+### Python image compatibility
+
+| Service | Linux x86-64 runtime | What determines compatibility |
+| --- | --- | --- |
+| Compose dashboard | Python 3.12 | The [wheel lock](deploy/requirements.lock) is specific to this interpreter and platform. Regenerate it before changing either. |
+| QIDI Plus4 MCP connector | Python 3.15 | The image builds Pillow from a pinned source archive and tests MCP tool registration and JPEG decoding. |
+| Detect Agent | Python 3.14 | ONNX Runtime must have a compatible CPU wheel. The tested Python 3.15 build could not resolve `onnxruntime>=1.21,<2`. Keep both detector stages on 3.14 until the newer image passes real inference. |
+
+The dashboard, connector and detector have separate Python environments. A passing dashboard test does not validate the other two. The connector and detector build a temporary [Pillow source pin](docs/PRINTER.md#4-optional-verified-upload-and-print-approval). Building requires network access to package and model sources. The camera checks run locally. Build and test both images before upgrading, even when Dependabot groups them in one update.
+
+```bash
+bash tests/containers.sh connector
+bash tests/containers.sh vision
+```
+
+These checks register MCP tools without invoking printer controls and run single-frame and streaming inference on a synthetic image. They cannot establish camera alignment, defect detection accuracy, connection to a particular printer or the availability of optional Qwen weights.
+
 ## Configuration
 
 The default dashboard is loopback-only. Compose reads the checkout’s `.env` for the LAN service. The following shell setup applies to the native Python launch. Copy [the example](.env.example) to `.env` and edit the values. The application reads the process environment at startup. In Bash use `set -a; . ./.env; set +a` before launching. Keep credentials and model files out of version control.
