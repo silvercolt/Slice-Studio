@@ -1,9 +1,9 @@
-FROM python:3.15-slim AS wheels
+FROM python:3.14-slim AS wheels
 RUN apt-get update && apt-get install -y --no-install-recommends gcc libc6-dev libjpeg62-turbo-dev zlib1g-dev
 COPY requirements.txt /build/requirements.txt
 RUN python -m pip wheel --no-cache-dir --wheel-dir /wheels -r /build/requirements.txt
 
-FROM python:3.15-slim
+FROM python:3.14-slim
 RUN apt-get update && apt-get install -y --no-install-recommends libjpeg62-turbo zlib1g && rm -rf /var/lib/apt/lists/*
 COPY --from=wheels /wheels /wheels
 RUN python -m pip install --only-binary :all: --no-cache-dir --no-index /wheels/*.whl && python -m pip check && rm -rf /wheels
