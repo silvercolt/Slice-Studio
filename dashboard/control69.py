@@ -3,7 +3,6 @@ import studio_config as config
 """Authenticated, exact-run pause and cancel only."""
 import contextlib
 import fcntl
-import hashlib
 import json
 import time
 import urllib.request
@@ -21,31 +20,7 @@ def exclusive():
         yield
 
 
-def identity(q):
-    p = q["print_stats"]
-    sd = q["virtual_sdcard"]
-    mode = p["state"]
-    if mode not in ("printing", "paused") or not p["filename"] or q["webhooks"]["state"] != "ready":
-        return
-    if q["pause_resume"]["is_paused"] is not (mode == "paused"):
-        return
-    if mode == "printing" and sd.get("is_active") is not True:
-        return
-    jobs = v.get("/server/history/list?limit=1&order=desc")["jobs"]
-    if not jobs:
-        return
-    j = jobs[0]
-    if (
-        j.get("status") != "in_progress"
-        or j.get("end_time") is not None
-        or not j.get("job_id")
-        or not j.get("start_time")
-        or j.get("filename") != p["filename"]
-    ):
-        return
-    return hashlib.sha256(
-        json.dumps([j["job_id"], j["start_time"], p["filename"]]).encode()
-    ).hexdigest()
+identity = v.identity
 
 
 def command(action):

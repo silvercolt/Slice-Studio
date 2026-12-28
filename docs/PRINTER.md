@@ -56,9 +56,12 @@ Open `https://HOST:PORT/` and log in with `STUDIO_USER` and the password you cho
 
 ## 4. Optional verified upload and print approval
 
+The connector and vision containers build Pillow from the [upstream fix](https://github.com/python-pillow/Pillow/pull/10641) for CVE-2026-137940. This temporary development build is pinned by commit and archive checksum. The following host dependency example uses Ubuntu. Use matching Python headers for your virtual environment. Revalidate your camera references before enabling printer controls.
+
 The dashboard calls the local container by the name `qidi-mcp` using Docker exec. It requires an empty-bed reference and an alternate cable-chain pose from the same fixed camera. Inspect the bed in person and obtain two distinct, full-resolution 640 × 480 stills with the bed empty, the same camera framing, a clear lens and consistent light. Do not use stock images, cropped images, or another printer's references. The alternate frame supplies the chain region only. If the camera or printer differs, stop and validate the plate-check geometry before enabling starts.
 
 ```bash
+sudo apt-get install build-essential python3-dev libjpeg-dev zlib1g-dev
 python -m pip install -r connector/requirements.txt
 python connector/calibrate.py /private/empty.jpg /private/alternate.jpg --verified-empty
 install -d -m 0700 connector/plate74
@@ -82,6 +85,6 @@ In Monitor, choose **Staged**, inspect the layer view and verify each tool and s
 
 - Build the detector with `docker build -t slice-studio-vision:local dashboard/v61/model`. Its Dockerfile retrieves a checksummed third-party ONNX model. Check the upstream terms and availability before use. Ensure the unprivileged detector UID can read `dashboard/v61/stream66.py` through the read-only mount. Set `STUDIO_VISION=1` before launching Gunicorn.
 - The initial configuration uses manual review. Inspect detections and false positives before considering automatic pause. A missing camera, model, or reference cannot be replaced with simulated evidence. Use Monitor to review warnings, submit a missed detection or correct a label.
-- Optional language-model advice expects a compatible local `llama-cli`, its libraries and a compatible `qwen.gguf` under `/var/opt/slice-studio/engine`. The engine, model weights, personal knowledge index and separate host services are excluded. Basic review works without them.
-- For Web Push, configure `STUDIO_EMAIL`, run `python initialize.py --push`, then subscribe from the HTTPS dashboard. For optional Gmail delivery, run `PYTHONPATH=. python dashboard/v61/mailer.py` only if you intend to send a test to that account. Use an app-specific password. The notification dispatcher starts with the vision worker.
+- See [Detect Agent](../README.md#detect-agent) for the camera workflow and [Local LLM setup](../README.md#local-llm-setup) for the printer-free model test. Optional language-model advice expects a compatible local `llama-cli`, its libraries and a compatible `qwen.gguf` under `/var/opt/slice-studio/engine`. The engine, model weights, personal knowledge index and separate host services are excluded. Basic review works without them.
+- For Web Push, configure `STUDIO_EMAIL`, run `python initialize.py --push`, then subscribe from the HTTPS dashboard. For optional Gmail delivery, run `PYTHONPATH=. python dashboard/v61/mailer.py` only if you intend to send a test to that account. The interactive test uses an app-specific password once and saves no password. To enable unattended delivery, configure the Gunicorn service with a private systemd credential named `studio-smtp` using `LoadCredentialEncrypted=`. The dispatcher reads the credential from the service's `CREDENTIALS_DIRECTORY` only when its permission bits deny group and public access. Restart the service after configuring the credential. Retire and rotate any legacy `smtp.secret` offline. The notification dispatcher starts with the vision worker.
 - Back up local profiles and jobs privately. The frame archive retains the latest image and up to approximately 8 MB of compact events per monitored run, for up to 60 runs. Selected learning samples and alert snapshots have separate retention. Files on the printer follow the printer’s own policy.

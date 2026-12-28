@@ -15,9 +15,9 @@ Prepared on December 28, 2026. These are local observations from the publication
 | Dependency audit | **Open finding** | pip-audit checked 59 resolved packages in a combined Python 3.12 environment. CI resolves each runtime separately on Linux |
 | Actionlint | Passed | All seven workflow definitions. This validates workflow syntax and references, not hosted execution |
 
-## Outstanding dependency
+## Initial dependency finding
 
-The audit reported [CVE-2026-137940](https://github.com/advisories/GHSA-rr9w-vmjp-9cg9) against Pillow 13.0.0 in the optional image-processing dependencies. The advisory covers integer operations in ImageMath. The reviewed source has no direct call to ImageMath. This observation does not rule out indirect exposure. The audit returned no fixed version at review time. Keep the advisory visible, review the dependency before deployment and retest when a fix is available. The dependency workflow should fail if this finding persists.
+The audit reported [CVE-2026-137940](https://github.com/advisories/GHSA-rr9w-vmjp-9cg9) against Pillow 13.0.0 in the optional image-processing dependencies. The advisory covers integer operations in ImageMath. The reviewed source has no direct call to ImageMath. This observation does not rule out indirect exposure. The audit returned no fixed version at review time. Keep the advisory visible, review the dependency before deployment and retest when a fix is available. The first hosted run reproduced the finding. The connector and vision requirements now pin the [upstream fix](https://github.com/python-pillow/Pillow/pull/10641) by commit and digest until a fixed wheel is available. CI passes every resolved version to OSV and fails on skipped dependencies. Check the latest workflow results separately from this snapshot.
 
 ## Before publishing or deploying
 

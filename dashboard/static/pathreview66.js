@@ -35,21 +35,11 @@ export function mountToolpath(host,buffer,multi){
  }
  const panel=document.createElement('div')
  panel.className='qr66'
- panel.innerHTML=`<style>
- .qr66{box-sizing:border-box;max-width:100%;padding:12px;background:#fcfaf4;color:#254136;border:1px solid #d6ddcf;border-radius:14px;font:14px/1.4 system-ui,sans-serif}
- .qr66 .qrow{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
- .qr66 .qctrl{display:flex;align-items:center;gap:10px;margin:8px 0}
- .qr66 canvas{display:block;width:min(100%,440px);height:auto;aspect-ratio:1;margin:10px auto;border-radius:10px;background:#f1efe6;position:static}
- .qr66 button{cursor:pointer;min-height:34px;min-width:36px;padding:6px 10px;line-height:1.2;border-radius:9px;border:1px solid #c3cfc2;background:#fff;color:#2c493d;font:600 13px system-ui;white-space:normal;width:auto}
- .qr66 button[aria-pressed=true]{background:#305544;color:#fff}.qr66 button:disabled{opacity:.4;cursor:default}
- .qr66 input[type=range]{min-width:0;width:100%;flex:1;margin:0;accent-color:#436a54;padding:0;border:0;box-shadow:none;height:32px}
- .qr66 .qkey{display:flex;gap:5px 14px;flex-wrap:wrap;font-size:12px}.qr66 .qkey i{display:inline-block;width:9px;height:9px;border-radius:3px;margin-right:5px}
- .qr66 .qnote{font-size:12px;color:#536759;margin-top:7px;display:block}
- </style><div class="qrow"><strong>Layer preview</strong><button type="button" aria-pressed="false">Stamp underside</button></div>
+ panel.innerHTML=`<div class="qrow"><strong>Layer preview</strong><button type="button" aria-pressed="false">Stamp underside</button></div>
  <canvas width="1100" height="1100" aria-label="Extrusion paths"></canvas>
  <div class="qrow"><b></b><span class="qspeed"></span></div>
  <div class="qctrl"><button type="button" aria-label="Previous layer">−</button><input aria-label="Layer number" type="range" min="1" max="${layers.length}" value="1" step="1"><button type="button" aria-label="Next layer">+</button></div>
- <div class="qkey"><span><i style="background:#174a3c"></i>Outer</span><span><i style="background:#608f75"></i>Inner</span><span><i style="background:#bf8545"></i>Solid</span><span><i style="background:#5583a0"></i>Infill</span><span><i style="background:#a26078"></i>Other</span></div>
+ <div class="qkey"><span><i class="material0"></i>Outer</span><span><i class="material1"></i>Inner</span><span><i class="material2"></i>Solid</span><span><i class="material3"></i>Infill</span><span><i class="material4"></i>Other</span></div>
  <span class="qnote"></span>`
  host.replaceChildren(panel)
  const canvas=panel.querySelector('canvas'),ctx=canvas.getContext('2d')
