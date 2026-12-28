@@ -121,6 +121,16 @@ echo "Slicer runtime and virtual display passed"
 SH
     chmod 0755 "$tmp/squashfs-root/AppRun"
     docker build -t "$image" "$tmp"
+    # The placeholder cannot exercise QIDI's native dependencies itself.
+    # Resolve symbols for the actual legacy ABIs, including transitive libraries.
+    "${run[@]}" -i --entrypoint sh "$image" -eu <<'SH'
+for soname in libwebkit2gtk-4.0.so.37 libjavascriptcoregtk-4.0.so.18 libtiff.so.5; do
+    path="/opt/qidi-compat/$soname"
+    test -f "$path"
+    ldd -r "$path" > /tmp/links 2>&1 || { cat /tmp/links; exit 1; }
+    if grep -E 'not found|undefined symbol' /tmp/links; then exit 1; fi
+done
+SH
     timeout 45 "${run[@]}" --init "$image" --fixture
     ;;
   *) echo "Choose dashboard, connector, vision or slicer" >&2; exit 2 ;;
