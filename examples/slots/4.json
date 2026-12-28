@@ -1,0 +1,21 @@
+{
+  "slot": 4,
+  "brand": "QIDI",
+  "product": "PLA Basic",
+  "diameter_mm": 1.75,
+  "nozzle_range": [
+    190,
+    240
+  ],
+  "bed_range": [
+    0,
+    65
+  ],
+  "nozzle": 210,
+  "bed": 60,
+  "color_id": 2,
+  "rgb": "#060606",
+  "box_vendor": "QIDI",
+  "box_material": "PLA Basic",
+  "plate": "Textured PEI Plate"
+}

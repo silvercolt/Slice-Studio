@@ -1,0 +1,338 @@
+"""Slice Studio job lineage, retained run evidence and guarded restaging."""
+
+import hashlib
+import io
+import json
+import re
+import shutil
+import tempfile
+import time
+import uuid
+from pathlib import Path
+from urllib.parse import quote
+
+import learning70
+import multi88
+import previews91
+import v6monitor
+from flask import abort, jsonify, request, send_file
+from v65 import runs
+from v66 import review66 as review
+
+import tracking67
+
+
+def read(p):
+    return json.loads(p.read_text()) if p.is_file() else {}
+
+
+def identity(x):
+    return hashlib.sha256(
+        json.dumps([x["job_id"], x["start_time"], x["filename"]]).encode()
+    ).hexdigest()
+
+
+def archived(root, key):
+    return (root / "deleted91" / key).is_file()
+
+
+def origin(p):
+    return read(p / "lineage91.json").get("root", p.name)
+
+
+def require_new(name):
+    log, _ = review.history()
+    if any(x["filename"].removeprefix(".cache/") == name for x in log):
+        abort(409, "Already used for a print. Restage from Jobs to print again.")
+
+
+def evidence(x):
+    import v61.vision as vision
+
+    token = identity(x)
+    j = runs.summary(x)
+    end = j["at"] or time.time()
+    report = runs.details(dict(j, at=end), v6monitor.snapshot(), request.is_secure)
+    events = [dict(at=j["start"], text="Print started", kind="start")]
+    for e in report["events"]:
+        events.append(dict(at=e["at"], text=e["text"], kind="printer"))
+    photos = []
+    for a in report["alerts"]:
+        events.append(dict(at=a["at"], text=a["title"], kind="alert"))
+        if a["image"] and a["key"]:
+            photos.append((a["at"], "/alerts/" + a["key"] + "/photo.jpg"))
+    checks = {}
+    for path in [
+        vision.DIR / "checks69.previous",
+        vision.DIR / "checks69.jsonl",
+        vision.DIR / "runs91" / (token + ".jsonl"),
+    ]:
+        if not path.is_file():
+            continue
+        with path.open() as src:
+            for line in src:
+                try:
+                    row = json.loads(line)
+                    if row.get("job") == token:
+                        checks[row["at"]] = row
+                except (ValueError, KeyError):
+                    continue
+    latest = vision.DIR / "runs91" / (token + ".jpg")
+    if latest.is_file():
+        photos.append((latest.stat().st_mtime, "/api/jobs91/frame/" + token))
+    with learning70.db() as c:
+        for row in c.execute(
+            "SELECT id,ts,layer,label,reason,pic IS NOT NULL FROM samples WHERE job=?",
+            (token,),
+        ):
+            k, t, layer, label, reason, pic = row
+            if pic:
+                photos.append((t, "/api/learning/" + str(k) + "/photo"))
+            if label or t not in checks:
+                events.append(
+                    dict(
+                        at=t,
+                        text=("Reviewed: " + label if label else reason),
+                        layer=layer,
+                        kind="review" if label else "sample",
+                    )
+                )
+    for t, r in sorted(checks.items()):
+        status = r.get("status") or "Monitoring"
+        warn = bool(r.get("streak")) or "detection" in status.lower()
+        text = status + (" · " + str(r.get("kind") or "possible defect") if warn else "")
+        if r.get("score") is not None:
+            text += " · score %.2f" % r["score"]
+        events.append(
+            dict(at=t, text=text, layer=r.get("layer"), kind="detection" if warn else "check")
+        )
+    events.append(dict(at=end, text=j["status"].replace("_", " ").capitalize(), kind="end"))
+    return dict(
+        events=sorted(events, key=lambda e: e["at"]), photos=sorted(photos), checks=len(checks)
+    )
+
+
+def install(app, root, job, summary, guard, run):
+    jobs = root / "jobs"
+    cache = {}
+    original = app.view_functions["history"]
+
+    def library():
+        rows = []
+        for j in original().get_json():
+            if archived(root, j["id"]):
+                continue
+            if re.fullmatch("[a-f0-9]{32}", j["id"]):
+                p = jobs / j["id"]
+                rc = read(p / "receipt66.json")
+                j.update(
+                    family=origin(p),
+                    upload=rc.get("filename"),
+                    pending=bool(rc.get("pending")),
+                    restaged=(p / "lineage91.json").exists(),
+                    model=review.usable(p / "input.stl"),
+                )
+            rows.append(j)
+        return jsonify(rows)
+
+    app.view_functions["history"] = library
+
+    def past():
+        log, names = review.history()
+        items = []
+        for x in log:
+            name = x["filename"].removeprefix(".cache/")
+            key = identity(x)
+            if archived(root, key):
+                continue
+            info = review.press(x)
+            r = runs.summary(x)
+            tracked = tracking67.info(name)
+            jid = tracked["job"] if tracked else None
+            match = review.JOB.fullmatch(name)
+            if match:
+                jid = match[5]
+            if jid and archived(root, jid):
+                continue
+            if jid:
+                p = jobs / jid
+                rc = read(p / "receipt66.json")
+                size = rc.get("size_bytes") if rc.get("filename") == name else None
+                if info.get("size") and info["size"] not in (
+                    size,
+                    read(p / "report.json").get("bytes"),
+                ):
+                    jid = None
+            file = review.candidate(x, names)
+            cache[key] = x
+            items.append(
+                dict(
+                    key91=key,
+                    source=jid,
+                    printed=r["id"],
+                    name=r["name"],
+                    original=name,
+                    originalSize=info.get("size"),
+                    status=r["status"],
+                    at=r["at"] or r["start"],
+                    start=r["start"],
+                    seconds=round(r["duration"] or 0),
+                    meta={
+                        k: info.get(k)
+                        for k in (
+                            "slicer",
+                            "slicer_version",
+                            "object_height",
+                            "layer_height",
+                            "nozzle_diameter",
+                            "filament_type",
+                            "preset_colours",
+                            "filament_weight_total",
+                            "estimated_time",
+                        )
+                    },
+                    raw="r" + r["id"] if file else None,
+                    unavailable=not file,
+                )
+            )
+        return jsonify(items)
+
+    app.view_functions["past66"] = past
+
+    def history_row(token):
+        if token not in cache:
+            past()
+        if token not in cache or archived(root, token):
+            abort(404)
+        return cache[token]
+
+    @app.get("/api/jobs91/run/<token>")
+    def run91(token):
+        return jsonify(evidence(history_row(token)))
+
+    @app.get("/api/jobs91/frame/<token>")
+    def frame91(token):
+        history_row(token)
+        return send_file(root / "dashboard/v61/runs91" / (token + ".jpg"), mimetype="image/jpeg")
+
+    @app.get("/api/jobs91/thumb/<key>")
+    def thumb91(key):
+        if re.fullmatch("[a-f0-9]{32}", key):
+            p = job(key)
+            with review.rawfile(p / "output.gcode") as src:
+                images = previews91.pictures(p, src.read(524288))
+            return send_file(io.BytesIO(images[272]), mimetype="image/png")
+        if re.fullmatch("s[a-f0-9]{64}", key):
+            for f in review.stagefiles():
+                if review.tag(f) == key:
+                    with review.rawfile(f) as src:
+                        imgs = previews91.extract(src.read(524288))
+                    if imgs:
+                        return send_file(io.BytesIO(imgs[max(imgs)]), mimetype="image/png")
+            abort(404)
+        x = history_row(key)
+        for t in sorted(
+            review.press(x).get("thumbnails") or [], key=lambda t: abs(t["width"] - 272)
+        ):
+            path = t.get("relative_path", "").split("/gcodes/")[-1]
+            if ".." in path.split("/") or not re.fullmatch(
+                r"(?:\.cache/)?\.thumbs/[^/]+\.png", path
+            ):
+                continue
+            try:
+                with review.box.client.open(
+                    review.box.BASE + "/server/files/gcodes/" + quote(path, safe="/"), timeout=4
+                ) as src:
+                    data = src.read(1048577)
+                if data.startswith(b"\x89PNG") and len(data) <= 1048576:
+                    return send_file(io.BytesIO(data), mimetype="image/png")
+            except OSError:
+                continue
+        abort(404)
+
+    @app.post("/api/jobs91/<key>/<action>")
+    def change91(key, action):
+        if action not in ("restage", "delete") or not re.fullmatch(
+            r"[a-f0-9]{32}|s?[a-f0-9]{64}", key
+        ):
+            abort(404)
+        a = request.get_json()
+        if not isinstance(a, dict) or a.get("confirmed") is not True:
+            abort(400)
+        if not guard.acquire(False):
+            abort(409, "Another operation is running.")
+        try:
+            log, _ = review.history()
+            if len(key) == 32:
+                p = job(key)
+                j = summary(p)
+                if a.get("hash") != j["hash"]:
+                    abort(409, "Slice changed. Refresh Jobs.")
+                if read(p / "receipt66.json").get("pending"):
+                    abort(409, "Resolve the pending upload first.")
+                for x in log:
+                    if (
+                        x["status"] == "in_progress"
+                        and (tracking67.info(x["filename"]) or {}).get("job") == key
+                    ):
+                        abort(409, "Print in progress.")
+            elif action == "restage":
+                abort(409, "Reimport the model to create a verified slice.")
+            elif key.startswith("s"):
+                if not any(review.tag(f) == key for f in review.stagefiles()):
+                    abort(404)
+            elif history_row(key)["status"] == "in_progress":
+                abort(409, "Print in progress.")
+            if action == "delete":
+                folder = root / "deleted91"
+                folder.mkdir(exist_ok=True)
+                (folder / key).touch()
+                return jsonify(deleted=True)
+            if not (j["multi"] or j["spool"]):
+                abort(409, "Slice again with a Box slot selected.")
+            if shutil.disk_usage(root).free < 1300 * 1024**2:
+                abort(409, "Insufficient storage.")
+            target = jobs / uuid.uuid4().hex
+            report = read(p / "report.json")
+            multi88.checked(p / "input.stl", report["input_sha256"])
+            multi88.checked(p / "output.gcode", j["hash"])
+            with tempfile.TemporaryDirectory(dir=root) as tmp:
+                d = Path(tmp) / target.name
+                d.mkdir()
+                for name in [
+                    "input.stl",
+                    "output.gcode",
+                    "result.json",
+                    "dashboard.json",
+                    "source.3mf",
+                    "project.3mf",
+                    "presets/process.json",
+                ]:
+                    f = p / name
+                    if f.is_file() and not f.is_symlink():
+                        (d / name).parent.mkdir(exist_ok=True)
+                        shutil.copyfile(f, d / name)
+                if not j["multi"]:
+                    f = d / "output.gcode"
+                    raw = previews91.attach(p, f.read_bytes())
+                    f.write_bytes(raw)
+                    report.update(bytes=len(raw), sha256=hashlib.sha256(raw).hexdigest())
+                report["job"] = target.name
+                multi88.write(d / "report.json", report)
+                multi88.write(
+                    d / "lineage91.json", dict(root=origin(p), parent=key, at=time.time())
+                )
+                if j["multi"]:
+                    multi88.stage(d, j["hash"])
+                d.rename(target)
+                if not j["multi"]:
+                    try:
+                        run(["--stage", target.name])
+                    except Exception:
+                        target.rename(d)
+                        raise
+            return jsonify(id=target.name)
+        except (ValueError, KeyError) as exc:
+            abort(409, str(exc)[:180])
+        finally:
+            guard.release()

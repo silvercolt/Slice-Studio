@@ -1,0 +1,310 @@
+#!/usr/bin/python3
+import hashlib
+import hmac
+import json
+import os
+import re
+import secrets
+import shutil
+import subprocess
+import sys
+import tempfile
+import threading
+import uuid
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+ROOT = HERE.parent
+os.umask(0o077)
+(HERE / "monitor").mkdir(exist_ok=True)
+sys.path[:0] = [str(HERE / "deps"), str(ROOT)]
+from flask import Flask, abort, jsonify, request, send_file
+from waitress import create_server
+
+import box42 as box
+
+app = Flask(__name__)
+KEY = secrets.token_hex(32)
+limit = 64 * 1024 * 1024
+app.config["MAX_CONTENT_LENGTH"] = limit
+guard = threading.Lock()
+ORIGIN = "http://127.0.0.1:8766"
+jobs = ROOT / "jobs"
+
+
+def check(x, msg="Invalid request"):
+    if not x:
+        abort(400, msg)
+
+
+@app.before_request
+def auth():
+    if request.host != "127.0.0.1:8766":
+        abort(403)
+    if request.path.startswith("/api/"):
+        if not hmac.compare_digest(request.headers.get("X-Session", "").encode(), KEY.encode()):
+            abort(403)
+        if request.method == "POST" and request.headers.get("Origin") != ORIGIN:
+            abort(403)
+
+
+@app.after_request
+def secure(r):
+    r.headers.update(
+        {
+            "Cache-Control": "no-store",
+            "Referrer-Policy": "no-referrer",
+            "X-Content-Type-Options": "nosniff",
+            "Content-Security-Policy": "default-src 'self'; img-src 'self' blob:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'; object-src 'none'",
+        }
+    )
+    return r
+
+
+@app.errorhandler(Exception)
+def fail(e):
+    code = getattr(e, "code", 500)
+    return jsonify(
+        error={
+            403: "Session unavailable. Reopen the launcher.",
+            413: "Choose an STL smaller than 64 MiB.",
+            500: "Operation unavailable. Check the printer connection or profile.",
+        }.get(code, getattr(e, "description", "Request failed"))
+    ), code
+
+
+@app.get("/")
+def home():
+    return app.send_static_file("index.html")
+
+
+import jobs91
+
+
+def job(j):
+    check(re.fullmatch("[0-9a-f]{32}", j))
+    p = jobs / j
+    check(not jobs91.archived(ROOT, j), "Job deleted.")
+    check(not p.is_symlink() and (p / "report.json").is_file(), "Job not found.")
+    return p
+
+
+def read(p):
+    return json.loads(p.read_text())
+
+
+def summary(p):
+    report = read(p / "report.json")
+    result = read(p / "result.json")["sliced_plates"][0]
+    name = (
+        read(p / "dashboard.json")["name"]
+        if (p / "dashboard.json").exists()
+        else (
+            "Fusion export.stl" if (p / "fusion.json").exists() else "Model " + p.name[:6] + ".stl"
+        )
+    )
+    return dict(
+        multi=report.get("multi"),
+        id=p.name,
+        name=name,
+        at=int((p / "report.json").stat().st_mtime),
+        seconds=round(result["total_predication"]),
+        grams=round(sum(f["total_used_g"] for f in result["filaments"]), 2),
+        spool=report.get("spool"),
+        warnings=report.get("slicer_log_errors", []),
+        hash=report["sha256"],
+        bytes=report["bytes"],
+    )
+
+
+@app.get("/api/jobs")
+def history():
+    items = []
+    for p in sorted(jobs.glob("*/report.json"), key=lambda k: k.stat().st_mtime, reverse=True)[:40]:
+        try:
+            items.append(summary(job(p.parent.name)))
+        except Exception:
+            continue
+    return jsonify(items)
+
+
+@app.get("/api/file/<j>/<kind>")
+def getfile(j, kind):
+    p = job(j)
+    check(kind in ("input.stl", "output.gcode"))
+    f = p / kind
+    check(f.is_file() and not f.is_symlink() and f.stat().st_size <= limit * 2)
+    report = read(p / "report.json")
+    check(
+        hashlib.file_digest(f.open("rb"), "sha256").hexdigest()
+        == report["input_sha256" if kind == "input.stl" else "sha256"],
+        "Checksum mismatch.",
+    )
+    return send_file(f, as_attachment=True, mimetype="application/octet-stream")
+
+
+@app.get("/api/box")
+def status():
+    local = [box.profile(n) for n in range(1, 5)]
+    library = {p.stem: read(p) for p in sorted((ROOT / "library").glob("*.json"))}
+    live = None
+    palette = {}
+    try:
+        state = box.read()
+        palette = dict(state[0]["colordict"])
+        for s in local:
+            n = s["slot"]
+            state[2][n]["match"] = state[2][n]["configured"] and not box.plan(s, state)
+        live = state[2]
+    except Exception:
+        pass
+    return jsonify(
+        slots=local, library=library, live=live, palette=palette, free=shutil.disk_usage(ROOT).free
+    )
+
+
+def run(args):
+    proc = subprocess.run(
+        [str(ROOT / "slice"), *args], cwd=ROOT, capture_output=True, text=True, timeout=930
+    )
+    if proc.returncode:
+        msg = proc.stderr.strip().splitlines()[-1:] or ["Slicing failed."]
+        abort(400, msg[0][:230])
+    return proc.stdout
+
+
+@app.post("/api/<action>")
+def handle(action):
+    if not guard.acquire(False):
+        abort(409, "Another operation is running.")
+    try:
+        if action == "slice":
+            slot = request.args.get("slot", "")
+            check(slot in ("1", "2", "3", "4"))
+            name = request.args.get("name", "")
+            check(
+                4 < len(name) <= 150
+                and name.lower().endswith(".stl")
+                and not re.search(r"[/\\\x00-\x1f]", name)
+            )
+            check(
+                request.content_type == "application/octet-stream"
+                and request.content_length
+                and 84 <= request.content_length <= limit
+            )
+            check(
+                shutil.disk_usage(ROOT).free > 1300 * 1024 * 1024,
+                "Low server storage. Review saved jobs.",
+            )
+            s = box.profile(int(slot))
+            check(
+                json.loads(request.headers.get("X-Profile", "null")) == s,
+                "Profile changed. Refresh the Box.",
+            )
+            raw = request.get_data()
+            check(
+                len(raw) == 84 + 50 * int.from_bytes(raw[80:84], "little")
+                or raw.lstrip().lower().startswith(b"solid"),
+                "Invalid STL.",
+            )
+            check(
+                hashlib.sha256(raw).hexdigest() == request.headers.get("X-Digest"),
+                "Transfer checksum mismatch.",
+            )
+            with tempfile.TemporaryDirectory(dir=jobs) as tmp:
+                f = Path(tmp) / "in.stl"
+                f.write_bytes(raw)
+                output = run(["--stl", str(f), "--slot", slot, "--model-name=" + name])
+            report = json.loads(output.split("\n", 1)[1])
+            check(
+                report["spool"] == s and report["input_sha256"] == hashlib.sha256(raw).hexdigest(),
+                "Job details changed. Verify again.",
+            )
+            p = job(report["job"])
+            (p / "dashboard.json").write_text(json.dumps(dict(name=name)))
+            return jsonify(summary(p))
+        data = request.get_json()
+        if action == "stage":
+            p = job(data["id"])
+            check(
+                data.get("reviewed") is True and data["hash"] == read(p / "report.json")["sha256"]
+            )
+            return jsonify(result=run(["--stage", p.name]).split()[0].split("/")[-1])
+        if action == "assign":
+            check(
+                type(data["slot"]) is int
+                and data["slot"] in range(1, 5)
+                and re.fullmatch("[A-Za-z0-9_-]{1,60}", data["key"])
+            )
+            return jsonify(result=run(["--assign", data["key"], "--slot", str(data["slot"])]))
+        if action == "save":
+            check(data["material"] in ["PLA", "PETG"] and type(data["color"]) is int)
+            brand = data["brand"].strip()
+            rgb = box.read()[0]["colordict"][str(data["color"])]
+            s = dict(
+                slot=1,
+                brand=brand,
+                product=data["product"].strip(),
+                box_vendor="QIDI" if brand.casefold() == "qidi" else "Generic",
+                box_material=data["material"] + " Basic",
+                diameter_mm=1.75,
+                plate="Textured PEI Plate",
+                color_id=data["color"],
+                rgb=rgb,
+            )
+            for field in ("nozzle", "bed"):
+                s[field] = data[field]
+                s[field + "_range"] = [data[field], data[field]]
+            try:
+                box.validate(s, 1)
+            except Exception:
+                abort(400, "Check brand, product name and temperature limits.")
+            key = re.sub("[^a-z0-9]+", "-", brand.lower())[:25] + "-" + uuid.uuid4().hex[:8]
+            with (ROOT / "library" / (key + ".json")).open("x") as out:
+                json.dump(s, out, indent=2)
+            return jsonify(key=key)
+        abort(404)
+    finally:
+        guard.release()
+
+
+import multi88
+
+multi88.install(app, job, summary, guard)
+import v6monitor
+
+v6monitor.install(app)
+from v61 import vision
+
+vision.routes(app)
+import control69
+
+control69.install(app)
+from v62 import local as approvals
+
+approvals.install(app)
+from v65 import runs
+
+runs.install(app)
+from v66 import review66
+
+review66.install(app, ROOT, job, summary, guard)
+jobs91.install(app, ROOT, job, summary, guard, run)
+if __name__ == "__main__":
+    server = create_server(
+        app,
+        host="127.0.0.1",
+        port=8766,
+        threads=5,
+        max_request_body_size=limit + 1024,
+        channel_timeout=960,
+    )
+    print(f"Open {ORIGIN}/#{KEY} in a local browser. Keep this temporary URL private.", flush=True)
+
+    def watch():
+        sys.stdin.buffer.read()
+        with guard:
+            os._exit(0)
+
+    threading.Thread(target=watch, daemon=True).start()
+    server.run()

@@ -1,0 +1,21 @@
+{
+  "slot": 2,
+  "brand": "Generic",
+  "product": "PLA Basic",
+  "diameter_mm": 1.75,
+  "nozzle_range": [
+    190,
+    240
+  ],
+  "bed_range": [
+    0,
+    65
+  ],
+  "nozzle": 220,
+  "bed": 60,
+  "color_id": 5,
+  "rgb": "#63E492",
+  "box_vendor": "Generic",
+  "box_material": "PLA Basic",
+  "plate": "Textured PEI Plate"
+}

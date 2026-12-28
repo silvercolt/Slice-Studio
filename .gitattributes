@@ -1,0 +1,4 @@
+* text=auto eol=lf
+dashboard/static/three.js linguist-vendored
+dashboard/static/OrbitControls.js linguist-vendored
+dashboard/static/STLLoader.js linguist-vendored

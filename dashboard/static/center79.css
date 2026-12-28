@@ -1,0 +1,47 @@
+#rail77{height:42px;background:#17222f}
+#toast77{--accent:#334960;--tint:#edf3f8;--glow:116,148,182;position:fixed;top:0;left:50%;width:min(550px,calc(100vw - 16px));z-index:9999;display:flex;flex-direction:column;align-items:center;transform:translate(-50%,-100%);transition:transform .26s cubic-bezier(.22,.78,.24,1);color:#182637;font:15px/1.45 "Segoe UI",Arial,sans-serif;pointer-events:none}
+#toast77[data-open=true]{transform:translate(-50%,0)}
+#toast77[data-level="2"]{--accent:#b42636;--glow:235,55,75;--tint:#ffebed}
+#toast77[data-level="1"]{--accent:#994900;--glow:250,153,40;--tint:#ffeed4}
+#toast77[data-level="0"]{--accent:#1465a0;--glow:60,164,245;--tint:#e6f4ff}
+#toast77 button{pointer-events:auto;min-height:40px;padding:8px 14px;font-size:14px;line-height:1.25;font-weight:600;border-radius:10px}
+#toast77 #fold77{position:absolute;top:100%;background:var(--accent);color:white;display:flex;align-items:center;justify-content:center;gap:9px;padding:7px 17px 9px;min-height:40px;touch-action:pan-x;border:1px solid #ffffff30;border-top:0;border-radius:0 0 17px 17px;box-shadow:0 3px 8px #111b2c26;white-space:nowrap;transition:background-color .3s;user-select:none}
+#badge78{background:#ffffff2b;min-width:21px;padding:2px 6px;border-radius:20px;font:700 12px/17px "Segoe UI",Arial,sans-serif;font-variant-numeric:tabular-nums}
+#toast77[data-pending=true] #badge78{background:white;color:var(--accent)}
+#toast77[data-open=true] .arrow78{transform:rotate(180deg)}
+#toast77 #card77{width:100%;padding:11px 18px 16px;border-radius:0 0 16px 16px;max-height:55dvh;overflow:auto;overscroll-behavior:contain;background:white;border-top:4px solid var(--accent);visibility:hidden;transition:visibility 0s .26s}
+#toast77[data-open=true] #card77{visibility:visible;pointer-events:auto;box-shadow:0 12px 34px #10243b33,0 2px 6px #10243b12;transition-delay:0s}
+#toast77 .row77{display:flex;align-items:center;gap:10px}
+#toast77 #severity77{color:var(--accent);background:var(--tint);padding:4px 10px;border-radius:18px;text-transform:uppercase;letter-spacing:.7px;font-size:11px;font-weight:750}
+#toast77 #time77,#toast77 #count77{font-size:12px;color:#566879}
+#toast77 #count77{margin-left:auto;font-weight:600}
+#toast77 #body77{margin:4px 0 14px;font-weight:600;overflow-wrap:anywhere;white-space:pre-line}
+#toast77 #hide77{width:34px;min-height:34px;padding:4px;font-weight:400;font-size:23px;color:#344d61}
+#toast77 #action77{background:var(--accent);color:white}
+#toast77 #ack77{border:1px solid #bfcbd5;background:white;color:#263e56}
+#toast77 .actions77{flex-wrap:wrap}
+#toast77 button:focus-visible{outline:3px solid #59a4fc;outline-offset:2px}
+#toast77[data-pending=true][data-open=false] #fold77 > svg:first-child{
+ transform-origin:50% 15%;
+ animation:bellRing79 3s ease-in-out .28s infinite;
+}
+@keyframes bellRing79{
+ 0%,26%,100%{transform:rotate(0deg)}
+ 3%{transform:rotate(19deg)}
+ 7%{transform:rotate(-18deg)}
+ 11%{transform:rotate(14deg)}
+ 15%{transform:rotate(-11deg)}
+ 19%{transform:rotate(7deg)}
+ 23%{transform:rotate(-4deg)}
+}
+@media(max-width:560px){
+ #toast77 #card77{padding:7px 11px 12px}
+ #toast77 .row77{gap:6px}
+ #toast77 .actions77 button{flex:1;padding:7px;min-height:42px;font-size:13px}
+ #toast77 #body77{font-size:14px;margin:3px 0 10px}
+ #toast77 #time77{font-size:11px}
+ #toast77 #severity77{font-size:10px;padding:4px 7px}
+}
+@media(prefers-reduced-motion:reduce){
+ #toast77,#toast77 #card77,#toast77 #fold77,#toast77 #fold77 > svg{transition:none!important;animation:none!important}
+}

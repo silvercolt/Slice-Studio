@@ -1,0 +1,267 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Plus4 · Slice Studio</title><link rel="stylesheet" href="/static/style.css"><link rel="icon" href="/static/icon.svg"><style>.filters66,.review66{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:12px 0}.filters66 input{flex:1;min-width:180px}.filters66 select{width:auto}.review66{border-block:1px solid #dfe5e9;margin:12px 0;justify-content:space-between}.review66 [data-canvas],.review66 [data-status]{width:100%;min-width:0}.review66 [data-status]{font-size:14px;color:#42566c}.job66 strong,.job66 small,#name{overflow-wrap:anywhere;white-space:normal!important}.job66 .grow{min-width:0}.job66 small{display:block}#studio .heading{flex-wrap:wrap;gap:10px}#studio .heading>div{flex:1;min-width:min(300px,100%)}#studio .heading h1{font-size:clamp(21px,2.2vw,29px)}#result{overflow-wrap:anywhere}.review66 .actions{display:flex;flex-wrap:wrap;gap:8px}#toolmodel66{width:100%;height:clamp(320px,52vh,580px);border-radius:16px;overflow:hidden}@media(max-width:640px){.job66{display:flex!important;flex-wrap:wrap!important;gap:8px}.job66 .grow{flex:1 1 75%!important}.filters66 input{width:100%}.review66 .label{line-height:1.6}}</style><link rel="stylesheet" href="/static/center79.css"><link rel="stylesheet" href="/static/jobs91.css?v=9.1.0"></head>
+<body>
+<div id="rail77"><div id="toast77" role="region" aria-label="Alert Center" data-open="false">
+<button type="button" id="fold77" aria-expanded="false" aria-controls="card77">
+<svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M5 10a7 7 0 0 1 14 0c0 4 2 5 2 7H3c0-2 2-3 2-7M10 20a2.5 2.5 0 0 0 4 0"/></svg>
+Alert Center <span id="badge78">0</span><svg class="arrow78" aria-hidden="true" width="14" height="14" viewBox="0 0 16 16"><path d="M3 6l5 5 5-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+</button>
+<div id="card77" inert>
+ <div class="row77"><strong id="severity77"></strong><time id="time77"></time><span id="count77"></span>
+ <button type="button" id="hide77" title="Close without acknowledging" aria-label="Close Alert Center">×</button></div>
+ <div id="body77" aria-atomic="true" role="status"></div>
+ <div class="row77 actions77"><button type="button" id="action77"></button><button type="button" id="ack77">Acknowledge</button></div>
+</div></div></div>
+<header><div class="wrap bar"><strong class="brand"><svg width="34" height="34" viewBox="0 0 36 36" fill="#ff6032"><path d="M18 1 35 10 18 19 1 10Z M1 15 18 24 35 15V20L18 29 1 20Z M1 24 18 33 35 24V27L18 36 1 27Z"/></svg>Slice Studio</strong>
+<nav><button data-tab="studio" class="active">Workspace</button><button data-tab="library">Filaments</button><button data-tab="history">Jobs</button><button data-tab="monitor">Monitor</button></nav><div class="host"><i></i> Slice Studio</div></div></header>
+<main class="wrap">
+<section id="studio"><div class="heading"><div><span class="label">QIDI PLUS4 &nbsp; / &nbsp; 0.4 MM NOZZLE</span><h1 id="name">Loading workspace…</h1></div><button id="latest66" class="outline">Latest staged</button><button id="upload" class="outline"><b>↑</b> Open STL / 3MF</button><input type="file" accept=".stl,.3mf" id="file" hidden></div>
+<div class="layout"><div class="scene"><div id="viewer"><canvas id="model" aria-label="Drag to orbit the 3D model"></canvas><div class="top"><span id="source" class="chip">SAMPLE MODEL</span><button id="reset" title="Reset camera">⟲ &nbsp; Reset view</button></div>
+<div id="guide">Drag to rotate &nbsp; · &nbsp; Scroll to zoom</div><div id="drop" hidden>Drop STL or multipart 3MF here</div></div>
+<div class="metrics"><div><small>Dimensions · mm</small><strong id="dims">—</strong></div><div><small>Print time</small><strong id="time">—</strong></div><div><small>Filament</small><strong id="grams">—</strong></div></div></div>
+<aside><div class="row"><h2>QIDI Box</h2><button id="refresh" class="simple">↻ Refresh</button></div><p id="boxstate">Reading slot settings…</p><div id="slots"></div>
+<div class="row divider"><h2>Slice settings</h2><button class="simple" id="manage">Manage</button></div>
+<dl><dt>Build plate</dt><dd>Textured PEI</dd><dt>Layer height</dt><dd id="height88">0.16 mm · Optimal</dd><dt>Infill</dt><dd id="infill">15%</dd><dt>Nozzle / bed</dt><dd id="temps">—</dd></dl>
+<button class="primary" id="slice" disabled>Slice model &nbsp; →</button><p class="caption">Generates G-code for review only.</p></aside></div>
+<div id="toolmodel66" hidden></div><div id="result" hidden class="panel"></div></section>
+<section id="library" hidden><div class="heading"><div><span class="label">QIDI BOX &nbsp; / &nbsp; 1.75 MM</span><h1>Filament library</h1></div><button id="add" class="outline">＋ New profile</button></div><p>Assign profiles locally. Verify the physical spool and dashboard settings before staging.</p><div id="profiles"></div></section>
+<section id="history" hidden><div class="heading"><div><span class="label">Slice Studio &nbsp; / &nbsp; SAVED SLICES &amp; PRINT HISTORY</span><h1>Jobs</h1></div><button id="reload" class="outline">↻ Refresh</button></div><p id="storage"></p><div class="filters66"><select id="filter66" aria-label="Filter jobs"><option value="all">All jobs</option><option value="staged">Staged</option><option value="saved">Saved slices</option><option value="past">Print history</option></select><input type="search" id="search66" placeholder="Search model, number or filament" aria-label="Search jobs"><span id="count66"></span></div><p id="historyMsg66" role="status"></p><div id="jobs"></div></section>
+<style>
+
+
+.metrics73{display:grid;grid-template-columns:repeat(auto-fit,minmax(144px,1fr));gap:9px;margin-top:14px}
+.metrics73 #mtemps,.metrics73 #msensors{display:contents}
+.metrics73 .mitem{display:flex;flex-direction:column;align-items:start;justify-content:start;gap:4px;border:1px solid #dae2eb;border-radius:12px;background:white;padding:11px 14px;min-width:0;font-size:13px}
+.metrics73 .mitem b{text-align:left;font-size:18px;line-height:1.25;font-variant-numeric:tabular-nums}
+.metrics73 .mitem small{font-size:12px;color:#536377;font-weight:400;margin-top:3px;white-space:normal}
+.metrics73 .mitem.warning,.metrics73 .mitem.error{background:#fff6eb;border-color:#efc699}
+.metrics73 #msensors p,.metrics73 #mtemps>small{grid-column:1/-1;font-size:13px;margin:0}
+@media(max-width:850px){.metrics73{grid-template-columns:repeat(6,minmax(0,1fr));gap:6px}
+.metrics73 #mtemps .mitem{grid-column:span 2}
+.metrics73 #msensors .mitem{grid-column:span 3}
+.metrics73 .mitem{padding:8px;font-size:12px}
+.metrics73 .mitem b{font-size:15px}}
+#monitor .menu73{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:12px}
+#monitor .menu73 .views72{margin:0}
+#monitor #openApproval{width:auto;white-space:nowrap;min-height:44px}
+#approvalInfo:empty,#mobile73{display:none}
+@media(max-width:720px){
+#monitor .menu73 .views72{display:none}
+#mobile73{display:block;flex:1;min-width:0;width:auto;height:44px;margin:0;padding:6px;border:1px solid #c4cdd7;border-radius:9px;background:white;font-weight:600;font-size:16px}
+#monitor #openApproval{font-size:14px;padding:10px 12px}
+}
+#monitor .views72{display:flex;gap:4px;background:#e5eaf0;border-radius:12px;padding:4px;margin:12px 0 0;width:fit-content;max-width:100%}
+.views72 button{border-radius:9px;padding:9px 18px;color:#47596e}
+.views72 button[aria-pressed=true]{background:#172b40;color:white}
+#monitor .live72{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(325px,1fr);column-gap:16px;align-items:start;grid-template-areas:"camera job" "vision vision";grid-template-rows:auto auto}
+#monitor .live72>div{min-width:0}
+#monitor .live72 .row{flex-wrap:wrap}
+#monitor .stack72{max-width:850px}
+#monitor #mjob h2{overflow-wrap:anywhere}
+#monitor .vision72 p{margin-bottom:0}
+@media(max-width:820px){
+#monitor .live72{display:flex;flex-direction:column;align-items:stretch}
+#monitor .views72{width:100%;display:grid;grid-template-columns:repeat(4,1fr)}
+.views72 button{font-size:13px;min-height:42px;padding:5px 0}
+#monitor .heading{flex-wrap:wrap}
+}
+</style>
+<section id="monitor" hidden>
+<div class="heading"><div><span class="label">QIDI PLUS4 &nbsp; / &nbsp; Slice Studio</span><h1>Print monitor</h1></div><button id="mrefresh" class="outline">↻ Refresh</button></div>
+<div id="mstatus" role="status">Reading status…</div>
+
+<div class="menu73">
+<select id="mobile73" aria-label="Monitor view"><option>Live</option><option>History</option><option>Detection</option><option>Settings</option></select>
+<div class="views72" role="group" aria-label="Monitor views">
+<button type="button" aria-pressed="true" aria-controls="viewLive" data-view72="Live">Live</button><button type="button" aria-pressed="false" aria-controls="viewHistory" data-view72="History">History</button><button type="button" aria-pressed="false" aria-controls="viewDetection" data-view72="Detection">Detection</button><button type="button" aria-pressed="false" aria-controls="viewSettings" data-view72="Settings">Settings</button>
+</div>
+<button type="button" class="primary" id="openApproval" aria-haspopup="dialog" aria-controls="approvalDialog">Review &amp; Approve</button>
+</div>
+<style>#approvalInfo[data-resume]{background:#fff3cd;border:1px solid #edc35b;padding:14px;border-radius:10px;font-weight:600;overflow-wrap:anywhere}</style><p id="approvalInfo" hidden></p>
+<div id="viewLive">
+<div class="metrics73" role="group" aria-label="Temperatures and filament sensors"><div id="mtemps"></div><div id="msensors"></div></div>
+<div class="live72">
+<div style="grid-area:job">
+<div><div class="panel"><style>
+#badge82{--ink:#08745d;--wash:#e9faf3;--light:#69e8bc;display:flex;width:100%;align-items:center;gap:11px;text-align:left;padding:6px 12px 6px 7px;background:var(--wash);color:var(--ink);border:1px solid color-mix(in srgb,var(--ink) 21%,white);border-radius:16px;margin:0 0 14px;box-shadow:none;cursor:pointer;line-height:1.25;white-space:normal}
+#badge82[hidden]{display:none}
+#badge82[data-tone=watch]{--ink:#8c4a05;--wash:#fff5df;--light:#ffc55e}
+#badge82[data-tone=problem]{--ink:#af263b;--wash:#fff0f1;--light:#ff8696}
+#badge82[data-tone=quiet]{--ink:#506277;--wash:#f1f5f9;--light:#bdd0e6}
+#badge82:hover,#badge82:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+#badge82 svg{width:64px;height:60px;flex:none}
+#badge82 span{flex:1;min-width:0;overflow-wrap:anywhere}
+#badge82 b{display:block;font-size:16px;letter-spacing:-.02em}
+#badge82 small{display:block;font-size:12px;font-weight:500;color:inherit;margin-top:2px}
+#badge82:after{content:'›';font-size:23px;font-weight:400}
+#badge82 .face82{display:none}
+#badge82[data-tone=stable] .happy82,#badge82[data-tone=watch] .look82,#badge82[data-tone=problem] .oops82,#badge82[data-tone=quiet] .rest82{display:inline}
+@media(prefers-reduced-motion:no-preference){
+#badge82 .happy82 .eyes82{transform-origin:32px 33px;animation:blink82 5s infinite}
+#badge82 .look82{animation:scan82 2.8s ease-in-out infinite alternate}
+#badge82 .oops82{animation:worry82 3s ease-in-out infinite}
+@keyframes blink82{0%,88%,94%,100%{transform:scaleY(1)}91%{transform:scaleY(.12)}}
+@keyframes scan82{from{transform:translateX(-3px)}to{transform:translateX(3px)}}
+@keyframes worry82{0%,18%,100%{transform:translateY(0)}9%{transform:translateY(-2px)}}
+}
+</style>
+<button id="badge82" type="button" hidden title="Open detection details" aria-controls="viewDetection">
+<svg viewBox="0 0 72 68" aria-hidden="true" fill="none" stroke-linecap="round" stroke-linejoin="round">
+ <ellipse cx="34" cy="62" rx="28" ry="3" fill="#163552" opacity=".12"/>
+ <g stroke="#20334c" stroke-width="2">
+ <path d="M13 21Q13 5 30 10L39 11" />
+ <rect x="22" y="5" width="22" height="12" rx="5" fill="var(--light)"/>
+ <path d="M25 5V16M41 5V16" stroke-width="4"/>
+ <path d="M30 7V14M34 7V14" stroke="#fff" opacity=".65"/>
+ <path d="M10 16L19 12H52L60 17V54L52 60H10Z" fill="#849ab1"/>
+ <rect x="7" y="16" width="46" height="44" rx="6" fill="#f9fcff"/>
+ <rect x="12" y="21" width="36" height="31" rx="4" fill="#20334c"/>
+ <path d="M14 26H46M15 48H45" stroke="#8fa9c5"/>
+ <path d="M22 46H38L36 43H24Z" fill="var(--light)" stroke="none"/>
+ <path d="M26 22H34V26L30 29L26 26Z" fill="#e9ad63"/>
+ <path d="M11 61H17M43 61H49" stroke-width="3"/>
+ <path d="M14 56H24"/><circle cx="45" cy="56" r="1.8" fill="var(--ink)" stroke="none"/>
+ </g>
+ <g stroke="var(--light)" stroke-width="2.6">
+ <g class="face82 happy82"><g class="eyes82"><path d="M19 33Q22 27 25 33M35 33Q38 27 41 33"/></g><path d="M27 35Q30 39 33 35" stroke-width="1.7"/></g>
+ <g class="face82 look82"><circle cx="23" cy="32" r="3"/><circle cx="37" cy="32" r="4"/><path d="M26 37H32" stroke-width="1.6"/></g>
+ <g class="face82 oops82"><path d="M19 29L25 32L19 34M41 29L35 32L41 34M27 37Q30 33 33 37"/></g>
+ <g class="face82 rest82"><path d="M19 32H25M35 32H41"/></g>
+ </g>
+ <circle cx="57" cy="16" r="12" fill="var(--ink)" stroke="var(--wash)" stroke-width="2.5"/>
+ <g stroke="white" stroke-width="2.5">
+ <path class="face82 happy82" d="M52 16L56 20L62 12"/>
+ <g class="face82 look82"><circle cx="56" cy="15" r="4"/><path d="M59 18L63 22"/></g>
+ <path class="face82 oops82" d="M57 10V17M57 21V21.2"/>
+ <path class="face82 rest82" d="M53 16H61"/>
+ </g>
+</svg>
+<span role="status" aria-live="polite" aria-atomic="true"><b id="mood82"></b><small id="reason82"></small></span>
+</button>
+<div id="mjob"></div><div id="jobActions69" style="display:flex;flex-wrap:wrap;gap:10px;margin-top:10px"></div><style>
+#review87{width:min(420px,92vw);max-height:88dvh;overflow:auto;padding:18px;border-radius:18px}
+#review87 h2{margin:0 0 10px;font-size:20px}
+#review87 select{max-width:100%;width:100%;margin:6px 0 10px}
+#review87 img{width:100%;max-height:32dvh;object-fit:contain;background:#132835;border-radius:10px}
+#review87 p{font-size:14px;line-height:1.45;overflow-wrap:anywhere}
+#tools87:not([hidden]),#review87 .row87{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:12px}
+#tools87{border-top:1px solid #d8e1df;padding-top:10px}
+#tools87 button{font-size:13px;padding:8px 10px;background:#edf5f5;color:#164b50;border:1px solid #c2dada}
+#tools87 button:hover{background:#d7ecec}
+#review87 .row87{justify-content:flex-end}
+</style>
+<div id="tools87" hidden><small>Detector feedback</small><button id="miss87">Missed detection</button><button id="false87">False positive</button></div>
+<dialog id="review87" aria-labelledby="title87">
+<h2 id="title87"></h2>
+<p id="message87" role="status"></p>
+<div id="choice87" hidden>
+<label>Camera check<select id="frame87"></select></label>
+<img id="image87" alt="Selected detector frame" hidden>
+<label id="type87">What did you see?<select id="kind87"><option value="strand">Loose strands or spaghetti</option><option value="lift">Lifting or detachment</option></select></label>
+<p id="note87"></p>
+</div>
+<p>Feedback only. Use the print controls separately if the printer needs to stop.</p>
+<div class="row87"><button id="back87">Close</button><button id="save87" disabled>Save feedback</button></div>
+</dialog>
+
+<div id="jobResult69" hidden></div></div>
+</div></div>
+<div style="grid-area:camera">
+<div><div class="panel"><div class="row"><h2>Printer camera</h2><button class="simple" id="msnap">New snapshot</button></div>
+<div id="mframe"><img id="mimg" alt="Current QIDI Plus4 camera view" hidden><span id="mplaceholder">Requesting camera…</span></div>
+<div class="row"><small id="mwhen"></small><label class="auto"><input type="checkbox" id="mauto"> Refresh every 15s</label></div>
+<div id="plate72" hidden><div class="row"><button type="button" class="outline" id="checkPlate64">Check plate</button><small>Idle printer only</small></div><p role="status" id="plateResult64">Compare the visible plate with the empty reference. This cannot approve or start a print.</p></div></div></div></div>
+<div class="panel vision72" style="grid-area:vision">
+<div class="row"><h2>Defect detection</h2><small id="policy72"></small></div>
+<p id="vcurrent">Checking camera worker…</p><div id="vaction" role="status"></div>
+<button class="simple" id="vproof" hidden>View last detection</button><div style="position:relative"><img id="vphoto" alt="Last suspected print defect" hidden style="width:100%;border-radius:9px"><span hidden id="region71" style="position:absolute;border:3px solid #f8aa31;box-sizing:border-box;pointer-events:none"></span></div><small id="reason71"></small></div>
+</div></div>
+<div id="viewHistory" hidden><div class="layout mgrid"><div class="panel"><h2>Monitor events</h2><div id="mevents"></div></div><div class="panel"><h2>Printer history</h2><p>Select a print to see times, settings and alerts.</p><small id="mhistoryat"></small><div id="mhistory"></div></div></div></div>
+<div id="viewDetection" hidden class="stack72">
+<div class="panel"><div class="row"><h2>Print defect detection</h2><button class="outline" id="vpolicy" disabled>Loading</button></div>
+<small id="historyDetect85" style="line-height:1.5;color:#42566c" hidden></small><div id="vdetail"></div>
+<details><summary>How the camera checks each layer</summary><p>The camera checks for loose strands, movement and growing tangles throughout the print. Surface lift checks cover the first five layers. Dark prints get a brighter close-up. A blocked view or poor contrast can hide defects. Repeated matching detections can request one automatic pause per job when enabled. Later motion alone prompts inspection. Reviewed examples refresh every 15 minutes. Similar clean views can add one check for ambiguous lift. A matching past tangle needs two fresh, overlapping scans with new growth. The local text model uses relevant history for advice only. It cannot operate the printer. Always inspect suspected defects in person.</p></details></div>
+<details class="panel" id="training70"><summary style="font-weight:700;cursor:pointer">Detector learning &amp; feedback</summary>
+<p id="learning70" role="status">Open to review recent samples.</p>
+<label>Review a camera check<select id="sample70" style="width:100%;max-width:100%"></select></label>
+<img id="image70" hidden style="width:100%;border-radius:9px;margin-top:10px" alt="Selected print check">
+<p id="why70"></p>
+<div style="display:flex;flex-wrap:wrap;gap:8px" id="labels70">
+<button class="outline" data-tag="good">Looks good</button>
+<button class="outline" data-tag="lift">Lifting</button>
+<button class="outline" data-tag="strand">Loose strands</button>
+<button class="simple" data-tag="">Clear label</button></div>
+<p id="reply70" role="status"></p>
+<small>Label only what you can verify. Looks good counters similar false alarms. Lifting applies to layers 1–5. Learning can add sensitivity but never turn off the standard checks. Local storage keeps up to 80 pictures, 120 labeled examples and summaries for 250 prints. Labels are not printer commands.</small>
+<button class="simple" id="reload70">Refresh samples</button></details>
+</div>
+<div id="viewSettings" hidden class="stack72">
+<div class="panel"><h2>Print notifications</h2><p>Completion, failure, suspected spaghetti and automatic pauses.</p>
+<div id="emailstate"></div><div id="pushstate"></div><p id="pushhint"></p>
+<button id="enablepush" class="outline" disabled>Enable browser alerts</button>
+<p id="pushresult" role="status"></p><small id="lastdelivery"></small><p id="deliverycheck"></p><button id="localtest" class="simple" hidden>Test local banner</button></div>
+<details class="panel"><summary>How monitoring works</summary><p>Slice Studio checks the printer about every 10 seconds, even with your browser closed. It keeps 80 events and the last 10 finished jobs. This tab shows alerts when open. Camera monitoring can pause a verified active print. Delivery uses configured external channels.</p><p>Alerts include printer errors, no file progress for 5 minutes, loss of telemetry for 3 checks, enabled sensors reporting no filament, disabled or unavailable sensors for 20 seconds during active printing, and temperatures 15 °C or more off a settled target for 90 seconds. Heating and material changes can look like stalls. Inspect the printer before acting.</p></details>
+</div>
+<dialog id="approvalDialog" style="max-width:min(92vw,540px);overflow-wrap:anywhere">
+<div class="row"><h2>Review &amp; Approve</h2><button class="simple" id="closeApproval">Close</button></div>
+<style>
+#approvalDialog{width:min(92vw,540px);box-sizing:border-box}
+#approvalDialog [hidden]{display:none!important}
+#switch84{display:flex;background:#edf2f6;border-radius:13px;padding:4px;margin:14px 0}
+#switch84 button{flex:1;color:#485f73;background:transparent;border:0;border-radius:10px;padding:10px 5px}
+#switch84 [aria-pressed=true]{background:white;box-shadow:0 1px 4px #142d4020;color:#12624f}
+#stage84 select,#stage84 button{max-width:100%;white-space:normal}
+#config84{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:12px 0;background:#f2f7f8;border-radius:14px;padding:14px}
+#config84 small{display:block;font-weight:450;color:#516475;margin-bottom:3px}
+#stage84 p,#stage84 label,#stage84 details{font-size:14px;line-height:1.45}
+#stage84 details{margin:10px 0}
+#stage84 summary{cursor:pointer}
+#stage84 #push84{width:100%;margin-top:12px}
+#stage84 #confirmSlice84{display:flex;align-items:flex-start;gap:8px}
+#ok84{width:18px;height:18px;flex:none;margin:2px}
+#feedback84{color:#8c4114}
+#layers84{min-width:0;overflow:auto}
+#layers84 canvas{max-width:100%}
+</style>
+<div id="switch84" hidden role="group" aria-label="Review location"><button id="pending84" type="button">Staged</button><button id="printed84" type="button">On printer</button></div>
+<section id="stage84" hidden>
+<label>Staged on Slice Studio<select id="select84"></select></label>
+<div id="selection84" hidden>
+<strong id="name84"></strong><div id="config84"></div>
+<small id="historyStage85" style="line-height:1.5;color:#42566c" hidden></small><details id="warnings84"><summary>Slicer messages</summary><p style="white-space:pre-line"></p></details>
+<div id="map89" hidden><p id="mapText89"></p><button type="button" class="outline" id="apply89">Apply these Box mappings</button></div>
+<button class="outline" type="button" id="view84">View layers</button>
+<div id="layers84" class="review66" hidden></div>
+<p>Upload copies this slice to the Plus4. Check the bed and approve the print separately under <b>On printer</b>.</p>
+<label id="confirmSlice84"><input type="checkbox" id="ok84">I reviewed the layers, slice settings and every assigned spool, including color and remaining material.</label>
+<button type="button" class="primary" id="push84" disabled>Accept settings &amp; upload for review</button>
+</div>
+<p id="feedback84" role="status"></p>
+</section>
+<div id="printer84">
+<div id="resumeHelp75" hidden><p><strong id="reason75"></strong></p><p>Clear the fault and check that the print is secure. Approve this paused job here, then confirm resume in chat while at the printer. Approval alone leaves it paused.</p></div>
+<div id="startHelp75"><p>Choose the uploaded file and check the printer. Verify the toolpath and filament, then inspect the entire plate in person.</p>
+<p><strong>Approve &amp; Start Print</strong> starts the selected file immediately after the final checks. Stay with the printer for the first layers.</p>
+</div><label>Print file<select id="approvalFile" style="max-width:100%"></select></label>
+<button id="checkApproval" class="outline">Check file and printer</button>
+<p id="approvalMessage" role="status"></p><img id="platePreview" hidden alt="Current printer view" style="width:100%;max-height:220px;object-fit:contain"><small id="plateCaption"></small>
+<div hidden id="approvalDetails">
+<div id="approvalSummary" style="white-space:pre-line"></div>
+
+<p><label><input type="checkbox" style="width:auto" id="plateOk"> <span id="inspectionText"></span></label></p>
+<p><label><input type="checkbox" style="width:auto" id="spoolOk"> I checked the file, toolpath, each assigned spool, nozzle, temperatures and sensor warnings.</label></p>
+<p><label><input type="checkbox" style="width:auto" id="personOk"> I am at the printer and will supervise.</label></p>
+<div hidden id="confirm74" style="padding:12px;background:#fff4df;border:1px solid #f0be70;border-radius:10px;margin-bottom:12px">
+<label><input id="replace74" type="checkbox" style="width:auto"> I confirm the photo shows the empty bed. Save this image as the new reference and start this file if all checks pass.</label>
+<small>The previous reference is backed up. A saved update remains in place if a later check blocks startup.</small></div>
+<button class="primary" id="acceptApproval" disabled>Approve &amp; Start Print</button>
+</div></div></dialog>
+</section>
+
+<footer>Slice Studio &nbsp; / &nbsp; v9.1.0 <span>QIDI Studio &nbsp; 02.07.02.73</span></footer></main><dialog id="picker88"><form method="dialog"><h2>Multicolor PLA</h2><p>Match each tool to its physical Box slot. Uses the Plus4 0.08 mm fine profile and a 60 °C textured PEI bed. Imported machine settings and G-code are ignored.</p><div id="colors88"></div><div class="actions"><button value="cancel" class="outline" autofocus>Cancel</button><button value="slice" class="primary">Slice in color</button></div></form></dialog>
+<dialog id="edit"><form id="form"><div class="row"><h2>New filament profile</h2><button class="simple" type="button" id="close">Close</button></div>
+<label>Brand<input name="brand" required maxlength="55" placeholder="AMOEN"></label><label>Product<input name="product" required maxlength="55" placeholder="Color-changing PLA"></label>
+<label>Base material<select name="material" id="mat"><option>PLA</option><option>PETG</option></select></label>
+<label>Dashboard swatch<select id="colors" name="color"></select></label><div class="pair"><label>Nozzle °C<input type="number" name="nozzle" required></label><label>Bed °C<input type="number" name="bed" required></label></div><p id="limits"></p><p id="formError" role="alert"></p><button class="primary">Save local profile</button></form></dialog>
+<dialog id="run65" aria-labelledby="runTitle65"><div class="row"><h2 id="runTitle65">Print details</h2><button class="outline" type="button" id="close65">Close</button></div><div id="runBody65" role="status"></div></dialog>
+<dialog id="confirm"><h2 id="question"></h2><p id="details"></p><div class="pair"><button class="outline" id="no">Cancel</button><button class="primary" id="yes">Confirm</button></div></dialog>
+<script type="module" src="/static/app.js?v=9.1.0"></script></body></html>
