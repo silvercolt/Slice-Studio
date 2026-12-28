@@ -12,6 +12,8 @@ case "$component" in
   dashboard)
     bash studio config
     bash studio init
+    "${run[@]}" -v "$PWD/requirements.txt:/requirements.txt:ro" slice-studio-dashboard:local \
+      python -m pip install --dry-run --no-index -r /requirements.txt
     "${run[@]}" --user "$(id -u):$(id -g)" -i -v "$PWD:/studio" -w /studio \
       slice-studio-dashboard:local python - <<'PY'
 import sys

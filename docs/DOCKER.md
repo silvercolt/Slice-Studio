@@ -64,6 +64,7 @@ Inspect the resulting Jobs entry and layer preview. Only after review, a separat
 
 ## Maintain and verify
 
+- The Linux amd64 dashboard image installs exact wheel versions with SHA-256 verification from `deploy/requirements.lock`. When changing `requirements.txt`, run `bash deploy/lock.sh` on Linux amd64, inspect the diff and commit the reviewed lockfile. CI audits the lock and verifies that the installed packages satisfy the source requirements offline.
 - `bash studio config` validates Compose syntax without printing configuration. It cannot validate hardware or the contents of a certificate.
 - `bash studio down` stops the Compose services. Wait for a safe idle state first. Stopping the dashboard does not stop a printer. Local jobs, accounts, evidence and profiles persist on disk.
 - Back up the private checkout data, calibration and staging directory before upgrades. With the printer idle, run `bash studio down`, update the checkout, run `bash studio build`, rebuild vision if used, and run `bash studio up`. Recheck device status, slots and calibration before a start.
