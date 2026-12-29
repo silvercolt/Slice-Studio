@@ -1,0 +1,11 @@
+name: slice-studio-preview
+services:
+  dashboard:
+    image: silvercolt/slice-studio:1.0.0
+    platform: linux/amd64
+    network_mode: host
+    stdin_open: true
+    init: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    tmpfs: ["/tmp:rw,nosuid,nodev,size=256m"]

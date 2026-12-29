@@ -17,6 +17,17 @@ The extraction step writes `build/squashfs-root`. The resolver creates local pre
 
 For multicolor PLA, save a clean QIDI Studio project to `multi88.3mf` in the root. Use the Plus4 0.4 mm nozzle, fine 0.08 mm layers, textured PEI at 60 °C and a prime tower. The template must have `Metadata/project_settings.config`, `3D/3dmodel.model`, `[Content_Types].xml` and `_rels/.rels`. The importer uses its settings and replaces the geometry. Review all generated tool assignments. Multicolor import is optional. The public repository contains no customer projects or vendor profiles.
 
+### Native slicing
+
+For offline slicing without Docker, follow the Python quick start. Run the extraction and preparation commands above, skipping the Docker build. Install GNU timeout, Xvfb, xauth and the [matching Linux libraries](../build/Dockerfile), including WebKitGTK 4.0 and TIFF 5. Confirm the extracted AppRun is executable. Use the virtual environment as a non-root user.
+
+```bash
+export STUDIO_SLICER=native
+python dashboard/app.py
+```
+
+Only open trusted files. The slicer runs with your account's filesystem and network access, without container isolation or container resource limits. This mode covers model preview and local slicing. Use the Docker installation for the printer connector, automated detection and local LLM integration. Unset STUDIO_SLICER to restore the default.
+
 ## 2. Configure the printer and staging
 
 Copy `.env.example` to `.env` if needed. Set the Moonraker and camera origins for your device, without a trailing path. Load only your own trusted shell configuration.

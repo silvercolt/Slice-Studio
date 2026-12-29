@@ -22,5 +22,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: Check release version consistency
+        if: matrix.component == 'dashboard'
+        run: python3 deploy/release.py
       - name: Build and exercise the image without printer access
         run: bash tests/containers.sh "${{ matrix.component }}"

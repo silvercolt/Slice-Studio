@@ -11,7 +11,23 @@ run=(docker run --rm --network=none --read-only --cap-drop=ALL
 case "$component" in
   dashboard)
     bash studio config
+    bash studio hub config
+    docker compose -f compose.prebuilt.yaml config --quiet
     bash studio init
+    # A public preview must work without a source checkout or host data.
+    docker run --rm --network none --cap-drop ALL --security-opt=no-new-privileges \
+      -i slice-studio-dashboard:local python - <<'PY'
+from pathlib import Path
+import os, sys
+sys.path.insert(0, "dashboard")
+import app
+assert os.getuid() != 0
+assert not any(Path("jobs").iterdir())
+assert not Path("build").exists() and not Path("connector").exists()
+assert Path("dashboard/static/twist.stl").stat().st_size > 84
+assert len(list(Path("slots").glob("*.json"))) == 4
+assert app.app.test_client().get("/", base_url=app.ORIGIN).status_code == 200
+PY
     "${run[@]}" -v "$PWD/requirements.txt:/requirements.txt:ro" slice-studio-dashboard:local \
       python -m pip install --dry-run --no-index -r /requirements.txt
     "${run[@]}" --user "$(id -u):$(id -g)" -i -v "$PWD:/studio" -w /studio \

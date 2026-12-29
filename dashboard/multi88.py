@@ -19,6 +19,7 @@ from defusedxml import ElementTree as ET
 from flask import abort, jsonify, request, send_file
 
 import box42
+import slicer_runtime
 
 ROOT = Path(__file__).resolve().parents[1]
 TEMPLATE = ROOT / "multi88.3mf"
@@ -396,8 +397,9 @@ def slice_project(p, m):
         "project.3mf",
         "/job/source.3mf",
     ]
+    cmd = slicer_runtime.command(cmd, p)
     with (p / "slice.log").open("wb") as log:
-        r = subprocess.run(cmd, stdout=log, stderr=subprocess.STDOUT, timeout=895)
+        r = subprocess.run(cmd, cwd=p, stdout=log, stderr=subprocess.STDOUT, timeout=895)
     require(
         r.returncode == 0,
         "QIDI Studio could not slice this assembly. Check geometry and prime tower clearance.",

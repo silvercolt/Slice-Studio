@@ -1,0 +1,92 @@
+name: Release Slice Studio
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Stable version in VERSION (for example 1.0.0)
+        required: true
+        type: string
+      publish:
+        description: Publish to Docker Hub and create a GitHub release
+        type: boolean
+        default: false
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: slice-studio-release
+  cancel-in-progress: false
+jobs:
+  validate:
+    if: github.ref == 'refs/heads/main' && github.repository == 'silvercolt/Slice-Studio'
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Verify the selected commit and all eight main workflows
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REQUESTED_VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs?event=push&branch=main&head_sha=$GITHUB_SHA&per_page=100" |
+            python3 deploy/release.py gate "$REQUESTED_VERSION" "$GITHUB_SHA" > checks.md
+          cat checks.md >> "$GITHUB_STEP_SUMMARY"
+      - name: Build and verify release images
+        run: |
+          bash deploy/build-images.sh "$GITHUB_SHA"
+          bash deploy/test-images.sh "$GITHUB_SHA"
+      - name: Save exactly the tested images
+        if: inputs.publish
+        run: |
+          v=$(<VERSION)
+          docker save -o images.tar "silvercolt/slice-studio:$v" "silvercolt/slice-studio-connector:$v" "silvercolt/slice-studio-vision:$v"
+          sha256sum images.tar > images.sha256
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: inputs.publish
+        with:
+          name: validated-images
+          path: |
+            images.tar
+            images.sha256
+            checks.md
+          if-no-files-found: error
+          retention-days: 1
+  publish:
+    needs: validate
+    if: inputs.publish
+    permissions:
+      actions: read
+      contents: write
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Restore verified builds and check tag availability
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh run download "$GITHUB_RUN_ID" -n validated-images
+          sha256sum -c images.sha256
+          docker load -i images.tar
+          bash deploy/test-images.sh "$GITHUB_SHA"
+          bash deploy/publish.sh preflight
+      - name: Sign in to Docker Hub
+        env:
+          DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+        run: |
+          test -n "$DOCKERHUB_TOKEN" || { echo "::error::Configure DOCKERHUB_TOKEN first"; exit 1; }
+          printf '%s' "$DOCKERHUB_TOKEN" | docker login --username silvercolt --password-stdin
+      - name: Publish versioned images and release assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash deploy/publish.sh publish
+      - name: Sign out
+        if: always()
+        run: docker logout
