@@ -48,7 +48,7 @@ bash studio calibrate /private/empty.jpg /private/alternate.jpg --verified-empty
 
 The command intentionally refuses to overwrite an existing calibration folder. Preserve it privately before recalibration. Review `slots/1.json` through `slots/4.json` against the loaded spools. Do not use sample profiles for a real print without verification.
 
-5. Optionally run `bash studio vision` and set `STUDIO_VISION=1`. Start with alerts only. See [Detect Agent](../README.md#detect-agent) and [local LLM setup](../README.md#local-llm-setup) for resource limits and optional files. For Web Push, configure `STUDIO_EMAIL`, run `bash studio push` and subscribe over HTTPS. The Compose setup does not provision an SMTP credential. The [systemd instructions](PRINTER.md#5-optional-detection-and-alerts) cover that deployment.
+5. Optionally run `bash studio vision` and set `STUDIO_VISION=1`. Start with alerts only. See [Detect Agent](DETECTION.md#detect-agent) and [local LLM setup](DETECTION.md#local-llm-setup) for resource limits and optional files. For Web Push, configure `STUDIO_EMAIL`, run `bash studio push` and subscribe over HTTPS. The Compose setup does not provision an SMTP credential. The [systemd instructions](PRINTER.md#5-optional-detection-and-alerts) cover that deployment.
 
 6. Stop the demo. Check that no other deployment owns the port or the container name `qidi-mcp`. Start the services and open the HTTPS address you configured.
 
@@ -68,7 +68,7 @@ Give the authorized Codex session access to a **specific** model file in the che
 bash studio slice --stl dashboard/static/twist.stl --slot 1
 ```
 
-Inspect the resulting Jobs entry and layer preview. Only after review, a separate `bash studio slice --stage JOB_ID` publishes that job to the staging directory. See the [chat walkthrough](../README.md#from-a-chat-to-a-finished-part) for the separate transfer and print approvals. The wrapper passes arguments to the same CLI the dashboard uses. It does not register Fusion or a remote MCP connection in Codex.
+Inspect the resulting Jobs entry and layer preview. Only after review, a separate `bash studio slice --stage JOB_ID` publishes that job to the staging directory. See the [chat walkthrough](WORKFLOW.md#from-a-chat-to-a-finished-part) for the separate transfer and print approvals. The wrapper passes arguments to the same CLI the dashboard uses. It does not register Fusion or a remote MCP connection in Codex.
 
 ## Maintain and verify
 
