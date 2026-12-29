@@ -16,7 +16,7 @@
 [![Code smells](https://sonarcloud.io/api/project_badges/measure?project=silvercolt_Slice-Studio&metric=code_smells)](https://sonarcloud.io/dashboard?id=silvercolt_Slice-Studio)
 [![Security rating](https://sonarcloud.io/api/project_badges/measure?project=silvercolt_Slice-Studio&metric=security_rating)](https://sonarcloud.io/dashboard?id=silvercolt_Slice-Studio)
 
-These badges link to the workflow runs and [SonarQube Cloud](https://sonarcloud.io/dashboard?id=silvercolt_Slice-Studio). The [archived review](REVIEW.md) records earlier test results.
+These badges link to the workflow runs and [SonarQube Cloud](https://sonarcloud.io/dashboard?id=silvercolt_Slice-Studio).
 
 ## Automated issue tracking
 
