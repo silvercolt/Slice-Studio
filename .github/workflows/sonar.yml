@@ -7,9 +7,11 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
-  pull-requests: read
 jobs:
   quality-gate:
+    permissions:
+      contents: read
+      pull-requests: read
     if: github.event_name != 'pull_request' || (github.event.pull_request.head.repo.full_name == github.repository && github.actor != 'dependabot[bot]')
     runs-on: ubuntu-latest
     timeout-minutes: 25
