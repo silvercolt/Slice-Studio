@@ -80,12 +80,15 @@ def test_assignment_disallows_options(monkeypatch, tmp_path):
     cli = MagicMock(return_value="ok")
     monkeypatch.setattr(app, "run", cli)
     client = app.app.test_client()
+    token = client.get("/api/csrf", base_url=app.ORIGIN, headers={"X-Session": app.KEY}).json[
+        "token"
+    ]
 
     def assign(key):
         return client.post(
             "/api/assign",
             base_url=app.ORIGIN,
-            headers={"Origin": app.ORIGIN, "X-Session": app.KEY},
+            headers={"Origin": app.ORIGIN, "X-Session": app.KEY, "X-CSRFToken": token},
             json={"key": key, "slot": 1},
         )
 

@@ -21,7 +21,7 @@ export function combine(local,past){
   return j
  }).sort((a,b)=>date(b)-date(a))
 }
-export function createJobs({$,api,key,fmt,swatch,duration,confirmAction,act,openJob66,raw66,locate66,title67,legacy67,review,sequence,current}){
+export function createJobs({$,api,key,fmt,swatch,duration,confirmAction,act,reportError,openJob66,raw66,locate66,title67,legacy67,review,sequence,current}){
  let all=[],observer,active='',loading=false
  const host=$('jobs')
  const buttons=(root,selector,fn)=>root.querySelectorAll(selector).forEach(el=>el.onclick=act(()=>fn(el)))
@@ -31,8 +31,12 @@ export function createJobs({$,api,key,fmt,swatch,duration,confirmAction,act,open
   const old=img.src
   img.removeAttribute('src');img.hidden=true
   if(old.startsWith('blob:'))URL.revokeObjectURL(old)
+  if(!/^\/alerts\/[a-f0-9]{32}\/photo\.jpg$/.test(url)&&
+     !/^\/api\/jobs91\/frame\/[a-f0-9]{64}$/.test(url)&&
+     !/^\/api\/jobs91\/thumb\/(?:[a-f0-9]{32}|s?[a-f0-9]{64})$/.test(url)&&
+     !/^\/api\/learning\/[0-9]{1,19}\/photo$/.test(url))return
   try{
-   const r=await fetch(url,{headers:{'X-Session':key}})
+   const r=await fetch(url,{headers:{'X-Session':key},redirect:'error'})
    if(!r.ok||!img.isConnected||img.dataset.url!==url)return
    const blob=await r.blob()
    if(img.isConnected&&img.dataset.url===url){img.src=URL.createObjectURL(blob);img.hidden=false}
@@ -57,7 +61,7 @@ export function createJobs({$,api,key,fmt,swatch,duration,confirmAction,act,open
    if(!e.isIntersecting)return
    observer.unobserve(e.target)
    const j=rows[e.target.dataset.row]
-   if(j)photo(e.target.querySelector('img'),'/api/jobs91/thumb/'+(j.id||j.key91))
+   if(j)photo(e.target.querySelector('img'),'/api/jobs91/thumb/'+(j.id||j.key91)).catch(reportError)
   }),{rootMargin:'200px'})
   host.querySelectorAll('details').forEach((d,i)=>{
    const j=rows[i],id=j.id||j.key91
@@ -101,7 +105,7 @@ export function createJobs({$,api,key,fmt,swatch,duration,confirmAction,act,open
   if(!pick)return
   const panel=body.querySelector('[data-run]'),timeline=body.querySelector('[data-timeline]')
   let generation=0
-  pick.onchange=async()=>{
+  const loadRun=async()=>{
    const r=j.runs[+pick.value],m=r.meta||{},n=++generation
    clear(panel);clear(timeline);timeline.textContent='Loading recorded events…'
    panel.innerHTML='<dl>'+pair('File',r.original)+pair('Print time',duration(r.seconds))+pair('Slicer',[m.slicer,m.slicer_version].filter(Boolean).join(' '))+pair('Height',m.object_height&&m.object_height+' mm')+pair('Layer / nozzle',[m.layer_height,m.nozzle_diameter].filter(Boolean).join(' / '))+pair('Material',m.filament_type)+pair('Colors',m.preset_colours)+pair('Weight',m.filament_weight_total&&m.filament_weight_total+' g')+'</dl><img class="camera91" hidden alt="Recorded camera snapshot"><small data-caption></small>'
@@ -111,6 +115,7 @@ export function createJobs({$,api,key,fmt,swatch,duration,confirmAction,act,open
     replay(panel,timeline,r,data)
    }catch(e){if(generation===n)timeline.textContent=e.message}
   }
+  pick.onchange=()=>loadRun().catch(reportError)
   pick.onchange()
  }
  function replay(panel,root,r,{events,photos,checks}){
@@ -134,7 +139,7 @@ export function createJobs({$,api,key,fmt,swatch,duration,confirmAction,act,open
    const idx=events.findLastIndex(e=>e.at<=at+.001)
    out.textContent=Math.round(p*100)+'% · '+stamp(at)
    const frame=photos.findLast(a=>a[0]<=at+.001)
-   if(frame){photo(img,frame[1]);caption.textContent='Snapshot · '+stamp(frame[0])}
+   if(frame){photo(img,frame[1]).catch(reportError);caption.textContent='Snapshot · '+stamp(frame[0])}
    else{img.hidden=true;img.dataset.url='';caption.textContent='No snapshot retained at this point.'}
    if(last===idx)return
    last=idx

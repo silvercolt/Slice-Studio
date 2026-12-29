@@ -41,8 +41,8 @@ export function mountToolmodel(host,buffer){
     skin=/surface|top solid|bottom solid|bridge/i.test(s)
     wall=skin||/outer wall|external perimeter|overhang wall|wall-outer/i.test(s)
    }else if(/^;\s*(?:CHANGE_LAYER|LAYER_CHANGE|LAYER:)/i.test(s))layer++
-   else if(s.startsWith('; LAYER_HEIGHT:'))lh=Math.max(.04,Math.min(1,parseFloat(s.slice(15))||.2))
-   else if(s.startsWith('; LINE_WIDTH:'))width=Math.max(.12,Math.min(2,parseFloat(s.slice(13))||.44))
+   else if(s.startsWith('; LAYER_HEIGHT:'))lh=Math.max(.04,Math.min(1,Number.parseFloat(s.slice(15))||.2))
+   else if(s.startsWith('; LINE_WIDTH:'))width=Math.max(.12,Math.min(2,Number.parseFloat(s.slice(13))||.44))
    return
   }
   if(!/^[GM]/i.test(s))return

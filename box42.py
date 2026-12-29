@@ -2,6 +2,7 @@ import studio_config as config
 
 """Plus4 first Box. Restricted metadata sync and T0 selection."""
 import configparser
+import math
 import json
 import re
 import urllib.parse
@@ -116,7 +117,8 @@ def validate(s, n):
         and s["plate"] == "Textured PEI Plate"
         and s["box_material"] in ("PLA Basic", "PETG Basic")
         and s["box_vendor"] in ("Generic", "QIDI")
-        and s["diameter_mm"] == 1.75,
+        and type(s["diameter_mm"]) in (int, float)
+        and math.isclose(s["diameter_mm"], 1.75, rel_tol=0, abs_tol=1e-9),
         "Unsupported preset",
     )
     for field in ("brand", "product"):

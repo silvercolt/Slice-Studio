@@ -1,0 +1,386 @@
+import assert from 'node:assert/strict'
+import {createHash} from 'node:crypto'
+
+async function workspace({go,page,click,text,submitted,last,stl,j,state}){
+ await go()
+ await text('#name','Twist cup.stl')
+ assert.match(await page.textContent('#dims'),/×/)
+ await click('#reset')
+ await click('[data-slot="2"]')
+ await page.setInputFiles('#file',{name:'sample.stl',mimeType:'model/stl',buffer:stl})
+ await text('#name','sample.stl')
+ await click('#slice')
+ await text('#result','Slice review')
+ assert.equal(await page.isDisabled('#stage'),true)
+ assert.equal(submitted('slice')[0].query.get('slot'),'2')
+ await click('[data-slot="1"]')
+ const sliced=page.waitForResponse(r=>r.url().includes('/api/slice?slot=1'))
+ await click('#slice')
+ await sliced
+ await page.waitForSelector('#slice:enabled')
+ await text('#result','Slice diagnostics')
+ assert.equal(submitted('slice').length,2)
+ const command=submitted('slice').at(-1)
+ assert.equal(command.headers['x-digest'],createHash('sha256').update(stl).digest('hex'))
+ assert.deepEqual(JSON.parse(command.headers['x-profile']),j.spool)
+ await click('[data-layers]')
+ await text('.qr66','Layer 1 / 3')
+ await click('[aria-label="Next layer"]')
+ await text('.qr66','Layer 2 / 3')
+ await click('.qr66 [aria-pressed=false]')
+ await text('.qnote','Bottom view')
+ await click('.qr66 [aria-pressed=true]')
+ await text('.qnote','Top view')
+ await click('[aria-label="Previous layer"]')
+ await text('.qr66','Layer 1 / 3')
+ await click('[data-layers]')
+ const download=page.waitForEvent('download')
+ await click('#download')
+ assert.match((await download).suggestedFilename(),/\.gcode$/)
+ await click('#stage')
+ await click('#no')
+ assert.equal(submitted('stage').length,0)
+ await click('#stage')
+ await click('#yes')
+ await text('#stage','Staged')
+ assert.deepEqual(last('stage'),{id:j.id,hash:j.hash,reviewed:true})
+ assert.equal(submitted('approval/approve-start').length,0)
+ state.reject.slice='Slicer busy'
+ const rejected=page.waitForResponse(r=>r.url().includes('/api/slice?')&&r.status()===400)
+ await click('#slice')
+ await rejected
+ await page.waitForSelector('#slice:enabled')
+ assert.ok(await page.isEnabled('#upload'))
+ await text('#stage','Staged')
+}
+async function library({go,page,tab,text,click,last,submitted,state}){
+ await go()
+ await tab('library')
+ await click('#add')
+ await page.selectOption('#mat','PETG')
+ await text('#limits','240')
+ for(const [field,value] of Object.entries({brand:'Sample',product:'Blue',nozzle:'250',bed:'75'})){
+   await page.fill('#form [name='+field+']',value)
+ }
+ state.reject.save='Invalid swatch'
+ await page.locator('#form').evaluate(f=>f.requestSubmit())
+ await text('#formError','Invalid swatch')
+ delete state.reject.save
+ await page.locator('#form').evaluate(f=>f.requestSubmit())
+ await page.waitForSelector('#edit',{state:'hidden'})
+ assert.equal(last('save').bed,75)
+ assert.equal(last('save').material,'PETG')
+ await click('[data-assign]')
+ await click('#no')
+ assert.equal(submitted('assign').length,0)
+ await click('[data-assign]')
+ await click('#yes')
+ await page.waitForSelector('#studio:visible')
+ assert.deepEqual(last('assign'),{slot:1,key:'PLA'})
+}
+async function history({go,page,click,text,id,j,submitted,last}){
+ await page.setViewportSize({width:390,height:860})
+ await go('?jobs')
+ await text('.job91','Printed')
+ await page.fill('#search66','missing')
+ await text('#jobs','No matching jobs')
+ await page.fill('#search66','')
+ await click('.job91 summary')
+ await text('.body91','Possible lift')
+ await page.waitForSelector('.body91 .camera91:visible')
+ assert.ok(await page.isDisabled('[data-print]'))
+ assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
+ await click('[data-play]')
+ await page.waitForFunction(()=>Number(document.querySelector('.job91 input').value)<1000)
+ await click('[data-play]')
+ await page.locator('.job91 input').evaluate(el=>{el.value=10000;el.dispatchEvent(new Event('input'))})
+ await text('.job91 output','100%')
+ await click('[data-restage]')
+ await click('#yes')
+ await page.waitForSelector('[data-print]:enabled')
+ assert.equal(last('jobs91/'+id+'/restage').hash,j.hash)
+ assert.equal(submitted('approval/approve-start').length,0)
+ await text('#jobs','Restaged')
+ await page.setViewportSize({width:1360,height:900})
+ await click('details[open] [data-delete]')
+ const deleted=page.waitForResponse(r=>r.url().endsWith('/delete'))
+ await click('#yes')
+ await deleted
+ await text('#jobs','Printed')
+ await text('#count66','1 of 1')
+ assert.equal(last('jobs91/'+'b'.repeat(32)+'/delete').confirmed,true)
+ await click('.job91 summary')
+ await click('[data-view]')
+ await page.waitForSelector('#studio:visible')
+ await text('#source','Saved slice')
+}
+async function rawLayers({state,go,page,text,click,stl}){
+ state.latest={raw:'r12',name:'print.gcode',stageAt:1700000000}
+ await goRaw(page)
+ await text('#result','Retained G-code')
+ await text('#toolmodel66','3D toolpath')
+ await click('#toolmodel66 button')
+ await text('#rawLayers66','Layer 1 / 3')
+ await page.setInputFiles('#file',{name:'new.stl',mimeType:'model/stl',buffer:stl})
+ await text('#name','new.stl')
+ assert.ok(await page.isHidden('#toolmodel66'))
+ async function goRaw(p){await p.goto('https://studio.test/#'+'1'.repeat(64))}
+}
+async function colors({go,page,text,click,last,submitted,multi,state}){
+ await go()
+ const file={name:'two.3mf',mimeType:'model/3mf',buffer:Buffer.from('multipart fixture')}
+ await page.setInputFiles('#file',file)
+ await page.waitForSelector('#picker88[open]')
+ await page.selectOption('#colors88 select:last-of-type >> nth=1','1')
+ await click('#picker88 [value=slice]')
+ await page.waitForSelector('#slice:enabled')
+ assert.equal(submitted('multi88/import').length,1)
+ await page.setInputFiles('#file',file)
+ await click('#picker88 [value=slice]')
+ await text('#result','Multicolor review')
+ assert.equal(submitted('multi88/import').at(-1).query.get('slots'),'[1,2]')
+ await click('[data-layers]')
+ await text('.qr66','T1 · Slot 2')
+ await click('#slice')
+ await click('#picker88 [value=slice]')
+ await page.waitForSelector('#slice:enabled')
+ assert.deepEqual(last('multi88/reslice').slots,[1,2])
+ const fileEvent=page.waitForEvent('download')
+ await click('#project88')
+ assert.match((await fileEvent).suggestedFilename(),/\.3mf$/)
+}
+async function confirmInspection(page,click){
+ assert.ok(await page.isDisabled('#acceptApproval'))
+ await page.check('#plateOk')
+ await page.check('#spoolOk')
+ assert.ok(await page.isDisabled('#acceptApproval'))
+ await page.check('#personOk')
+ await click('#acceptApproval')
+}
+async function approval({go,page,click,text,last,id,j,filename,routes,submitted}){
+ await go('?approve')
+ await text('#feedback84','View layers')
+ assert.ok(await page.isDisabled('#push84'))
+ await click('#view84')
+ await text('#layers84','Layer 1')
+ await page.check('#ok84')
+ await click('#push84')
+ await text('#approvalMessage','Upload verified')
+ assert.equal(last('staged/'+id+'/upload').confirmed,true)
+ assert.equal(submitted('approval/approve-start').length,0)
+ await click('#checkApproval')
+ await text('#approvalSummary',j.hash)
+ await confirmInspection(page,click)
+ await text('#approvalInfo','Start accepted')
+ assert.deepEqual(last('approval/approve-start'),{filename,action:'start',token:'review',sha256:j.hash,inspected:true,supervising:true,startNow:true})
+ assert.ok(await page.isHidden('#approvalDialog'))
+}
+async function badReceipt({go,page,text,click,routes,id,submitted}){
+ routes['staged/'+id+'/upload'].sha256='f'.repeat(64)
+ await go('?approve')
+ await click('#view84')
+ await page.check('#ok84')
+ await click('#push84')
+ await text('#feedback84','could not be verified')
+ assert.ok(await page.isDisabled('#push84'))
+ assert.equal(submitted('approval/review').length,0)
+ assert.equal(submitted('approval/approve-start').length,0)
+ await click('#closeApproval')
+}
+async function paused({go,page,click,text,printing,last,submitted,monitor}){
+ printing('paused')
+ monitor.pauseInfo={reason:'Filament tangle'}
+ await go('?monitor')
+ await text('#reason82','tangle')
+ await click('#jobActions69 .primary')
+ await text('#acceptApproval','Approve one resume')
+ await confirmInspection(page,click)
+ await text('#approvalInfo','Still paused')
+ assert.equal(last('approval/approve').action,'resume')
+ assert.equal(last('approval/approve').startNow,false)
+ assert.equal(submitted('approval/approve-start').length,0)
+}
+async function monitorControls({go,page,click,text,printing,monitor,show,submitted,last,state,vision}){
+ await go('?monitor')
+ await click('#checkPlate64')
+ await text('#plateResult64','Inspect')
+ await page.waitForSelector('#mimg:visible')
+ printing('printing')
+ await click('#mrefresh')
+ await text('#mood82','Problem')
+ await click('#jobActions69 .cancel-operation')
+ await click('#no')
+ assert.equal(submitted('print-control').length,0)
+ await click('#jobActions69 button:first-child')
+ await click('#yes')
+ await text('#jobResult69','Control accepted')
+ assert.deepEqual(last('print-control'),{action:'pause',controlId:monitor.controlId,mode:'printing',confirmed:true})
+ await show('History')
+ await click('.run65')
+ await text('#runBody65','Model and settings')
+ await click('#close65')
+ await show('Live')
+ monitor.stale=true
+ await click('#mrefresh')
+ await text('#mstatus','no fresh readings')
+ assert.equal(await page.locator('#jobActions69 button').count(),0)
+ state.reject.monitor='Lost connection'
+ await click('#mrefresh')
+ await text('#mstatus','Disconnected')
+}
+async function detection({go,page,click,text,last,show,printing,vision}){
+ printing('printing')
+ vision.incident.box=[.1,.1,.5,.6]
+ await go('?monitor')
+ await click('#miss87')
+ await page.waitForSelector('#save87:enabled')
+ await click('#save87')
+ await page.waitForSelector('#review87',{state:'hidden'})
+ assert.equal(last('detection-feedback').kind,'strand')
+ await click('#false87')
+ await page.waitForSelector('#save87:enabled')
+ await click('#save87')
+ await page.waitForSelector('#review87',{state:'hidden'})
+ assert.equal(last('detection-feedback').kind,'false')
+ await click('#vproof')
+ await text('#vproof','Hide detection')
+ await click('#vproof')
+ await page.waitForSelector('#vphoto',{state:'hidden'})
+ await show('Detection')
+ await click('#training70 summary')
+ await text('#learning70','1 saved checks')
+ await click('[data-tag=lift]')
+ await text('#reply70','Saved')
+ assert.equal(last('learning/10').label,'lift')
+ await click('#vpolicy')
+ const change=page.waitForResponse(r=>r.url().endsWith('/channels/automatic'))
+ await click('#yes')
+ await change
+ await page.waitForSelector('#confirm',{state:'hidden'})
+ assert.equal(last('channels/automatic').confirm,true)
+}
+async function referenceChange({go,page,text,click,picture,state,last}){
+ state.rows=[]
+ state.review={inspection74:{image:picture.toString('base64'),digest:'a'.repeat(64)}}
+ await go('?approve')
+ await click('#checkApproval')
+ await text('#approvalMessage','Lower camera view changed')
+ for(const id of ['plateOk','spoolOk','personOk'])await page.check('#'+id)
+ assert.ok(await page.isDisabled('#acceptApproval'))
+ await page.check('#replace74')
+ await click('#acceptApproval')
+ await text('#approvalInfo','Start accepted')
+ const start=last('approval/approve-start')
+ assert.equal(start.replaceReference,true)
+ assert.equal(start.imageDigest,state.review.inspection74.digest)
+}
+
+async function toolMapping({go,page,text,click,j,multi,state,submitted,last}){
+ const observed=['slot1','slot0']
+ state.rows=[{...j,multi,canMap:true,observed,blocked:'Wrong tool mapping'}]
+ await go('?approve')
+ await text('#mapText89','T0 → slot 2')
+ page.once('dialog',dialog=>dialog.dismiss())
+ await click('#apply89')
+ assert.equal(submitted('staged/'+j.id+'/map-tools').length,0)
+ page.once('dialog',dialog=>dialog.accept())
+ const updated=page.waitForResponse(r=>r.url().endsWith('/map-tools'))
+ await click('#apply89')
+ await updated
+ assert.deepEqual(last('staged/'+j.id+'/map-tools'),{confirmMapping:true,observed,hash:j.hash})
+ assert.equal(submitted('staged/'+j.id+'/upload').length,0)
+}
+
+async function requestBoundaries({page,go,click,text,j,submitted,state,gets}){
+ await go()
+ state.latest={...j,raw:'../monitor',stageAt:j.at}
+ await click('#latest66')
+ await text('#body77','Invalid retained toolpath')
+ assert.equal(gets.filter(x=>x.startsWith('toolpath66')).length,0)
+ await click('#ack77')
+ state.latest={...j,id:'../box',stageAt:j.at}
+ await click('#latest66')
+ await text('#body77','Invalid saved job')
+ assert.equal(gets.filter(x=>x.startsWith('file/')).length,0)
+ await click('#ack77')
+ state.csrf=null
+ await click('#slice')
+ await text('#body77','Missing request token')
+ assert.equal(submitted('slice').length,0)
+ assert.ok(await page.isEnabled('#slice'))
+ state.csrf='fresh token'
+ await click('#slice')
+ await text('#result','Slice review')
+ assert.equal(submitted('slice')[0].headers['x-csrftoken'],state.csrf)
+}
+
+async function historyLink({go,page,click,text,past}){
+ past.printed=past.id
+ past.unavailable=true
+ await go('?run='+past.id+'&end='+past.at)
+ await text('#runBody65','Model and settings')
+ await click('#runBody65 button')
+ await page.waitForSelector('#history:visible')
+ await page.waitForFunction(()=>document.getElementById('filter66').value==='past')
+ assert.equal(await page.inputValue('#search66'),past.id)
+}
+
+async function notifications({page,go,show,click,last,text}){
+ // Stub only the browser's permission and subscription boundary. No real subscription is created.
+ await page.addInitScript(()=>{
+   let active=null
+   const reg={
+     update:async()=>{},getNotifications:async()=>[],
+     showNotification:async()=>{},
+     pushManager:{
+       getSubscription:async()=>active,
+       subscribe:async()=>{active={toJSON:()=>({endpoint:'https://notify.test/id'}),unsubscribe:async()=>{active=null}};return active}
+     }
+   }
+   Object.defineProperty(window,'Notification',{value:{permission:'granted',requestPermission:async()=>'granted'}})
+   Object.defineProperty(navigator,'serviceWorker',{value:{register:async()=>reg,getRegistration:async()=>reg,ready:Promise.resolve(reg)}})
+ })
+ await go('?monitor')
+ await show('Settings')
+ await click('#enablepush')
+ await text('#pushresult','Subscription saved')
+ assert.equal(last('channels/subscribe').endpoint,'https://notify.test/id')
+ await text('#enablepush','Unsubscribe')
+ await click('#enablepush')
+ await text('#pushresult','Unsubscribed')
+ assert.deepEqual(last('channels/unsubscribe'),last('channels/subscribe'))
+}
+
+async function alerts({page,go,monitor,text,click,at,printing,vision,picture,state}){
+ monitor.alerts={hot:{level:'error',text:'Nozzle temperature'}}
+ monitor.checked=at
+ await go('?monitor')
+ await text('#body77','Nozzle temperature')
+ await click('#action77')
+ assert.equal(await page.getAttribute('#fold77','aria-expanded'),'false')
+ await click('#fold77')
+ await click('#ack77')
+ await text('#badge78','0')
+ monitor.alerts={}
+ monitor.history.unshift({id:'a3',name:'Old.gcode',at:at+1,status:'completed'})
+ monitor.events=[{at:at+2,level:'warning',text:'Feed path'}]
+ await click('#mrefresh')
+ await text('#body77','Feed path')
+ await text('#badge78','2')
+ await click('#ack77')
+ await text('#body77','Print completed')
+ await click('#ack77')
+ state.gcode='; thumbnail begin 272x272 100\n; '+picture.toString('base64')+'\n; thumbnail end'
+ printing('printing')
+ Object.assign(vision,{status:'Monitoring',streak:0,score:.02})
+ await click('#mrefresh')
+ await text('#mood82','Stable')
+ await page.waitForSelector('.plate67 img')
+ monitor.jobSize=123
+ monitor.tracking={job:'a'.repeat(32),slot:1}
+ vision.streak=1
+ await click('#mrefresh')
+ await text('#mood82','Watching')
+ await page.waitForSelector('.plate67 img')
+}
+export const checks=[detection,referenceChange,toolMapping,requestBoundaries,historyLink,notifications,alerts,workspace,library,history,rawLayers,colors,approval,badReceipt,paused,monitorControls]

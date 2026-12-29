@@ -25,6 +25,7 @@ CHECKS = {
 # Each match starts with a product-specific prefix, leaving vendor versions alone.
 FILES = {
     "package.json": r'"version":"',
+    "package-lock.json": r'"name": "slice-studio",\s+"version": "',
     "compose.prebuilt.yaml": r"silvercolt/slice-studio:",
     "sonar-project.properties": r"sonar\.projectVersion=",
     "dashboard/static/index.html": r"(?: / &nbsp; v|\?v=)",

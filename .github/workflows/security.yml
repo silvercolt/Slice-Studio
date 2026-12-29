@@ -23,13 +23,14 @@ jobs:
         with:
           python-version: '3.12'
       - run: mkdir -p reports
-      - run: python -m pip install bandit
+      - run: |
+          python -m pip install --require-hashes --only-binary :all: -r deploy/bandit.lock
       - name: Scan source and block medium and high findings
         run: bandit -r dashboard connector tools *.py slice -ll -f json -o reports/bandit.json
       - name: Check for secrets
         if: always()
         run: |
-          curl --fail --location --silent --show-error https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz -o "$RUNNER_TEMP/gitleaks.tgz"
+          curl --proto "=https" --proto-redir "=https" --fail --location --silent --show-error https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz -o "$RUNNER_TEMP/gitleaks.tgz"
           echo "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb  $RUNNER_TEMP/gitleaks.tgz" | sha256sum --check
           tar -C "$RUNNER_TEMP" -xzf "$RUNNER_TEMP/gitleaks.tgz" gitleaks
           "$RUNNER_TEMP/gitleaks" dir . --redact --report-format json --report-path reports/secrets.json

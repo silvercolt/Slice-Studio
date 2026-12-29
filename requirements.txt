@@ -6,3 +6,4 @@ requests>=2.32
 pywebpush>=2.5.0,<3
 defusedxml>=0.7.1,<1
 tzdata>=2026.6
+Flask-WTF>=1.2.2,<2

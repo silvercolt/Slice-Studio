@@ -23,17 +23,27 @@ jobs:
         with:
           python-version: '3.12'
       - run: mkdir -p reports
+      - name: Build the reviewed Pillow source for camera and calibration tests
+        run: |
+          sudo apt-get update && sudo apt-get install -y libjpeg-dev zlib1g-dev
+          bash tools/pillow-wheel.sh
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '22'
-      - run: python -m pip install -r requirements.txt pytest pytest-cov
+      - run: |
+          python -m pip install --require-hashes --only-binary :all: -r deploy/ci.lock
       - run: python initialize.py
       - name: Run Python tests
         run: |
-          python -m pytest -q --junitxml=reports/python.xml --cov=jobs91 --cov=previews91 --cov-report=term --cov-report=xml:reports/coverage.xml
+          python -m pytest -q --junitxml=reports/python.xml --cov --cov-report=term --cov-report=xml:reports/coverage.xml
       - name: Run Jobs UI logic tests
         if: always()
         run: node --test --test-reporter=junit tests/jobs.test.mjs > reports/node.xml
+      - name: Exercise dashboard workflows in Chrome
+        run: |
+          npm ci --ignore-scripts
+          node tests/browser.mjs
+          python tools/quality.py >> "$GITHUB_STEP_SUMMARY"
       - name: Publish test totals
         if: always()
         run: |

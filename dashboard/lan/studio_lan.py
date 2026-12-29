@@ -18,6 +18,7 @@ import studio_config as config
 
 HOST = config.HOST
 studio.ORIGIN = "https://" + HOST
+studio.app.config["SESSION_COOKIE_SECURE"] = True
 network = ipaddress.ip_network(os.environ.get("STUDIO_NETWORK", "127.0.0.0/8"))
 
 

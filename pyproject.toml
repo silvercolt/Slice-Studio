@@ -12,6 +12,7 @@ testpaths = ["tests"]
 pythonpath = [".", "dashboard"]
 
 [tool.coverage.run]
+branch = true
 relative_files = true
 source = ["."]
 omit = ["tests/*", ".venv/*", "build/squashfs-root/*"]

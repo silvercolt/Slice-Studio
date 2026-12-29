@@ -5,3 +5,4 @@
 connector/*
 !connector/server.py
 !connector/requirements.txt
+!dashboard/v62/bridge.py

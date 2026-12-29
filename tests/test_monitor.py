@@ -23,6 +23,7 @@ def offline(*args, **kwargs):
 def client():
     c = app.app.test_client()
     c.environ_base.update(HTTP_X_SESSION=app.KEY, HTTP_ORIGIN=app.ORIGIN)
+    c.environ_base["HTTP_X_CSRFTOKEN"] = c.get("/api/csrf", base_url=app.ORIGIN).json["token"]
     return c
 
 
