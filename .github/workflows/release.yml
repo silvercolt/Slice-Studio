@@ -2,12 +2,17 @@ name: Release Slice Studio
 on:
   workflow_dispatch:
     inputs:
+      source_branch:
+        description: Source branch (main for official images, other branches for dev- images only)
+        required: true
+        default: main
+        type: string
       version:
         description: Stable version in VERSION (for example 1.0.0)
         required: true
         type: string
       publish:
-        description: Publish to Docker Hub and create a GitHub release
+        description: Publish to Docker Hub (GitHub release only for main)
         type: boolean
         default: false
 permissions: {}
@@ -16,6 +21,8 @@ concurrency:
   cancel-in-progress: false
 jobs:
   validate:
+    outputs:
+      revision: ${{ steps.resolve.outputs.revision }}
     permissions:
       contents: read
       actions: read
@@ -26,24 +33,51 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Verify the selected commit and all eight main workflows
+      - name: Resolve the source from this repository
+        id: resolve
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SOURCE_BRANCH: ${{ inputs.source_branch }}
+        run: |
+          set -euo pipefail
+          git check-ref-format "refs/heads/$SOURCE_BRANCH"
+          revision="$GITHUB_SHA"
+          if [[ "$SOURCE_BRANCH" != main ]]; then
+            encoded=$(jq -rn --arg branch "$SOURCE_BRANCH" '$branch|@uri')
+            revision=$(gh api "repos/$GITHUB_REPOSITORY/branches/$encoded" --jq .commit.sha)
+          fi
+          [[ "$revision" =~ ^[a-f0-9]{40}([a-f0-9]{24})?$ ]]
+          echo "revision=$revision" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ steps.resolve.outputs.revision }}
+          path: source
+          persist-credentials: false
+      - name: Verify the selected commit and all eight workflows
         env:
           GH_TOKEN: ${{ github.token }}
           REQUESTED_VERSION: ${{ inputs.version }}
+          SOURCE_BRANCH: ${{ inputs.source_branch }}
+          REVISION: ${{ steps.resolve.outputs.revision }}
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
-          gh api "repos/$GITHUB_REPOSITORY/actions/runs?event=push&branch=main&head_sha=$GITHUB_SHA&per_page=100" |
-            python3 deploy/release.py gate "$REQUESTED_VERSION" "$GITHUB_SHA" > checks.md
+          [[ "$(git -C source rev-parse HEAD)" == "$REVISION" ]]
+          tag=$(python3 deploy/release.py tag "$REQUESTED_VERSION" "$SOURCE_BRANCH" "$REVISION" "$GITHUB_SHA")
+          echo "IMAGE_TAG=$tag" >> "$GITHUB_ENV"
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs?head_sha=$REVISION&per_page=100" |
+            python3 deploy/release.py source "$REQUESTED_VERSION" "$REVISION" "$SOURCE_BRANCH" > checks.md
+          echo "Docker tag: $tag" >> "$GITHUB_STEP_SUMMARY"
           cat checks.md >> "$GITHUB_STEP_SUMMARY"
       - name: Build and verify release images
+        env:
+          REVISION: ${{ steps.resolve.outputs.revision }}
         run: |
-          bash deploy/build-images.sh "$GITHUB_SHA"
-          bash deploy/test-images.sh "$GITHUB_SHA"
+          bash deploy/build-images.sh "$REVISION" source
+          bash deploy/test-images.sh "$REVISION"
       - name: Save exactly the tested images
         if: inputs.publish
         run: |
-          v=$(<VERSION)
+          v=$IMAGE_TAG
           docker save -o images.tar "silvercolt/slice-studio:$v" "silvercolt/slice-studio-connector:$v" "silvercolt/slice-studio-vision:$v"
           sha256sum images.tar > images.sha256
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -59,6 +93,10 @@ jobs:
   publish:
     needs: validate
     if: inputs.publish
+    env:
+      SOURCE_BRANCH: ${{ inputs.source_branch }}
+      REQUESTED_VERSION: ${{ inputs.version }}
+      REVISION: ${{ needs.validate.outputs.revision }}
     permissions:
       actions: read
       contents: write
@@ -73,10 +111,12 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          gh run download "$GITHUB_RUN_ID" -n validated-images
-          sha256sum -c images.sha256
-          docker load -i images.tar
-          bash deploy/test-images.sh "$GITHUB_SHA"
+          gh run download "$GITHUB_RUN_ID" -n validated-images -D restored
+          (cd restored && sha256sum -c images.sha256)
+          docker load -i restored/images.tar
+          cp restored/checks.md checks.md
+          export IMAGE_TAG=$(python3 deploy/release.py tag "$REQUESTED_VERSION" "$SOURCE_BRANCH" "$REVISION" "$GITHUB_SHA")
+          bash deploy/test-images.sh "$REVISION"
           bash deploy/publish.sh preflight
       - name: Sign in to Docker Hub
         env:

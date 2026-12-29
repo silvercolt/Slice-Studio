@@ -3,14 +3,14 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 ref=${1:-HEAD}
-revision=$(git rev-parse --verify "$ref")
-version=$(git show "$revision:VERSION")
-[[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || exit 2
+repo=${2:-.}
+revision=$(git -C "$repo" rev-parse --verify "$ref")
+version=${IMAGE_TAG:-$(git -C "$repo" show "$revision:VERSION")}
+[[ "$version" =~ ^(dev-)?[0-9]+\.[0-9]+\.[0-9]+(-[a-f0-9]{12})?$ ]] || exit 2
 tmp=$(mktemp -d)
 trap 'rm -rf -- "$tmp"' EXIT
-git archive "$revision" | tar -xf - -C "$tmp"
+git -C "$repo" archive "$revision" | tar -xf - -C "$tmp"
 cd "$tmp"
-python3 deploy/release.py
 build=(docker buildx build --load --platform linux/amd64
   --label org.opencontainers.image.source=https://github.com/silvercolt/Slice-Studio
   --label "org.opencontainers.image.revision=$revision"

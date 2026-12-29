@@ -8,7 +8,15 @@ The stable release line starts at **1.0.0**. Earlier 9.1.0 Docker Hub uploads pr
 
 1. For subsequent releases run `python3 deploy/release.py bump 1.0.1` with the chosen higher version. Review the updated dashboard, package, Sonar, Compose and README references. Run `python3 deploy/release.py`, test locally and merge the reviewed version change.
 2. Wait for Tests, Security, Quality, Containers, Dependencies, Sonar, OWASP and CodeQL to finish successfully on the same main push. A missing, pending, skipped or failed workflow blocks deployment. PR runs do not count.
-3. In [Release Slice Studio](https://github.com/silvercolt/Slice-Studio/actions/workflows/release.yml), choose **Run workflow**, select **main**, enter the number without a leading v and leave **Publish** unchecked for a dry run. This checks the selected revision, builds three Linux amd64 images from tracked files and tests them without contacting a printer.
+3. In [Release Slice Studio](https://github.com/silvercolt/Slice-Studio/actions/workflows/release.yml), choose **Run workflow**, select **main** as the workflow ref, leave **Source branch** at **main**, enter the number without a leading v and leave **Publish** unchecked for a dry run. This checks the selected revision, builds three Linux amd64 images from tracked files and tests them without contacting a printer.
+
+## Branch previews
+
+Always run the workflow from **main** so the publisher uses the reviewed workflow and scripts. To test another branch, enter its exact name in **Source branch** and its numeric VERSION in **version**. It needs all eight passing pull-request workflows on that same commit and branch in this repository. Fork runs and unverified commits are ineligible. The source must include the versioned deployment files.
+
+With **Publish** enabled, a non-main source can only publish tags of the form `dev-1.0.0-abcdef123456`. The suffix is the first twelve characters of the source commit. These are public development builds. They never create a Git tag or GitHub release. For a preview, substitute the exact tag from the Actions summary in a copy of compose.prebuilt.yaml. The standard Compose file always points to an official version.
+
+These checks govern this workflow. Anyone with independent Docker Hub write access can push outside GitHub Actions. Restrict that access and protect changes to workflows.
 
 ## Publish
 

@@ -123,7 +123,7 @@ docker compose -f compose.prebuilt.yaml up
 
 This runs `silvercolt/slice-studio:1.0.0` on loopback port 8766 with no Docker socket. The sample data lives in the container. Running `docker compose -f compose.prebuilt.yaml down` removes it. For a persistent workspace or a printer, clone the matching tag with `git clone --branch v1.0.0 https://github.com/silvercolt/Slice-Studio.git`, enter the checkout and follow the [print host guide](docs/DOCKER.md). Use `bash studio hub demo` to try that checkout.
 
-The public [dashboard](https://hub.docker.com/r/silvercolt/slice-studio), [MCP connector](https://hub.docker.com/r/silvercolt/slice-studio-connector) and [vision runtime](https://hub.docker.com/r/silvercolt/slice-studio-vision) share the release version. The QIDI AppImage, ONNX weights, LLM and private settings stay separate. See [release validation and versioning](docs/RELEASE.md) and the [GitHub deployment workflow](https://github.com/silvercolt/Slice-Studio/actions/workflows/release.yml).
+The public [dashboard](https://hub.docker.com/r/silvercolt/slice-studio), [MCP connector](https://hub.docker.com/r/silvercolt/slice-studio-connector) and [vision runtime](https://hub.docker.com/r/silvercolt/slice-studio-vision) share the release version. Only main publishes official versions. Other branches use public `dev-<version>-<short-commit>` preview tags and skip GitHub Releases. The QIDI AppImage, ONNX weights, LLM and private settings stay separate. See [release validation and versioning](docs/RELEASE.md) and the [GitHub deployment workflow](https://github.com/silvercolt/Slice-Studio/actions/workflows/release.yml).
 
 ### 2. Docker build and run from source
 

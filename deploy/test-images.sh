@@ -2,7 +2,7 @@
 # Test the exact tagged images that would be published. Never call a printer.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-version=$(<VERSION)
+version=${IMAGE_TAG:-$(<VERSION)}
 revision=${1:?Supply the tested revision}
 base=silvercolt/slice-studio
 run=(docker run --rm --network none --cap-drop ALL --security-opt=no-new-privileges)

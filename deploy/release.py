@@ -59,10 +59,28 @@ def numbers(value):
     return tuple(map(int, value.split(".")))
 
 
-def check_runs(runs, sha):
+def image_tag(version, branch, sha, workflow_sha):
+    if not re.fullmatch(SEMVER, version) or not re.fullmatch("[a-f0-9]{40}(?:[a-f0-9]{24})?", sha):
+        raise ValueError("Invalid release version or commit")
+    if not branch:
+        raise ValueError("Missing source branch")
+    if branch != "main":
+        return f"dev-{version}-{sha[:12]}"
+    if sha != workflow_sha or version != VERSION:
+        raise ValueError("Official tags require the exact main workflow commit and version")
+    return version
+
+
+def check_runs(runs, sha, branch="main"):
+    event = "push" if branch == "main" else "pull_request"
     latest = {}
     for run in runs:
-        if (run["head_sha"], run["head_branch"], run["event"]) != (sha, "main", "push"):
+        if (run["head_sha"], run["head_branch"], run["event"]) != (sha, branch, event):
+            continue
+        if (
+            event == "pull_request"
+            and (run.get("head_repository") or {}).get("full_name") != "silvercolt/Slice-Studio"
+        ):
             continue
         name = run["path"]
         if name in CHECKS and run["id"] > latest.get(name, {}).get("id", 0):
@@ -74,17 +92,24 @@ def check_runs(runs, sha):
 
 
 def main(args):
+    if args[:1] == ["tag"] and len(args) == 5:
+        print(image_tag(*args[1:]))
+        return
+    if args[:1] == ["source"] and len(args) == 4:
+        verify_versions(Path("source"), args[1])
+        if (Path("source") / "VERSION").read_text().strip() != args[1]:
+            raise ValueError("Wrong source version")
+        for url in check_runs(json.load(sys.stdin)["workflow_runs"], args[2], args[3]):
+            print("- " + url)
+        return
     if args[:1] == ["bump"] and len(args) == 2:
         verify_versions(ROOT, VERSION, args[1])
         return
     verify_versions(ROOT, VERSION)
     if not args:
         print(VERSION)
-    elif len(args) == 3 and args[:2] == ["gate", VERSION]:
-        for url in check_runs(json.load(sys.stdin)["workflow_runs"], args[2]):
-            print("- " + url)
     else:
-        raise ValueError("Expected the version in VERSION and the selected main commit")
+        raise ValueError("Unknown release command")
 
 
 if __name__ == "__main__":
