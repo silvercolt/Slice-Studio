@@ -1,6 +1,8 @@
 .env*
 !.env.example
 .venv/
+node_modules/
+/frames/
 __pycache__/
 *.py[cod]
 .pytest_cache/

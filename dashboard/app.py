@@ -20,11 +20,17 @@ os.umask(0o077)
 (HERE / "monitor").mkdir(exist_ok=True)
 sys.path[:0] = [str(HERE / "deps"), str(ROOT)]
 from flask import Flask, abort, jsonify, request, send_file
+from flask_wtf.csrf import CSRFProtect, generate_csrf
 from waitress import create_server
 
 import box42 as box
 
 app = Flask(__name__)
+app.config.update(
+    SECRET_KEY=secrets.token_bytes(32),
+    SESSION_COOKIE_NAME="slice_session",
+    SESSION_COOKIE_SAMESITE="Strict",
+)
 KEY = secrets.token_hex(32)
 limit = 64 * 1024 * 1024
 app.config["MAX_CONTENT_LENGTH"] = limit
@@ -45,8 +51,19 @@ def auth():
     if request.path.startswith("/api/"):
         if not hmac.compare_digest(request.headers.get("X-Session", "").encode(), KEY.encode()):
             abort(403)
-        if request.method == "POST" and request.headers.get("Origin") != ORIGIN:
+        if (
+            request.method not in ("GET", "HEAD", "OPTIONS")
+            and request.headers.get("Origin") != ORIGIN
+        ):
             abort(403)
+
+
+csrf = CSRFProtect(app)
+
+
+@app.get("/api/csrf")
+def csrf_token():
+    return jsonify(token=generate_csrf())
 
 
 @app.after_request
@@ -54,7 +71,7 @@ def secure(r):
     r.headers.update(
         {
             "Cache-Control": "no-store",
-            "Referrer-Policy": "no-referrer",
+            "Referrer-Policy": "same-origin",
             "Permissions-Policy": "camera=(), microphone=(), geolocation=(), payment=(), usb=()",
             "Cross-Origin-Embedder-Policy": "require-corp",
             "Cross-Origin-Resource-Policy": "same-origin",

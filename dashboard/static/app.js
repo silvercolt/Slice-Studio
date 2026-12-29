@@ -28,7 +28,7 @@ const alerts77=installAlerts(async(action,s)=>{
   await openApproval66('',action==='resume'?s.controlId:null)
   return
  }
- if(['camera','snapshot'].includes(action))snapshot()
+ if(['camera','snapshot'].includes(action))await snapshot()
  const id=({settings:'viewSettings',history:'viewHistory',detection:'viewDetection',temps:'mtemps',sensors:'msensors',camera:'mframe',snapshot:'mframe',plate:'checkPlate64'})[action]
  let target=$(id||'mstatus')
  if(id==='mtemps'||id==='msensors')target=target.parentElement
@@ -40,11 +40,49 @@ function note(msg=''){
  const saved=/^Updated local slot|^Staged on/.test(msg)
  alerts77.flash(msg,saved?0:1,/slot/i.test(msg)?'library':/staged|job/i.test(msg)?'jobs':'workspace')
 }
-function act(fn){return async e=>{try{note();await fn(e)}catch(err){note(err.message)}}}
+function reportError(err){note(err?.message||'Unexpected dashboard error. Check the printer and reconnect.')}
+function act(fn){return async e=>{try{note();await fn(e)}catch(err){reportError(err)}}}
+// Only accept known relative routes. Reject dot segments, backslashes, encoded
+// separators and other input that a browser could normalize into a different API.
+const routes=new Set([
+ 'box','jobs','past66','save','slice','stage','assign','print-control','vision','monitor',
+ 'detection-feedback','staged/latest','staged-review','learning','channels',
+ 'channels/manual','channels/automatic','channels/subscribe','channels/unsubscribe',
+ 'multi88/import','multi88/reslice','multi88/stage','approval/paused','approval/list',
+ 'approval/review','approval/approve','approval/approve-start','approval/plate'
+])
+function endpoint(path){
+ const [route]=path.split('?',1)
+ if(!routes.has(route)&&
+    !/^file\/[a-f0-9]{32}\/(?:output\.gcode|input\.stl)$/.test(route)&&
+    !/^staged\/[a-f0-9]{32}(?:\/(?:map-tools|upload))?$/.test(route)&&
+    !/^review-job\/[a-f0-9]{32}$/.test(route)&&
+    !/^jobs91\/(?:run\/[a-f0-9]{64}|(?:[a-f0-9]{32}|s?[a-f0-9]{64})\/(?:restage|delete))$/.test(route)&&
+    !/^learning\/[0-9]{1,19}(?:\/photo)?$/.test(route)&&
+    !/^multi88\/[a-f0-9]{32}\/project$/.test(route)&&
+    !/^run\/[a-fA-F0-9]{1,16}$/.test(route))throw Error('Unexpected dashboard route.')
+ const url=new URL('/api/'+path,location.origin)
+ if(url.origin!==location.origin||url.pathname!=='/api/'+route||url.hash)throw Error('Invalid dashboard request.')
+ return url
+}
+let pendingToken
+async function csrfHeader(){
+ if(!pendingToken){
+  pendingToken=fetch('/api/csrf',{headers:{'X-Session':key},redirect:'error',cache:'no-store'})
+   .then(async r=>{
+    if(!r.ok)throw Error('Session unavailable. Reopen the launcher.')
+    const {token}=await r.json()
+    if(typeof token!=='string'||!token)throw Error('Missing request token.')
+    return token
+   }).finally(()=>{pendingToken=null})
+ }
+ return pendingToken
+}
 async function api(path,body,headers={}){
+ const url=endpoint(path)
  const request={headers:{'X-Session':key,...headers}}
- if(body){request.method='POST';if(body instanceof ArrayBuffer)request.body=body;else{request.body=JSON.stringify(body);request.headers['Content-Type']='application/json'}}
- const response=await fetch('/api/'+path,request)
+ if(body){request.headers['X-CSRFToken']=await csrfHeader();request.method='POST';if(body instanceof ArrayBuffer)request.body=body;else{request.body=JSON.stringify(body);request.headers['Content-Type']='application/json'}}
+ const response=await fetch(url,{...request,redirect:'error'})
  if(!response.ok)throw Error((await response.json().catch(()=>({}))).error||'Server unavailable. Check the launcher.')
  return path.startsWith('file/')?response.arrayBuffer():response.json()
 }
@@ -74,7 +112,7 @@ function review88(j){
  display88(j)
  r.innerHTML='<div class="row"><h2>Multicolor review</h2><small>'+m.layers+' layers · '+m.changes+' changes</small></div><p>Verify '+m.tools.map((s,i)=>'T'+i+' → slot '+s.slot).join(' · ')+'. Review every spool and the layers before uploading. Starting the printer requires separate approval.</p><div class="actions"><button id="project88">Download sliced 3MF</button><button class="outline" id="download">Download G-code</button><button id="stage" class="outline">Stage in Workspace</button></div><details><summary>Slice log</summary><p>'+j.warnings.map(fmt).join('<br>')+'</p></details>'
  $('project88').onclick=act(async()=>{
-   const res=await fetch('/api/multi88/'+j.id+'/project',{headers:{'X-Session':key}})
+   const res=await fetch(endpoint('multi88/'+j.id+'/project'),{headers:{'X-Session':key},redirect:'error'})
    if(!res.ok)throw Error('Project verification failed.')
    save88(await res.blob(),j.name.replace(/\.(stl|3mf)$/i,'')+'.3mf')
  })
@@ -276,14 +314,15 @@ function restore66(){
   send.hidden=false
   send.textContent=j.multi?'Review slots & send':'Review staged slice'
   status.textContent=j.multi?'Check all tool mappings and preview layers before sending. Upload does not start printing.':'Accept the saved settings to upload this slice for printer review.'
-  send.onclick=async()=>{await tab('monitor');await openApproval66('',null,j.id)}
- })()
+  send.onclick=act(async()=>{await tab('monitor');await openApproval66('',null,j.id)})
+ })().catch(reportError)
 }
 let opening88=false
 async function openJob66(j,follow=false){
  if(working)return
  const token=++request66,v=version
  if(!follow){auto66=false;seenStage88=Math.max(seenStage88,Date.now()/1000)}
+ if(!/^[a-f0-9]{32}$/.test(j.id))throw Error('Invalid saved job identifier.')
  const b=await api('file/'+j.id+'/input.stl')
  if(token!==request66||working||version!==v)return
  if(!follow){opening88=true;try{await tab('studio')}finally{opening88=false}}
@@ -305,7 +344,7 @@ async function latest66(forced=false){
  }else if(!j&&forced)note('No staged file found.')
 }
 stageButton66.onclick=act(()=>latest66(true))
-document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!$('studio').hidden&&(auto66||job)&&!document.querySelector('dialog[open]'))act(()=>latest66())()})
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!$('studio').hidden&&(auto66||job)&&!document.querySelector('dialog[open]'))act(()=>latest66())().catch(reportError)})
 function locate66(j){
  const input=document.createElement('input')
  input.type='file';input.accept='.gcode'
@@ -330,7 +369,9 @@ async function raw66(j,follow=false,local=null){
  let b=local
  if(!b){
  note('Loading retained toolpath…')
- const r=await fetch('/api/toolpath66/'+encodeURIComponent(j.raw),{headers:{'X-Session':key}})
+ const id=String(j.raw)
+ if(!/^(?:s[a-f0-9]{64}|j[a-f0-9]{32}|r[a-fA-F0-9]{1,16})$/.test(id))throw Error('Invalid retained toolpath identifier.')
+ const r=await fetch('/api/toolpath66/'+encodeURIComponent(id),{headers:{'X-Session':key},redirect:'error'})
  if(!r.ok)throw Error((await r.json().catch(()=>({}))).error||'Toolpath no longer available.')
  b=await r.arrayBuffer()
  }
@@ -348,7 +389,7 @@ async function raw66(j,follow=false,local=null){
  note();if(!follow)scrollTo(0,0)
 }
 import {createJobs} from './jobs91.js?v=1.0.0'
-const jobs=createJobs({$,api,key,fmt,swatch,duration,confirmAction,act,openJob66,raw66,locate66,title67,legacy67,
+const jobs=createJobs({$,api,key,fmt,swatch,duration,confirmAction,act,reportError,openJob66,raw66,locate66,title67,legacy67,
  review:async id=>{await tab('monitor');await openApproval66('',null,id)},
  sequence:()=>++request66,current:n=>n===request66})
 function drawJobs66(){jobs.draw()}
@@ -366,8 +407,8 @@ async function tab(id){
  if(working)throw Error('Wait for slicing to finish.')
  for(const el of document.querySelectorAll('main > section'))el.hidden=el.id!==id
  for(const b of document.querySelectorAll('[data-tab]'))b.classList.toggle('active',b.dataset.tab===id)
- if(id==='monitor'){view72('Live');snapshot();status61()}
- updateMonitor()
+ if(id==='monitor'){view72('Live');snapshot().catch(reportError);status61().catch(reportError)}
+ updateMonitor().catch(reportError)
  if(id==='history')await jobs()
  if(id==='studio'&&(auto66||job)&&!direct66&&!opening88)await latest66()
  if(id==='library')await refresh()
@@ -428,8 +469,8 @@ act(async()=>{try{view=setup($('model'))}catch{
   }
  }
  if(location.search==='?jobs')await tab('history')
-})()
-setInterval(()=>{if((auto66||job)&&!working&&!document.hidden&&!$('studio').hidden&&!document.querySelector('dialog[open]'))latest66().catch(()=>{})},8000)
+})().catch(reportError)
+setInterval(()=>{if((auto66||job)&&!working&&!document.hidden&&!$('studio').hidden&&!document.querySelector('dialog[open]'))latest66().catch(reportError)},8000)
 
 // V6: read-only monitor
 const mtab=document.querySelector('[data-tab=monitor]')
@@ -471,9 +512,11 @@ async function loadPreview67(s){
      const chunk=await reader.read();if(chunk.done)break
      head+=decoder.decode(chunk.value,{stream:true})
     }}finally{await reader.cancel()}
-    const m=/; thumbnail begin 272x272 \d+\s*([\s\S]*?); thumbnail end/.exec(head)
-    if(!m)return null
-    blob=new Blob([Uint8Array.from(atob(m[1].replace(/[;\s]/g,'')),c=>c.charCodeAt(0))],{type:'image/png'})
+    const mark=/; thumbnail begin 272x272 \d+/.exec(head)
+    if(!mark)return null
+    const start=mark.index+mark[0].length,end=head.indexOf('; thumbnail end',start)
+    if(end<0)return null
+    blob=new Blob([Uint8Array.from(atob(head.slice(start,end).replace(/[;\s]/g,'')),c=>c.charCodeAt(0))],{type:'image/png'})
    }
    if(entry!==preview67||!blob.size||blob.type!=='image/png')return null
    entry.url=URL.createObjectURL(blob)
@@ -514,7 +557,7 @@ function card67(s,running,lost){
   img.alt='Build plate for '+title67(s.name)
   img.onerror=()=>img.remove()
   img.src=url;line.prepend(img)
- })
+ }).catch(reportError)
 }
 
 let busy69=false
@@ -569,7 +612,7 @@ function controls69(s,lost){
     const result=await api('print-control',{action,controlId:s.controlId,mode:s.mode,confirmed:true})
     msg.textContent=result.message
    }catch(e){msg.textContent=e.message+' Check the Plus4 before retrying.'}
-   finally{$('no').textContent='Cancel';$('yes').textContent='Confirm';busy69=false;updateMonitor()}
+   finally{$('no').textContent='Cancel';$('yes').textContent='Confirm';busy69=false;updateMonitor().catch(reportError)}
   }
   host.append(button)
  }
@@ -629,7 +672,7 @@ async function experience85(host,file){
   if(stats.runs)parts.push(stats.completed+' of '+stats.runs+' recorded runs completed',stats.cancelled+' cancelled',stats.errors+' errors')
   if(stats.strand+stats.lift+stats.good)parts.push('Reviewed frames: '+stats.strand+' loose filament, '+stats.lift+' lift, '+stats.good+' clear')
   if(!parts.length)return
-  host.textContent='Same model Â· '+parts.join(' Â· ')+'. Settings may differ.'
+  host.textContent='Same model · '+parts.join(' · ')+'. Settings may differ.'
   host.hidden=false
  }catch{ /* Missing history never blocks the real-time monitor. */ }
 }
@@ -710,7 +753,7 @@ function setupFeedback87(){
 const feedback87=setupFeedback87()
 function show82(s,v){
  if(isLAN)feedback87(s)
- experience85($("historyDetect85"),s?.name)
+ experience85($("historyDetect85"),s?.name).catch(reportError)
  clearTimeout(expiry82)
  clearTimeout(refresh82)
  latest82=s
@@ -725,14 +768,14 @@ function show82(s,v){
    try{next=await api('vision')}catch{}
    if(latest82!==s||performance.now()>until)return
    draw82(reading82(s,next))
-   refresh82=setTimeout(check,3300)
+   refresh82=setTimeout(()=>check().catch(reportError),3300)
   }
-  refresh82=setTimeout(check,3300)
+  refresh82=setTimeout(()=>check().catch(reportError),3300)
  }
 }
 badge82.onclick=()=>{
  view72('Detection')
- status61()
+ status61().catch(reportError)
  $('vdetail').setAttribute('tabindex','-1')
  $('vdetail').focus()
 }
@@ -768,7 +811,7 @@ async function updateMonitor(){
   const trouble=sensors.some(t=>t.severity==='warning'||t.severity==='error')
   const hint=lost?'Last known readings. Current sensor status is unavailable.':trouble?'Check the feed path in person. Runout alerts require enabled sensors.':s.phase==='startup'?'Heating, leveling or priming. Sensor checks begin at the first layer.':sensors.some(t=>t.display?.includes('expected'))?'The printer disables monitoring while idle or paused.':s.filamentChange?'Sensor monitoring resumes after the filament change.':sensors.some(t=>t.status==='Disabled')?'Waiting for sensor activation.':''
   $('msensors').innerHTML=sensors.map(t=>mline(fmt(t.label),fmt(lost?t.status:(t.display||t.status)),lost?'':(t.severity||''))).join('')+(hint?'<p>'+hint+'</p>':'')
-  $('mevents').innerHTML=(s.events||[]).map(e=>mline(fmt(e.text.replace(/(?:[A-Za-z0-9-]+__)?mcp-[a-f0-9]{32}-plus4-s[1-4]-v[01]-f\d+-c\d+-[a-f0-9]{32}\.gcode/g,title67)),'<small>'+mdate(e.at)+'</small>',e.level)).join('')||'<p>No events recorded.</p>'
+  $('mevents').innerHTML=(s.events||[]).map(e=>mline(fmt(e.text.replace(/(?:[A-Za-z0-9-]{1,128}__)?mcp-[a-f0-9]{32}-plus4-s[1-4]-v[01]-f\d+-c\d+-[a-f0-9]{32}\.gcode/g,title67)),'<small>'+mdate(e.at)+'</small>',e.level)).join('')||'<p>No events recorded.</p>'
   $('mhistoryat').textContent='Updated '+mdate(s.historyAt)
   history65(s.history||[])
  }catch(err){
@@ -794,13 +837,13 @@ async function snapshot(){
  }catch{$('mimg').hidden=true;$('mplaceholder').hidden=false;$('mplaceholder').textContent='Camera unavailable';$('mwhen').textContent='No current image';alerts77.condition('snapshot','Camera snapshot unavailable. Inspect the Plus4 in person.',1,'snapshot')}
  finally{sBusy=false}
 }
-$('mrefresh').onclick=()=>{updateMonitor();snapshot()}
+$('mrefresh').onclick=()=>{updateMonitor().catch(reportError);snapshot().catch(reportError)}
 $('msnap').onclick=snapshot
-$('mauto').onchange=()=>{if($('mauto').checked)snapshot()}
-setInterval(()=>{if(!document.hidden)updateMonitor()},10000)
-setInterval(()=>{if($('mauto').checked)snapshot()},15000)
-document.addEventListener('visibilitychange',()=>{if(!document.hidden){updateMonitor();snapshot()}})
-updateMonitor()
+$('mauto').onchange=()=>{if($('mauto').checked)snapshot().catch(reportError)}
+setInterval(()=>{if(!document.hidden)updateMonitor().catch(reportError)},10000)
+setInterval(()=>{if($('mauto').checked)snapshot().catch(reportError)},15000)
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){updateMonitor().catch(reportError);snapshot().catch(reportError)}})
+updateMonitor().catch(reportError)
 
 
 function diagnostics(j){
@@ -887,11 +930,11 @@ $('enablepush').onclick=async()=>{
  }catch(err){$('pushresult').textContent=err.message}
  finally{await status61()}
 }
-setInterval(()=>{if(!document.hidden)status61()},10000)
-status61()
+setInterval(()=>{if(!document.hidden)status61().catch(reportError)},10000)
+status61().catch(reportError)
 
 
-if(location.search==='?monitor')tab('monitor')
+if(location.search==='?monitor')tab('monitor').catch(reportError)
 
 let proofURL=null
 $('vproof').onclick=act(async()=>{
@@ -994,7 +1037,7 @@ function selected84(){return stagedRows84.find(j=>j.id===$('select84').value)}
 function renderSlice84(){
  release84()
  const j=selected84()
- experience85($('historyStage85'),j?.filename)
+ experience85($('historyStage85'),j?.filename).catch(reportError)
  $('selection84').hidden=!j
  $('map89').hidden=true
  if(!j){$('feedback84').textContent='No pending slices. Check On printer for existing uploads.';return}
@@ -1146,7 +1189,7 @@ async function openApproval66(wanted='',resumeId=null,target84=''){
 }
 $('checkApproval').onclick=async()=>{
  reset62();const seq=version62
- preview63(seq)
+ preview63(seq).catch(reportError)
  msg62.textContent='Checking the printer, camera and file…'
  try{
  const filename=picker62.value,action=picker62.selectedOptions[0].text.startsWith('Resume')?'resume':'start'
@@ -1190,7 +1233,7 @@ $('acceptApproval').onclick=async()=>{
  if(startNow){
   if(a.accepted!==true||a.filename!==filename)throw Error('Start not confirmed. Check the printer before taking another action.')
   $('approvalInfo').textContent='Start accepted · '+title67(filename)+'. Stay with the printer for the first layers.'
-  modal62.close();updateMonitor();return
+  modal62.close();updateMonitor().catch(reportError);return
  }
  if(a.armed!==true||a.action!=='resume'||a.filename!==filename||!a.expires)throw Error('Resume approval not confirmed. Check the printer.')
  const name=filename.replace(/^\.cache\//,'')
@@ -1200,9 +1243,9 @@ $('acceptApproval').onclick=async()=>{
  }catch(e){msg62.textContent=e.message+(action==='start'?' Check Monitor before retrying.':'');$('approvalInfo').textContent=msg62.textContent}
  finally{$('pending84').disabled=$('printed84').disabled=$('checkApproval').disabled=picker62.disabled=$('closeApproval').disabled=false}
 }
-if(isLAN&&location.search==='?approve'){tab('monitor');$('openApproval').click()}
+if(isLAN&&location.search==='?approve'){tab('monitor').then(()=>$('openApproval').click()).catch(reportError)}
 
-if(isLAN){deviceStatus();setInterval(()=>{if(!document.hidden&&!$('monitor').hidden)deviceStatus()},10000)}
+if(isLAN){deviceStatus().catch(reportError);setInterval(()=>{if(!document.hidden&&!$('monitor').hidden)deviceStatus().catch(reportError)},10000)}
 
 const plate64=$('checkPlate64'),result64=$('plateResult64')
 let timer64
@@ -1232,7 +1275,7 @@ function history65(rows){
  const label=title67(j.name)
  return '<button type="button" class="mitem run65" data-row="'+i+'"><span>'+fmt(label||'Unknown file')+'<small>#'+fmt(j.id)+' · '+mdate(j.at)+'</small></span><b>'+fmt(j.status)+' ›<small>'+time65(j.total??j.duration)+'</small></b></button>'
  }).join('')||'<p>No history available.</p>'
- list.onclick=e=>{const b=e.target.closest('button[data-row]');if(b)open65(rows[Number(b.dataset.row)])}
+ list.onclick=e=>{const b=e.target.closest('button[data-row]');if(b)open65(rows[Number(b.dataset.row)]).catch(reportError)}
 }
 function time65(t){return Number.isFinite(t)?duration(Math.round(t)):'—'}
 function stamp65(t){return t?new Date(t*1000).toLocaleString():'—'}
@@ -1244,6 +1287,7 @@ async function open65(j){
  body.textContent='Reading print details…'
  d.showModal();d.scrollTop=0
  try{
+ if(!/^[a-f0-9]{1,16}$/i.test(j.id)||!Number.isFinite(Number(j.at)))throw Error('Invalid print history identifier.')
  const data=await api('run/'+encodeURIComponent(j.id)+'?end='+encodeURIComponent(j.at))
  if(!d.open||d.dataset.rev!==rev)return
  const {job:r,spec,events,alerts}=data
@@ -1293,7 +1337,7 @@ if(isLAN){
    b.disabled=!row||(!b.dataset.tag&&!row.label)||(row.score==null&&['good','strand'].includes(b.dataset.tag))
   }
   if(!row?.photo)return
-  const r=await fetch('/api/learning/'+row.id+'/photo',{headers:{'X-Session':key},cache:'no-store'})
+  const r=await fetch(endpoint('learning/'+row.id+'/photo'),{headers:{'X-Session':key},cache:'no-store',redirect:'error'})
   if(!r.ok)throw Error('Sample expired. Refresh samples.')
   const blob=await r.blob()
   if(id!==rev)return
@@ -1325,7 +1369,7 @@ if(isLAN){
 }else $('training70').hidden=true
 const query65=new URLSearchParams(location.search)
 if(/^[0-9a-f]{1,16}$/i.test(query65.get('run')||'')&&/^\d{9,12}(\.\d+)?$/.test(query65.get('end')||'')){
- tab('monitor')
+ tab('monitor').catch(reportError)
  view72('History')
- open65({id:query65.get('run'),at:query65.get('end')})
+ open65({id:query65.get('run'),at:query65.get('end')}).catch(reportError)
 }

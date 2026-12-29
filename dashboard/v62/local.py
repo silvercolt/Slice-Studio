@@ -1,15 +1,13 @@
 import json
 import subprocess
 import sys
-from pathlib import Path
 
 import studio_config as config
 
 
 def call(data):
-    src = Path(__file__).with_name("bridge.py").read_text()
     result = subprocess.run(
-        ["docker", "exec", "-i", "qidi-mcp", "python", "-c", src],
+        ["docker", "exec", "-i", "qidi-mcp", "python", "/app/bridge.py"],
         input=json.dumps(data),
         capture_output=True,
         text=True,

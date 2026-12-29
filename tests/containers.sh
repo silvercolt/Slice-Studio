@@ -79,9 +79,10 @@ SH
     "${run[@]}" -i -e MOONRAKER_URL=http://127.0.0.1:7125 \
       -e CAMERA_BASE=http://127.0.0.1:10088 -e V3C_SHA=fixture -e V64_SHA=fixture \
       "$image" python - <<'PY'
-import asyncio, io, os, server
+import asyncio, io, os, server, bridge
 from PIL import Image
 assert os.getuid() != 0
+assert bridge.m is server and callable(bridge.run)
 tools = asyncio.run(server.mcp.list_tools())
 assert {"get_server_info", "get_printer_info"} <= {t.name for t in tools}
 data = io.BytesIO()

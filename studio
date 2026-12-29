@@ -70,14 +70,14 @@ case "${1:-demo}" in
     fi
     ;;
   calibrate)
-    if [[ $# != 4 || "$4" != --verified-empty || ! -f "$2" || ! -f "$3" ]]; then
+    if [[ $# != 4 || "$4" != --verified-empty || ! -f "$2" || ! -f "$3" || -L "$2" || -L "$3" ]]; then
       echo "Provide two verified empty-bed JPEG paths and --verified-empty." >&2
       exit 1
     fi
     exec docker run --rm --network=none --cap-drop=ALL --security-opt=no-new-privileges \
       --user "$STUDIO_UID:$STUDIO_GID" -w /work -v "$STUDIO_ROOT/connector:/work/connector" \
-      -v "$(realpath "$2"):/empty.jpg:ro" -v "$(realpath "$3"):/alternate.jpg:ro" \
-      "$STUDIO_CONNECTOR_IMAGE" python connector/calibrate.py /empty.jpg /alternate.jpg --verified-empty
+      -v "$(realpath "$2"):/work/frames/empty.jpg:ro" -v "$(realpath "$3"):/work/frames/alternate.jpg:ro" \
+      "$STUDIO_CONNECTOR_IMAGE" python connector/calibrate.py --verified-empty
     ;;
   up)
     for f in dashboard/lan/login.hash connector/calibration/{empty.jpg,chain.rgb,checksums.env} profiles/machine.json; do

@@ -58,7 +58,7 @@ export function mountToolpath(host,buffer,multi){
   ctx.stroke()
   ctx.lineJoin=ctx.lineCap='round'
   const rows=text.slice(layer.at,layers[index+1]?.at??text.length).split('\n')
-  let x=NaN,y=NaN,e=0,f=0,w=.44,color='#a26078',min=Infinity,max=0,paths=0
+  let x=Number.NaN,y=Number.NaN,e=0,f=0,w=.44,color='#a26078',min=Infinity,max=0,paths=0
   let {relE,relXY,tool}=layer
   const prior=text.slice(Math.max(0,layer.at-4096),layer.at)
   for(const p of prior.matchAll(/^G[0-3]\s+([^;\r\n]*)/gm)){
@@ -74,7 +74,7 @@ export function mountToolpath(host,buffer,multi){
     color=/outer wall/i.test(feature)?'#174a3c':/inner wall/i.test(feature)?'#608f75':/solid|surface|bridge/i.test(feature)?'#bf8545':/infill/i.test(feature)?'#5583a0':'#a26078'
     continue
    }
-   if(line.startsWith('; LINE_WIDTH:')){w=parseFloat(line.slice(13))||.44;continue}
+   if(line.startsWith('; LINE_WIDTH:')){w=Number.parseFloat(line.slice(13))||.44;continue}
    if(line.startsWith('; EXECUTABLE_BLOCK_END'))break
    const command=line.split(/[\s;]/,1)[0]
    if(command==='M83'||command==='M82'){relE=command==='M83';continue}

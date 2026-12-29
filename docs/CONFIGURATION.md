@@ -8,7 +8,7 @@
 | --- | --- | --- |
 | Docker Engine, Compose v2.24+, Bash | Containerized dashboard and printer deployment | [Docker guide](DOCKER.md) |
 | Codex, Fusion MCP and private QIDI Plus4 MCP access | Optional chat-driven design and printer operations | [Connection roles](WORKFLOW.md#connect-the-conversation) |
-| Flask, Waitress, Gunicorn, Werkzeug | API, local launcher and authenticated service | `requirements.txt` includes the web stack |
+| Flask, Flask-WTF, Waitress, Gunicorn, Werkzeug | API, CSRF tokens, local launcher and authenticated service | `requirements.txt` includes the web stack |
 | defusedxml, tzdata, requests, cryptography, pywebpush | Project parsing, timestamps and alert integrations | Installed with the dashboard |
 | Three.js, OrbitControls, STLLoader | In-browser 3D review | Included with the [MIT notice](../dashboard/static/THREE-LICENSE.txt) |
 | Docker Engine and QIDI Studio 2.7.2.73 Linux AppImage | Headless slicing and profile generation | Supply the vendor distribution locally |
@@ -17,7 +17,7 @@
 | Fixed camera and two private 640 × 480 empty-bed references | Connector plate checks before a supervised start | [Calibrate the connector](PRINTER.md#4-optional-verified-upload-and-print-approval) |
 | Fixed camera, Docker, ONNX Runtime, NumPy, Pillow and Obico ONNX weights | Optional Detect Agent for in-print camera checks | [Detector dependencies](../dashboard/v61/model/requirements.txt) and [image build](DETECTION.md#detect-agent) |
 | Linux CPU `llama-cli`, its runtime libraries, a compatible Qwen GGUF model and the detector image | Optional local LLM for text-based inspection advice | Supply the engine and weights separately using [Local LLM setup](DETECTION.md#local-llm-setup). They are not installed by pip. |
-| Node.js 22+, pytest, pytest-cov, Ruff, Bandit, pip-audit | Tests, coverage and local review | `requirements-dev.txt` plus Node.js |
+| Chrome stable, Node.js 22+, Playwright, pytest, pytest-cov, Ruff, Bandit, pip-audit | Tests, coverage and local review | [Development setup](DEVELOPMENT.md#development-and-testing) |
 
 ### Python image compatibility
 

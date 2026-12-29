@@ -6,6 +6,10 @@
 
 ## Baseline
 
+The figures below are historical. The remediation adds branch-aware Python coverage, merged browser and Node LCOV, request and connector hardening, and hash-checked CI dependencies. See [development and testing](DEVELOPMENT.md#development-and-testing) to reproduce the checks. No quality result is final until the matching main analysis completes.
+
+The Sonar workflow checks both local reports before upload. On main pushes it also compares the latest analysis revision with the GitHub commit before and after reading whole-project measures. Missing, stale or failing metrics stop the workflow and therefore block release validation. This check enforces coverage strictly above 80%, all three A ratings, zero open vulnerabilities, bugs and smells, 100% hotspot review and at most 3% duplication.
+
 SonarQube Cloud analysis of [v1.0.0](https://github.com/silvercolt/Slice-Studio/commit/503110cfb037a12411a6ab9f1e518a539e1f91c943625b71b6150fba87039000), December 28, 2026 (US Central). The [analysis run](https://github.com/silvercolt/Slice-Studio/actions/runs/52422488520) passed. The 64 open findings below are scanner classifications pending engineering review.
 
 | Measure | Whole project | New code | Current gate on new code |

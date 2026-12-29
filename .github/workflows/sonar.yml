@@ -22,18 +22,22 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.12'
+      - name: Build the reviewed Pillow source for camera and calibration tests
+        run: |
+          sudo apt-get update && sudo apt-get install -y libjpeg-dev zlib1g-dev
+          bash tools/pillow-wheel.sh
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '22'
       - name: Produce coverage reports without hardware
         run: |
-          python -m pip install -r requirements.txt pytest pytest-cov
+          python -m pip install --require-hashes --only-binary :all: -r deploy/ci.lock
           mkdir -p reports
           python initialize.py
           python -m pytest -q --cov --cov-report=xml:reports/coverage.xml
-          node --experimental-test-coverage --test --test-reporter=lcov tests/jobs.test.mjs > reports/lcov.info
-          grep -q 'filename="dashboard/jobs91.py"' reports/coverage.xml
-          grep -q '^SF:dashboard/static/jobs91.js' reports/lcov.info
+          npm ci --ignore-scripts
+          node tests/browser.mjs
+          python tools/quality.py
       - name: Confirm the Sonar credential is configured
         env:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
@@ -72,6 +76,9 @@ jobs:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
         with:
           args: -Dsonar.scm.revision=${{ env.SONAR_REVISION }}
+      - name: Require whole-project targets on the analyzed main commit
+        if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+        run: python tools/quality.py "$GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
       - name: Save coverage
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

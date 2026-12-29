@@ -33,12 +33,15 @@ def test_dashboard_policy():
 
 def test_session_and_origin():
     client = app.app.test_client()
+    token = client.get("/api/csrf", base_url=app.ORIGIN, headers={"X-Session": app.KEY}).json[
+        "token"
+    ]
 
     def send(key, origin):
         return client.post(
             "/api/not-an-action",
             base_url=app.ORIGIN,
-            headers={"X-Session": key, "Origin": origin},
+            headers={"X-Session": key, "Origin": origin, "X-CSRFToken": token},
             json={},
         ).status_code
 

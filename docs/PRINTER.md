@@ -74,7 +74,10 @@ The dashboard calls the local container by the name `qidi-mcp` using Docker exec
 ```bash
 sudo apt-get install build-essential python3-dev libjpeg-dev zlib1g-dev
 python -m pip install -r connector/requirements.txt
-python connector/calibrate.py /private/empty.jpg /private/alternate.jpg --verified-empty
+install -d -m 0700 frames
+install -m 0600 /private/empty.jpg frames/empty.jpg
+install -m 0600 /private/alternate.jpg frames/alternate.jpg
+python connector/calibrate.py --verified-empty
 install -d -m 0700 connector/plate74
 docker build -f connector/Dockerfile -t slice-studio-connector:local .
 docker run -d --name qidi-mcp --user "$(id -u):$(id -g)" \

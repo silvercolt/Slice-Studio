@@ -20,6 +20,8 @@ Open the complete temporary URL printed by the launcher on the same host. Use **
 
 ## Prepare a print host
 
+For the security changes after v1.0.0, rebuild the dashboard and connector together with `bash studio build` before starting the updated checkout. The connector now includes the reviewed bridge program, and the dashboard needs Flask-WTF. Keep using the matching v1.0.0 checkout with v1.0.0 Hub images until the next release. Reopen the private dashboard URL after upgrading.
+
 The live setup controls equipment. Use a trusted checkout on a private host. **The LAN dashboard receives the Docker socket**, which grants control of the host daemon. It uses this access to start isolated slicer and detector jobs and call the private connector. Do not expose the dashboard or daemon to the internet. Keep untrusted users and pull request code off this host. The demo is the appropriate choice for evaluating changes.
 
 1. Copy a verified QIDI Studio 2.7.2.73 Linux AppImage to `build/studio.AppImage`. The wrapper extracts it if `build/squashfs-root` is absent. It reuses existing extracted files on later builds. Check the [vendor profiles and optional 3MF template](PRINTER.md#1-add-the-slicing-engine).

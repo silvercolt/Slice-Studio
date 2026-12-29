@@ -28,7 +28,7 @@ The workflows use GitHub-hosted runners. Keep production connectivity and printe
 
 ## Review policy
 
-ZAP can report missing form tokens on the two dashboard dialogs. Neither posts a native form. The content security policy blocks form submissions. JavaScript sends changes through the API with an X-Session header and the server checks the exact Origin on POST. The loopback launcher verifies the session secret. The LAN gateway checks HTTP Basic credentials and requires the custom header. Keep cross-origin access disabled. The modern web application notice reflects the JavaScript UI. Non-storable responses are intentional to keep printer data out of browser caches.
+Dashboard changes require a session-bound Flask-WTF token in X-CSRFToken. The browser first requests /api/csrf with X-Session and retains the same session cookie for the POST. Keep the exact Origin and same-origin HTTPS Referer intact when proxying. The loopback launcher verifies the session secret. The LAN gateway requires HTTP Basic credentials and uses a secure cookie. Restarting the single worker invalidates existing tokens. Keep cross-origin access disabled. ZAP scans a disposable fixture and cannot validate physical printer readiness.
 
 Review Bandit low-severity findings and the complexity report even when the blocking checks succeed. Two B108 annotations identify Docker tmpfs mount arguments in the slicers. The paths refer to an isolated container filesystem. Dependency auditing uses OSV for every resolved package version, including upstream development builds. It has no advisory allowlist. If it reports a vulnerable version, inspect the affected path and test a patched release before deployment.
 
