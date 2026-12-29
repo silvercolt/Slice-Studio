@@ -4,16 +4,16 @@ Use a dedicated Linux x86-64 host with Bash, Docker Engine and Docker Compose v2
 
 ## Choose published images or a local build
 
-For the disposable dashboard alone, use the [standalone Compose instructions](../README.md#quick-start). For a persistent demo or LAN installation, check out the Git tag matching your release. The wrapper mounts that checkout, so use a clean tree. Read the tag number from `cat VERSION`.
+**Recommended for published releases** — use [Docker Compose with the Docker Hub images](INSTALL.md#1-docker-compose-with-prebuilt-images). The guide includes a complete `docker-compose.yml` for the standalone dashboard. For a persistent demo or LAN installation, check out the Git tag matching your release. The wrapper mounts that checkout, so use a clean tree. Read the tag number from `cat VERSION`.
 
-To use public images, insert `hub` immediately after `studio` throughout this guide. Start with `bash studio hub demo`. For a print host, complete the preparation below, then use `bash studio hub build`, `bash studio hub password`, `bash studio hub up` and `bash studio hub logs`. Stop with `bash studio hub down`. Keep using the same mode for calibration and slicing.
+For a matching published release, use `bash studio hub` in place of `bash studio` in the print host commands below. For a print host, complete the preparation below, then use `bash studio hub build`, `bash studio hub password`, `bash studio hub up` and `bash studio hub logs`. Stop with `bash studio hub down`. Keep using the same mode for calibration and slicing.
 
 The Hub build pulls the dashboard and connector. It still builds the private slicer locally from your AppImage. The optional `bash studio hub vision` pulls a runtime and builds a local layer with checksum-verified model weights. The published vision runtime alone cannot perform detection. Omit `hub` to build locally.
 
 ## Explore in one command
 
 ```bash
-bash studio demo
+bash studio hub demo
 ```
 
 Open the complete temporary URL printed by the launcher on the same host. Use **Workspace** to rotate the twist cup and **Filaments** to inspect the example slots. Stop with Ctrl+C. The demo binds to loopback, starts no printer services and receives no Docker socket. It uses the checkout for local data. No Python installation, vendor software, model weights or cloud account is needed on the host.

@@ -8,6 +8,12 @@ import pytest
 from deploy import release
 
 
+def test_documented_compose_matches_release():
+    guide = (release.ROOT / "docs/INSTALL.md").read_text(encoding="utf8")
+    example = guide.split("```yaml\n", 1)[1].split("```", 1)[0]
+    assert example == (release.ROOT / "compose.prebuilt.yaml").read_text(encoding="utf8")
+
+
 def test_version_files(tmp_path, monkeypatch, capsys):
     for file in release.FILES:
         target = tmp_path / file

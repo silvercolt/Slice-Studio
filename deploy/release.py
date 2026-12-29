@@ -26,6 +26,7 @@ CHECKS = {
 FILES = {
     "package.json": r'"version":"',
     "package-lock.json": r'"name": "slice-studio",\s+"version": "',
+    "docs/INSTALL.md": r"(?:silvercolt/slice-studio:|releases/download/v|--branch v)",
     "compose.prebuilt.yaml": r"silvercolt/slice-studio:",
     "sonar-project.properties": r"sonar\.projectVersion=",
     "dashboard/static/index.html": r"(?: / &nbsp; v|\?v=)",
