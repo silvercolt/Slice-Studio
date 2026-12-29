@@ -597,6 +597,48 @@ def save(s):
     tmp.replace(PATH)
 
 
+def console_pause_reason(stamp):
+    try:
+        for item in reversed(get("/server/gcode_store?count=200")["gcode_store"]):
+            if item.get("type") != "response" or not stamp - 20 <= item["time"] <= stamp + 45:
+                continue
+            msg = item["message"].lower()
+            if "filament tangle detected" in msg:
+                return "Filament tangle detected. Check the spool and feed path for binding."
+            if "filament runout" in msg or "out of filament" in msg:
+                return "Filament runout reported. Check the spool and reload before resuming."
+            if "filament clog" in msg:
+                return "Filament clog reported. Check the extruder before resuming."
+    except Exception:
+        logging.debug("No console pause reason available")
+    return None
+
+
+def camera_pause_reason(token, stamp):
+    try:
+        with (DIR.parent / "v61/checks69.jsonl").open("rb") as f:
+            f.seek(max(0, os.fstat(f.fileno()).st_size - 65536))
+            for line in reversed(f.readlines()):
+                row = json.loads(line)
+                if (
+                    row.get("job") == token
+                    and abs(row["at"] - stamp) < 30
+                    and row.get("status") == "Automatic pause confirmed"
+                ):
+                    return (
+                        "Camera detected "
+                        + {
+                            "lift": "possible lifting",
+                            "shift": "possible part movement",
+                            "strand": "possible loose filament",
+                        }.get(row.get("kind"), "a possible defect")
+                        + ". Inspect the print."
+                    )
+    except Exception:
+        logging.debug("No recent pause evidence available")
+    return None
+
+
 def pause75(prev, s, data, now):
     saved = prev.get("pauseInfo") or {}
     s.pop("pauseInfo", None)
@@ -617,49 +659,13 @@ def pause75(prev, s, data, now):
         )
     reason = saved.get("reason") if saved.get("at") == stamp and saved.get("id") == token else None
     if not reason or now - stamp < 60:
-        try:
-            for item in reversed(get("/server/gcode_store?count=200")["gcode_store"]):
-                if item.get("type") != "response" or not stamp - 20 <= item["time"] <= stamp + 45:
-                    continue
-                msg = item["message"].lower()
-                if "filament tangle detected" in msg:
-                    reason = "Filament tangle detected. Check the spool and feed path for binding."
-                    break
-                if "filament runout" in msg or "out of filament" in msg:
-                    reason = "Filament runout reported. Check the spool and reload before resuming."
-                    break
-                if "filament clog" in msg:
-                    reason = "Filament clog reported. Check the extruder before resuming."
-                    break
-        except Exception:
-            logging.debug("No console pause reason available")
+        reason = console_pause_reason(stamp) or reason
         if not reason:
             marker = DIR / ("request-pause-" + token)
             if marker.exists() and abs(marker.stat().st_mtime - stamp) < 25:
                 reason = "Pause requested in Slice Studio."
         if not reason:
-            try:
-                with (DIR.parent / "v61/checks69.jsonl").open("rb") as f:
-                    f.seek(max(0, os.fstat(f.fileno()).st_size - 65536))
-                    for line in reversed(f.readlines()):
-                        row = json.loads(line)
-                        if (
-                            row.get("job") == token
-                            and abs(row["at"] - stamp) < 30
-                            and row.get("status") == "Automatic pause confirmed"
-                        ):
-                            reason = (
-                                "Camera detected "
-                                + {
-                                    "lift": "possible lifting",
-                                    "shift": "possible part movement",
-                                    "strand": "possible loose filament",
-                                }.get(row.get("kind"), "a possible defect")
-                                + ". Inspect the print."
-                            )
-                            break
-            except Exception:
-                logging.debug("No recent pause evidence available")
+            reason = camera_pause_reason(token, stamp)
         if not reason and data["status"]["print_stats"].get("message"):
             reason = "Printer reported: " + str(data["status"]["print_stats"]["message"])[:140]
     s["pauseInfo"] = dict(id=token, at=stamp, reason=reason)

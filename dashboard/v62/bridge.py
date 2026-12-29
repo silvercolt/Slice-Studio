@@ -166,120 +166,114 @@ async def refresh74(c, until):
     return key
 
 
-async def run(a):
-    op = a["op"]
-    if op == "send66":
-        staged = a["staged"]
-        name = "mcp-" + "0" * 32 + "-" + staged
-        if m.tracking.record(staged):
-            name = staged
-        validate(name, "start")
-        require(
-            re.fullmatch("[a-f0-9]{64}", a["hash"]) and a["confirmed"] is True,
-            "Confirm the staged export first.",
-        )
-        await m.v42_check(name)
-        remote = await m.moonraker_get("/server/files/list?root=gcodes")
-        require(
-            not any(
-                (r.get("path") == staged or r.get("path", "").endswith("-" + staged))
-                for r in remote
-            ),
-            "Upload already exists. Check Monitor before another upload.",
-        )
-        if a.get("tools89") is not None:
-            require(
-                (m.tracking.record(staged) or {}).get("tools89") == a["tools89"],
-                "Tool registration differs. Refresh the staged slice.",
-            )
-        result = await m.upload_checked66(staged, a["hash"])
-        require(
-            result.get("verified") is True
-            and result["sha256"] == a["hash"]
-            and not result["print_queued"]
-            and not result["print_started"],
-            "Upload outcome uncertain. Inspect files before retrying.",
-        )
-        fp = await m.v3b_fingerprint(result["filename"])
-        require(
-            fp["sha256"] == a["hash"] and fp["size"] == result["size_bytes"],
-            "Uploaded file verification failed. Inspect the printer.",
-        )
-        return result
-    if op == "plate":
-        job = await m.v3b_job()
-        require(
-            job["state"] in ("standby", "complete", "cancelled")
-            and not job["active"]
-            and not job["paused"],
-            "Plate checks require an idle printer.",
-        )
-        plate = await m.check_build_plate()
-        require(await m.v3b_job() == job, "Printer changed state during the check.")
-        ok = plate.get("version") == "6.4" and plate.get("matches_reference") is True
-        return dict(
-            at=int(time.time()),
-            match=ok,
-            reason="" if ok else plate.get("blocker", "V6.4 camera check unavailable."),
-        )
-    if op == "paused":
-        job = await m.v3b_job()
-        m.v3b_check_job(job, "resume", job["filename"])
-        validate(job["filename"], "resume")
-        return dict(filename=job["filename"])
-    if op == "list":
-        rows = await m.moonraker_get("/server/files/list?root=gcodes")
-        out = []
-        for row in sorted(rows, key=lambda r: r.get("modified") or 0, reverse=True):
-            try:
-                validate(row["path"], "start")
-            except ValueError:
-                continue
-            out.append(row["path"])
-        return dict(files=out[:10])
-    if op == "review":
-        candidate = None
-        if a["action"] == "start":
-            validate(a["filename"], "start")
-            try:
-                await m.v3c_require()
-            except ValueError as exc:
-                if (
-                    str(exc) != LOWER74
-                    or a.get("source") != "dashboard"
-                    or a.get("allowInspection") is not True
-                ):
-                    raise
-                candidate = await candidate74()
-        r = await review(a["filename"], a["action"])
-        if candidate:
-            r["inspection74"] = candidate
-        r.update(token=secrets.token_hex(24), until=int(time.time()) + (120 if candidate else 300))
-        with m.v3b_local_lock() as grant:
-            p = grant.parent / ("review-" + r["token"])
-            for old in grant.parent.glob("review-*"):
-                if old.stat().st_mtime < time.time() - 300:
-                    old.unlink(missing_ok=True)
-            with p.open("x") as f:
-                json.dump(r, f)
-        if candidate:
-            r["inspection74"] = {"image": candidate["image"], "digest": candidate["frames"][0]}
-        return r
-    direct = op == "approve-start"
-    if direct:
-        require(
-            a.get("source") == "dashboard"
-            and a.get("action") == "start"
-            and a.get("startNow") is True,
-            "Click Approve & Start Print in the local dashboard.",
-        )
+async def send_export(a):
+    staged = a["staged"]
+    name = "mcp-" + "0" * 32 + "-" + staged
+    if m.tracking.record(staged):
+        name = staged
+    validate(name, "start")
     require(
-        (op == "approve" or direct)
-        and a.get("inspected") is True
-        and a.get("supervising") is True
-        and a.get("source") in ["dashboard", "codex"],
-        "Explicit supervised approval required",
+        re.fullmatch("[a-f0-9]{64}", a["hash"]) and a["confirmed"] is True,
+        "Confirm the staged export first.",
     )
+    await m.v42_check(name)
+    remote = await m.moonraker_get("/server/files/list?root=gcodes")
+    require(
+        not any(
+            (r.get("path") == staged or r.get("path", "").endswith("-" + staged)) for r in remote
+        ),
+        "Upload already exists. Check Monitor before another upload.",
+    )
+    if a.get("tools89") is not None:
+        require(
+            (m.tracking.record(staged) or {}).get("tools89") == a["tools89"],
+            "Tool registration differs. Refresh the staged slice.",
+        )
+    result = await m.upload_checked66(staged, a["hash"])
+    require(
+        result.get("verified") is True
+        and result["sha256"] == a["hash"]
+        and not result["print_queued"]
+        and not result["print_started"],
+        "Upload outcome uncertain. Inspect files before retrying.",
+    )
+    fp = await m.v3b_fingerprint(result["filename"])
+    require(
+        fp["sha256"] == a["hash"] and fp["size"] == result["size_bytes"],
+        "Uploaded file verification failed. Inspect the printer.",
+    )
+    return result
+
+
+async def inspect_plate():
+    job = await m.v3b_job()
+    require(
+        job["state"] in ("standby", "complete", "cancelled")
+        and not job["active"]
+        and not job["paused"],
+        "Plate checks require an idle printer.",
+    )
+    plate = await m.check_build_plate()
+    require(await m.v3b_job() == job, "Printer changed state during the check.")
+    ok = plate.get("version") == "6.4" and plate.get("matches_reference") is True
+    return dict(
+        at=int(time.time()),
+        match=ok,
+        reason="" if ok else plate.get("blocker", "V6.4 camera check unavailable."),
+    )
+
+
+async def paused_file():
+    job = await m.v3b_job()
+    m.v3b_check_job(job, "resume", job["filename"])
+    validate(job["filename"], "resume")
+    return dict(filename=job["filename"])
+
+
+async def recent_files():
+    rows = await m.moonraker_get("/server/files/list?root=gcodes")
+    out = []
+    for row in sorted(rows, key=lambda r: r.get("modified") or 0, reverse=True):
+        try:
+            validate(row["path"], "start")
+        except ValueError:
+            continue
+        out.append(row["path"])
+    return dict(files=out[:10])
+
+
+async def prepare_review(a):
+    candidate = None
+    if a["action"] == "start":
+        validate(a["filename"], "start")
+        try:
+            await m.v3c_require()
+        except ValueError as exc:
+            if (
+                str(exc) != LOWER74
+                or a.get("source") != "dashboard"
+                or a.get("allowInspection") is not True
+            ):
+                raise
+            candidate = await candidate74()
+    r = await review(a["filename"], a["action"])
+    if candidate:
+        r["inspection74"] = candidate
+    r.update(token=secrets.token_hex(24), until=int(time.time()) + (120 if candidate else 300))
+    with m.v3b_local_lock() as grant:
+        p = grant.parent / ("review-" + r["token"])
+        for old in grant.parent.glob("review-*"):
+            if old.stat().st_mtime < time.time() - 300:
+                old.unlink(missing_ok=True)
+        with p.open("x") as f:
+            json.dump(r, f)
+    if candidate:
+        r["inspection74"] = {"image": candidate["image"], "digest": candidate["frames"][0]}
+    return r
+
+
+def consume_review(a, direct):
+    """Consume the one-use token under lock before rechecking the printer."""
     token = a["token"]
     require(re.fullmatch("[a-f0-9]{48}", token), "Invalid review")
     with m.v3b_local_lock() as grant:
@@ -296,7 +290,6 @@ async def run(a):
         and a["action"] == r["action"],
         "Review expired or changed",
     )
-    name, act = r["filename"], r["action"]
     candidate = r.pop("inspection74", None)
     if candidate:
         require(
@@ -309,6 +302,38 @@ async def run(a):
         )
     else:
         require(not a.get("replaceReference"), "New inspection required.")
+    return r, until, candidate
+
+
+async def run(a):
+    op = a["op"]
+    if op == "send66":
+        return await send_export(a)
+    if op == "plate":
+        return await inspect_plate()
+    if op == "paused":
+        return await paused_file()
+    if op == "list":
+        return await recent_files()
+    if op == "review":
+        return await prepare_review(a)
+    direct = op == "approve-start"
+    if direct:
+        require(
+            a.get("source") == "dashboard"
+            and a.get("action") == "start"
+            and a.get("startNow") is True,
+            "Click Approve & Start Print in the local dashboard.",
+        )
+    require(
+        (op == "approve" or direct)
+        and a.get("inspected") is True
+        and a.get("supervising") is True
+        and a.get("source") in ["dashboard", "codex"],
+        "Explicit supervised approval required",
+    )
+    r, until, candidate = consume_review(a, direct)
+    name, act = r["filename"], r["action"]
     require(await review(name, act) == r, "File or printer changed. Inspect again.")
     if candidate:
         import fcntl
