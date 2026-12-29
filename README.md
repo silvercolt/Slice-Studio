@@ -81,7 +81,7 @@ Installing Slice Studio does not give a chat session access to CAD files, the ho
 
 | Area | Supported workflow and limits |
 | --- | --- |
-| Host | Linux x86-64, Docker Engine on the same machine, Compose v2.24+ and a WebGL browser. On Windows use a Linux environment such as WSL2. Native Windows, ARM, remote Docker daemons and multiple Gunicorn workers are untested. |
+| Host | Linux x86-64, Docker Engine on the same machine for containers, Compose v2.24+ for the wrapper and a WebGL browser. On Windows use a Linux environment such as WSL2. Native Windows, ARM, remote Docker daemons and multiple Gunicorn workers are untested. |
 | Permissions | The demo is loopback-only. The LAN dashboard needs access to the local Docker socket to launch jobs. That grants control of the host daemon. Use a dedicated trusted host, HTTPS and a restricted LAN. Do not run unreviewed branches on a print host. |
 | CAD and chat | Fusion, Codex and authorized MCP connections are configured separately. A mesh export must be accessible on the slicing host. Changing the CAD design does not update an existing slice. Export and slice the new revision. |
 | Model and printer | The browser accepts STL files up to 64 MiB in millimetres. Multipart PLA requires a local 3MF template. The presets and plate checks assume a Plus4, Box, 0.4 mm nozzle, textured PEI and a fixed camera. Recalibrate after changing the camera position. |
@@ -109,19 +109,36 @@ For the [native setup](docs/PRINTER.md#1-add-the-slicing-engine), use `./slice -
 
 ## Quick start
 
-On Linux x86-64 with Git, Docker Engine and Compose v2.24+, run as a non-root operator.
+Choose one of three paths on Linux x86-64. Start with the sample workspace on a non-root account. No printer, camera, LLM or cloud login is required. Open the full temporary URL printed in the terminal on the same machine. Keep its fragment private. Stop with Ctrl+C.
 
-```bash
+### 1. Docker Compose with prebuilt images
+
+Use Docker Engine and Compose v2.24+. Once the [first stable release](https://github.com/silvercolt/Slice-Studio/releases) is available, download its Compose file in an empty directory. If the version is still under review, use option 2 or 3.
+
+~~~bash
+curl -fLO https://github.com/silvercolt/Slice-Studio/releases/download/v1.0.0/compose.prebuilt.yaml
+docker compose -f compose.prebuilt.yaml pull
+docker compose -f compose.prebuilt.yaml up
+~~~
+
+This runs `silvercolt/slice-studio:1.0.0` on loopback port 8766 with no Docker socket. The sample data lives in the container. Running `docker compose -f compose.prebuilt.yaml down` removes it. For a persistent workspace or a printer, clone the matching tag with `git clone --branch v1.0.0 https://github.com/silvercolt/Slice-Studio.git`, enter the checkout and follow the [print host guide](docs/DOCKER.md). Use `bash studio hub demo` to try that checkout.
+
+The public [dashboard](https://hub.docker.com/r/silvercolt/slice-studio), [MCP connector](https://hub.docker.com/r/silvercolt/slice-studio-connector) and [vision runtime](https://hub.docker.com/r/silvercolt/slice-studio-vision) share the release version. Only main publishes official versions. Other branches use public `dev-<version>-<short-commit>` preview tags and skip GitHub Releases. The QIDI AppImage, ONNX weights, LLM and private settings stay separate. See [release validation and versioning](docs/RELEASE.md) and the [GitHub deployment workflow](https://github.com/silvercolt/Slice-Studio/actions/workflows/release.yml).
+
+### 2. Docker build and run from source
+
+Use Docker Engine with Buildx. The build uses a dedicated allowlist for the dashboard. Keep standard input open so the launcher stays running.
+
+~~~bash
 git clone https://github.com/silvercolt/Slice-Studio.git
 cd Slice-Studio
-bash studio demo
-```
+docker buildx build --load --platform linux/amd64 -f deploy/Dockerfile -t slice-studio-dashboard:local .
+docker run --rm -i --network host --cap-drop ALL --security-opt no-new-privileges slice-studio-dashboard:local
+~~~
 
-Open the full temporary URL from the terminal. The demo builds the dashboard and initializes the sample workspace. It needs no printer, cloud account or host Python installation. Stop it with Ctrl+C.
+This disposable demo loses changes on exit. With Compose installed, `bash studio demo` builds from source and keeps data in the checkout. See the [Docker guide](docs/DOCKER.md) for HTTPS, calibration, optional detection and supervised printing.
 
-**For a print host**, follow the [Docker deployment guide](docs/DOCKER.md). It covers vendor files, HTTPS, calibration, staging and the optional detector. Once configured, use `bash studio up`, `bash studio logs` and `bash studio down`. Only the trusted LAN service receives access to the Docker daemon.
-
-### Alternative Python setup
+### 3. Non-containerized Python setup
 
 Use Linux x86-64 with Python 3.11 or 3.12, pip, venv, Git and a browser with WebGL. On Windows use a Linux environment such as WSL2. The Python services use Linux file locking. Docker and a printer are optional for exploring the application.
 
@@ -136,6 +153,10 @@ python -m pip install -r requirements.txt
 python initialize.py
 python dashboard/app.py
 ```
+
+For optional offline slicing without Docker, follow the [native slicer steps](docs/PRINTER.md#native-slicing). Printer integration, containerized LLM inference and automated detection still require Docker.
+
+### Explore the dashboard
 
 Open the **complete temporary URL** shown in the terminal, including its fragment. It opens the local interface on port 8766. Keep the terminal open. Stop the launcher with Ctrl+C. The session changes at restart.
 

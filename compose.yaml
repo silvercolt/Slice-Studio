@@ -1,6 +1,6 @@
 name: slice-studio
 x-dashboard: &dashboard
-  image: slice-studio-dashboard:local
+  image: ${STUDIO_DASHBOARD_IMAGE:-slice-studio-dashboard:local}
   user: "${STUDIO_UID:?Use bash studio}:${STUDIO_GID:?Use bash studio}"
   working_dir: ${STUDIO_ROOT}
   read_only: true
@@ -65,7 +65,7 @@ services:
   connector:
     profiles: [printer]
     container_name: qidi-mcp
-    image: slice-studio-connector:local
+    image: ${STUDIO_CONNECTOR_IMAGE:-slice-studio-connector:local}
     build:
       context: .
       dockerfile: connector/Dockerfile

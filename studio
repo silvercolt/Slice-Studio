@@ -5,12 +5,28 @@ cd "$(dirname "$0")"
 export STUDIO_ROOT="$(pwd -P)" STUDIO_UID="$(id -u)" STUDIO_GID="$(id -g)"
 export SOCKET_GID="$(stat -c %g /var/run/docker.sock 2>/dev/null || echo 65534)"
 compose=(docker compose -f compose.yaml)
+hub=0
+if [[ ${1:-} == hub ]]; then
+  shift
+  hub=1
+  version=$(<VERSION)
+  export STUDIO_DASHBOARD_IMAGE="silvercolt/slice-studio:$version"
+  export STUDIO_CONNECTOR_IMAGE="silvercolt/slice-studio-connector:$version"
+  vision_runtime="silvercolt/slice-studio-vision:$version"
+else
+  export STUDIO_DASHBOARD_IMAGE=slice-studio-dashboard:local
+  export STUDIO_CONNECTOR_IMAGE=slice-studio-connector:local
+fi
 if [[ "$STUDIO_UID" == 0 ]]; then
   echo "Run as the non-root Linux operator who owns this checkout." >&2
   exit 1
 fi
 setup() {
-  "${compose[@]}" build local
+  if ((hub)); then
+    "${compose[@]}" pull local
+  else
+    "${compose[@]}" build local
+  fi
   "${compose[@]}" run --rm -T local python initialize.py
 }
 case "${1:-demo}" in
@@ -30,12 +46,29 @@ case "${1:-demo}" in
       chmod u+x build/studio.AppImage
       docker run --rm --network=none --cap-drop=ALL --security-opt=no-new-privileges \
         --user "$STUDIO_UID:$STUDIO_GID" -v "$STUDIO_ROOT/build:/build" \
-        -w /build slice-studio-dashboard:local ./studio.AppImage --appimage-extract
+        -w /build "$STUDIO_DASHBOARD_IMAGE" ./studio.AppImage --appimage-extract
     fi
     "${compose[@]}" run --rm -T local python prepare.py
-    "${compose[@]}" build slicer connector
+    if ((hub)); then
+      "${compose[@]}" pull connector
+      "${compose[@]}" build slicer
+    else
+      "${compose[@]}" build slicer connector
+    fi
     ;;
-  vision) exec "${compose[@]}" build vision ;;
+  vision)
+    if ((hub)); then
+      docker pull "$vision_runtime"
+      target=$("${compose[@]}" --profile images config --images vision)
+      # Apply the same local model download and checksum step as a source build.
+      {
+        echo "FROM $vision_runtime"
+        sed '1,/^FROM runtime$/d' dashboard/v61/model/Dockerfile
+      } | docker build -t "$target" -
+    else
+      exec "${compose[@]}" build vision
+    fi
+    ;;
   calibrate)
     if [[ $# != 4 || "$4" != --verified-empty || ! -f "$2" || ! -f "$3" ]]; then
       echo "Provide two verified empty-bed JPEG paths and --verified-empty." >&2
@@ -44,7 +77,7 @@ case "${1:-demo}" in
     exec docker run --rm --network=none --cap-drop=ALL --security-opt=no-new-privileges \
       --user "$STUDIO_UID:$STUDIO_GID" -w /work -v "$STUDIO_ROOT/connector:/work/connector" \
       -v "$(realpath "$2"):/empty.jpg:ro" -v "$(realpath "$3"):/alternate.jpg:ro" \
-      slice-studio-connector:local python connector/calibrate.py /empty.jpg /alternate.jpg --verified-empty
+      "$STUDIO_CONNECTOR_IMAGE" python connector/calibrate.py /empty.jpg /alternate.jpg --verified-empty
     ;;
   up)
     for f in dashboard/lan/login.hash connector/calibration/{empty.jpg,chain.rgb,checksums.env} profiles/machine.json; do
@@ -63,5 +96,5 @@ case "${1:-demo}" in
   down) exec "${compose[@]}" --profile printer down ;;
   logs) exec "${compose[@]}" --profile printer logs --tail 80 lan connector ;;
   config) exec "${compose[@]}" --profile printer --profile images config --quiet ;;
-  *) echo "Usage: bash studio [demo|init|password|push|build|vision|calibrate|slice|up|down|logs|config]" >&2; exit 2 ;;
+  *) echo "Usage: bash studio [hub] [demo|init|password|push|build|vision|calibrate|slice|up|down|logs|config]" >&2; exit 2 ;;
 esac

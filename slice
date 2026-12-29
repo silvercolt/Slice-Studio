@@ -11,6 +11,8 @@ import subprocess
 import uuid
 from pathlib import Path
 
+import slicer_runtime
+
 root = Path(__file__).resolve().parent
 stage = Path("/var/opt/qidi-mcp/staging")
 os.umask(0o077)
@@ -209,8 +211,11 @@ cmd = [
     "/job",
     "/job/input.stl",
 ]
+cmd = slicer_runtime.command(cmd, job, profiles)
+if cmd[0] != "docker":
+    image = "native:QIDI-Studio-2.7.2.73"
 with (job / "slice.log").open("wb") as log:
-    result = subprocess.run(cmd, stdout=log, stderr=subprocess.STDOUT, timeout=900)
+    result = subprocess.run(cmd, cwd=job, stdout=log, stderr=subprocess.STDOUT, timeout=900)
 if result.returncode:
     abort("Slicing failed. See slice.log")
 files = list(job.glob("*.gcode"))
