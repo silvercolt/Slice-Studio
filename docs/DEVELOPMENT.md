@@ -16,7 +16,15 @@
 [![Code smells](https://sonarcloud.io/api/project_badges/measure?project=silvercolt_Slice-Studio&metric=code_smells)](https://sonarcloud.io/dashboard?id=silvercolt_Slice-Studio)
 [![Security rating](https://sonarcloud.io/api/project_badges/measure?project=silvercolt_Slice-Studio&metric=security_rating)](https://sonarcloud.io/dashboard?id=silvercolt_Slice-Studio)
 
-These badges link to workflow runs and the SonarQube Cloud project. They can show no status until the first analysis. A green workflow means its configured checks finished successfully. See the [quality plan](QUALITY.md) for the current baseline and the [archived review](REVIEW.md) for earlier test results.
+These badges link to the workflow runs and [SonarQube Cloud](https://sonarcloud.io/dashboard?id=silvercolt_Slice-Studio). The [archived review](REVIEW.md) records earlier test results.
+
+## Automated issue tracking
+
+Each main push runs the Sonar scan. A separate job checks that the analyzed commit matches the push, then files [GitHub issues](https://github.com/silvercolt/Slice-Studio/issues?q=is%3Aissue+label%3Asonarqube) for unresolved **Critical** and **Blocker** bugs, vulnerabilities and code smells. It runs even when the quality gate fails. It never runs on pull requests.
+
+The bot uses a stable finding ID to avoid duplicates, including manually closed issues. Follow the linked Sonar result for evidence. Keep sensitive details out of public tickets. Verify the fix on main before closing. A recurring finding with an existing closed ticket needs manual reopening.
+
+The overall check requires security, reliability and maintainability ratings of A, no vulnerabilities, bugs or smells, more than 80% coverage, full hotspot review and at most 3% duplication. Creating an issue cannot waive a failed check.
 
 ## Development and testing
 

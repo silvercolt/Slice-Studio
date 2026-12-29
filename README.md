@@ -53,7 +53,7 @@ The current setup supports **one QIDI Plus4 with QIDI Box**, a 0.4 mm nozzle, 1.
 [![Code smells](https://sonarcloud.io/api/project_badges/measure?project=silvercolt_Slice-Studio&metric=code_smells)](https://sonarcloud.io/dashboard?id=silvercolt_Slice-Studio)
 [![Security rating](https://sonarcloud.io/api/project_badges/measure?project=silvercolt_Slice-Studio&metric=security_rating)](https://sonarcloud.io/dashboard?id=silvercolt_Slice-Studio)
 
-The quality gate evaluates new code. The [quality improvement plan](docs/QUALITY.md) tracks the full project.
+The quality gate checks new code and verifies overall results on main. [Critical and blocker findings](https://github.com/silvercolt/Slice-Studio/issues?q=is%3Aissue+is%3Aopen+label%3Asonarqube) are tracked automatically.
 
 [Tests and scans](docs/DEVELOPMENT.md) · [Release workflow](docs/RELEASE.md) · [AI attribution and license](docs/DEVELOPMENT.md#ai-attribution-and-license)
 
