@@ -8,8 +8,8 @@ base=silvercolt/slice-studio
 run=(docker run --rm --network none --cap-drop ALL --security-opt=no-new-privileges)
 for name in "$base" "$base-connector" "$base-vision"; do
   image="$name:$version"
-  test "$(docker image inspect "$image" --format '{{index .Config.Labels "org.opencontainers.image.revision"}}')" = "$revision"
-  test "$(docker image inspect "$image" --format '{{index .Config.Labels "org.opencontainers.image.version"}}')" = "$version"
+  [[ "$(docker image inspect "$image" --format '{{index .Config.Labels "org.opencontainers.image.revision"}}')" == "$revision" ]]
+  [[ "$(docker image inspect "$image" --format '{{index .Config.Labels "org.opencontainers.image.version"}}')" == "$version" ]]
   "${run[@]}" --entrypoint python "$image" -m pip check
 done
 "${run[@]}" -i "$base:$version" python - <<'PY'

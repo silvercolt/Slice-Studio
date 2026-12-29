@@ -10,14 +10,15 @@ on:
         description: Publish to Docker Hub and create a GitHub release
         type: boolean
         default: false
-permissions:
-  contents: read
-  actions: read
+permissions: {}
 concurrency:
   group: slice-studio-release
   cancel-in-progress: false
 jobs:
   validate:
+    permissions:
+      contents: read
+      actions: read
     if: github.ref == 'refs/heads/main' && github.repository == 'silvercolt/Slice-Studio'
     runs-on: ubuntu-latest
     timeout-minutes: 35
