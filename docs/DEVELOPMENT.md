@@ -43,8 +43,7 @@ node tests/browser.mjs
 python tools/quality.py
 python -m pip install --require-hashes --only-binary :all: -r deploy/ruff.lock -r deploy/bandit.lock -r deploy/pip-audit.lock
 ruff format --check
-ruff check --ignore E402,C901
-ruff check --select C901 --exit-zero
+ruff check
 bandit -r dashboard connector tools *.py slice -ll
 python tools/audit.py requirements.txt reports/dashboard.json
 python tools/audit.py connector/requirements.txt reports/connector.json
@@ -67,7 +66,7 @@ Tests use synthetic models, isolated job directories and mocked printer history.
 
 ### CI and security
 
-Docker checks build the dashboard, connector, detector and slicer runtime. The slicer uses a test entrypoint in place of the proprietary AppImage. Tests publish JUnit files, a summary and coverage. Ruff checks formatting and correctness and reports complex functions. Bandit and Gitleaks scan the source. pip-audit checks each runtime dependency set. CodeQL analyzes Python and JavaScript. OWASP ZAP passively inspects a disposable local fixture. SonarQube Cloud imports coverage and evaluates the project quality gate. Reports are retained as workflow artifacts for 14 days where configured. Dependabot checks Actions, pip and Docker weekly.
+Docker checks build the dashboard, connector, detector and slicer runtime. The slicer uses a test entrypoint in place of the proprietary AppImage. Tests publish JUnit files, a summary and coverage. Ruff checks formatting and correctness. The quality workflow also fails if a function exceeds the configured McCabe complexity limit of 15 (C901). Bandit and Gitleaks scan the source. pip-audit checks each runtime dependency set. CodeQL analyzes Python and JavaScript. OWASP ZAP passively inspects a disposable local fixture. SonarQube Cloud imports coverage and evaluates the project quality gate. Reports are retained as workflow artifacts for 14 days where configured. Dependabot checks Actions, pip and Docker weekly.
 
 Read [Security and Sonar setup](../SECURITY.md) before enabling CI or connecting hardware. The scans cover specific checks and carry no certification or guarantee.
 

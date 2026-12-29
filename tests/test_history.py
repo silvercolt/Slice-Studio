@@ -397,3 +397,20 @@ def test_batch_preview_reports_per_job_failures(archive, monkeypatch, capsys):
     output = capsys.readouterr().out
     assert JOB + " ready" in output
     assert "invalid " in output and "invalid ready" not in output
+
+
+def test_route_cache_and_job_guard_are_scoped_to_each_dashboard(archive, monkeypatch):
+    first = archive.client
+    assert first.get("/api/past66").json
+    monkeypatch.setattr(review, "history", lambda: ([], {}))
+    other = Flask("separate")
+    other.view_functions["history"] = lambda: jsonify([])
+    jobs91.install(
+        other, archive.root, lambda _: archive.source, app.summary, threading.Lock(), Mock()
+    )
+    with archive.guard:
+        assert archive.change().status_code == 409
+        response = other.test_client().get("/api/jobs91/run/" + archive.token)
+        assert response.status_code == 404
+    assert first.get("/api/jobs91/run/" + archive.token).status_code == 200
+    archive.command.assert_not_called()

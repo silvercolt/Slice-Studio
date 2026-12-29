@@ -334,3 +334,23 @@ def test_monitor_routes_never_reuse_stale_image(telemetry, monkeypatch, tmp_path
     assert client.get("/api/snapshot").data == frame
     monkeypatch.setattr(monitor, "fetch", lambda *_: frame + b"1234")
     assert client.get("/api/snapshot").status_code == 503
+
+
+def test_console_pause_priority_and_saved_reason(telemetry, monkeypatch):
+    telemetry["print_stats"].update(state="paused", message="generic")
+    marker = monitor.DIR / "request-pause-job"
+    marker.touch()
+    os.utime(marker, (NOW, NOW))
+    entries = [
+        dict(type="response", time=NOW - 1, message="filament clog"),
+        dict(type="response", time=NOW, message="out of filament"),
+        dict(type="response", time=NOW + 46, message="filament tangle detected"),
+    ]
+    monkeypatch.setattr(monitor, "get", lambda _: dict(gcode_store=entries))
+    state = dict(tick(telemetry), controlId="job")
+    monitor.pause75({}, state, dict(status=telemetry), NOW)
+    assert "runout" in state["pauseInfo"]["reason"]
+    entries.clear()
+    later = dict(state)
+    monitor.pause75(state, later, dict(status=telemetry), NOW + 10)
+    assert later["pauseInfo"] == state["pauseInfo"]
