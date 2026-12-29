@@ -5,6 +5,7 @@
 !slice
 !slicer_runtime.py
 !box42.py
+!dashboard/route_guards.py
 !dashboard/app.py
 !dashboard/control69.py
 !dashboard/dispatch89.py
@@ -26,6 +27,7 @@
 !dashboard/static/jobs91.css
 !dashboard/static/jobs91.js
 !dashboard/static/layout.css
+!dashboard/static/monitor-card.js
 !dashboard/static/monitor.css
 !dashboard/static/pathreview66.js
 !dashboard/static/style.css

@@ -1,6 +1,6 @@
-import studio_config as config
-
 """Local, bounded online learning. No printer commands."""
+
+from route_guards import require_lan_session
 import contextlib
 import math
 import sqlite3
@@ -182,13 +182,7 @@ def routes(app):
 
     @app.post("/api/learning/<int:key>")
     def teach(key):
-        if (
-            not request.is_secure
-            or request.host != config.HOST
-            or request.headers.get("Origin") != config.ORIGIN
-            or request.headers.get("X-Session") is None
-        ):
-            abort(403)
+        require_lan_session()
         if not request.content_length or request.content_length > 128 or not request.is_json:
             abort(400)
         a = request.get_json()

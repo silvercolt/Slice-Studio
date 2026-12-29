@@ -69,6 +69,8 @@ class Detector:
                 "--entrypoint=python",
                 "-v",
                 str(ROOT / "stream66.py") + ":/stream66.py:ro",
+                "-v",
+                str(ROOT / "model/detect.py") + ":/detect.py:ro",
                 IMAGE,
                 "-Bu",
                 "/stream66.py",

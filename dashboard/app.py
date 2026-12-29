@@ -1,4 +1,5 @@
 #!/usr/bin/python3
+from route_guards import exclusive
 import logging
 import hashlib
 import hmac
@@ -200,9 +201,7 @@ def run(args):
 
 @app.post("/api/<action>")
 def handle(action):
-    if not guard.acquire(False):
-        abort(409, "Another operation is running.")
-    try:
+    with exclusive(guard, "Another operation is running."):
         if action == "slice":
             slot = request.args.get("slot", "")
             check(slot in ("1", "2", "3", "4"))
@@ -297,8 +296,6 @@ def handle(action):
                 json.dump(s, out, indent=2)
             return jsonify(key=key)
         return abort(404)
-    finally:
-        guard.release()
 
 
 import multi88

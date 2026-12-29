@@ -255,7 +255,16 @@ def identity(q):
         return None
     if mode == "printing" and sd.get("is_active") is not True:
         return None
+    return current_job_id(p["filename"])
+
+
+def current_job_id(filename):
+    """Match the latest in-progress history record after the caller validates state."""
     jobs = get("/server/history/list?limit=1&order=desc")["jobs"]
+    return history_job_id(jobs, filename)
+
+
+def history_job_id(jobs, filename):
     if not jobs:
         return None
     j = jobs[0]
@@ -264,12 +273,10 @@ def identity(q):
         or j.get("end_time") is not None
         or not j.get("job_id")
         or not j.get("start_time")
-        or j.get("filename") != p["filename"]
+        or j.get("filename") != filename
     ):
         return None
-    return hashlib.sha256(
-        json.dumps([j["job_id"], j["start_time"], p["filename"]]).encode()
-    ).hexdigest()
+    return hashlib.sha256(json.dumps([j["job_id"], j["start_time"], filename]).encode()).hexdigest()
 
 
 def switch90(name, size, pos, meta):
@@ -293,6 +300,181 @@ def switch90(name, size, pos, meta):
     except (OSError, ValueError, IndexError, KeyError, TypeError, OverflowError):
         return None
     return None
+
+
+def reported_mode(obj, wh, p, mode, prev, warn):
+    if wh.get("state") != "ready":
+        warn(
+            "firmware",
+            "Klipper "
+            + str(wh.get("state", "unknown"))
+            + ": "
+            + str(wh.get("state_message") or "Check printer")[:200],
+            "error",
+        )
+    if mode in ("error", "shutdown", "failed"):
+        warn("job", "Print error: " + str(p.get("message") or "Inspect the printer")[:200], "error")
+    elif mode not in ("standby", "printing", "paused", "complete", "completed", "cancelled"):
+        warn("unknown", "Print state unavailable. Check the printer.")
+    if mode == "printing" and obj.get("pause_resume", {}).get("is_paused") is True:
+        mode = "paused"
+    if mode == "paused":
+        warn(
+            "pause",
+            "Print paused. "
+            + (
+                (prev.get("pauseInfo") or {}).get("reason")
+                or "No cause reported yet. Check the printer screen and inspect the part."
+            ),
+        )
+    return mode
+
+
+def same_print(prev, mode, name, elapsed, p, sd):
+    same = (
+        prev.get("mode") == mode
+        and prev.get("name") == name
+        and not (elapsed is not None and elapsed < (prev.get("elapsed") or 0) - 1)
+    )
+    if (
+        same
+        and mode == "printing"
+        and (
+            (
+                number(p.get("total_duration")) is not None
+                and p["total_duration"] + 1 < (prev.get("jobSeconds") or 0)
+            )
+            or (
+                number(sd.get("file_position")) is not None
+                and sd["file_position"] < (prev.get("position") or 0)
+            )
+        )
+    ):
+        same = False
+    return same
+
+
+def temperatures(obj, active, continuous, prev, timers, since, warn):
+    temps = []
+    for key, label in [
+        ("extruder", "Nozzle"),
+        ("heater_bed", "Bed"),
+        ("heater_generic chamber", "Chamber"),
+    ]:
+        x = obj.get(key, {})
+        temp = number(x.get("temperature"))
+        target = number(x.get("target"))
+        temps.append(dict(label=label, value=temp, target=target))
+        if active and key != "heater_generic chamber":
+            if temp is None or target is None:
+                warn(key, label + " telemetry missing.")
+            elif target > 0:
+                stable = continuous and prev.get("timers", {}).get(key + "-stable") == target
+                if abs(temp - target) <= 4 or stable:
+                    timers[key + "-stable"] = target
+                if stable and abs(temp - target) >= 15 and since(key + "-drift") >= 90:
+                    warn(
+                        key,
+                        label
+                        + " is at least 15 °C off its settled target for 90 seconds. Inspect the printer.",
+                        "error",
+                    )
+    return temps
+
+
+def filament_sensors(obj, mode, printing_layers, preparing, finishing, change_age, since, warn):
+    active = mode == "printing"
+    idle = (
+        mode in ("standby", "cancelled", "complete", "completed")
+        and obj.get("webhooks", {}).get("state") == "ready"
+    )
+    sensor = []
+    for key, label in zip(SENSORS, ["Filament switch", "Box motion"], strict=False):
+        s = obj.get(key, {})
+        status = (
+            "Disabled"
+            if s.get("enabled") is False
+            else "Unknown"
+            if s.get("enabled") is not True or type(s.get("filament_detected")) is not bool
+            else ("Detected" if s["filament_detected"] else "Not detected")
+        )
+        display = status
+        severity = "normal"
+        if change_age is not None and status == "Disabled":
+            display = "Switching filament" if change_age < 300 else "Change delayed"
+            if change_age >= 300:
+                severity = "error"
+        elif status in ("Disabled", "Unknown"):
+            if printing_layers:
+                if since("coverage:" + key) >= 20:
+                    severity = "warning"
+                    warn(
+                        "feed_coverage",
+                        "Filament monitoring disabled or unavailable during printing. Check the sensors and feed path.",
+                    )
+                else:
+                    display = "Checking activation" if status == "Disabled" else "Checking status"
+            elif status == "Disabled" and (idle or mode == "paused"):
+                display = ("Paused" if mode == "paused" else "Standby") + " — expected"
+            elif status == "Disabled" and active:
+                display = "Finishing" if finishing else "Starting up"
+            elif status == "Unknown" and preparing:
+                display = "Starting up"
+            elif status == "Unknown":
+                severity = "warning"
+        elif status == "Not detected" and active:
+            severity = "error"
+        sensor.append(dict(label=label, status=status, display=display, severity=severity))
+        if active and status == "Not detected":
+            warn("feed_missing", "No filament detected. Check the spool and feed path.", "error")
+    return sensor
+
+
+def check_progress(state, prev, obj, progress, since, warn):
+    sd = obj.get("virtual_sdcard", {})
+    pos = number(sd.get("file_position"))
+    preparing = state["phase"] == "startup"
+    if pos is None and progress is None:
+        warn("position", "Progress telemetry unavailable.")
+    if preparing:
+        # No coverage or five-minute file stall timers during setup. A separate
+        # watchdog still catches a stationary or excessively long startup.
+        state["startupProgress"], moving = setup_motion(prev, obj, pos)
+        overall = since("setup")
+        quiet = since("setupQuiet") if not moving else 0
+        if quiet >= 900 or overall >= 1800:
+            warn(
+                "startup_wait",
+                "Startup is taking unusually long. Inspect heating, leveling and the feed path.",
+            )
+    elif (
+        (pos is not None or progress is not None)
+        and (pos, progress) == (prev.get("position"), prev.get("progress"))
+        and since("stall") >= 300
+    ):
+        warn(
+            "stall",
+            "No file progress for 5 minutes. Heating, a dwell or a filament change can also cause this.",
+        )
+    if sd.get("is_active") is False and since("inactive") >= 60:
+        warn("inactive", "Print reports running but the file has been inactive for a minute.")
+
+
+def apply_filament_change(change, state, alerts, since, warn):
+    if not change:
+        return None
+    age = since("switch:" + str(change["start"]))
+    if age >= 300:
+        alerts.pop("stall", None)
+        warn(
+            "switch_timeout",
+            "Filament change to slot %d has taken 5 minutes. Check the Box and feed path."
+            % change["target"],
+            "error",
+        )
+    else:
+        state["filamentChange"] = change
+    return age
 
 
 def evaluate(prev, data, now):
@@ -330,53 +512,11 @@ def evaluate(prev, data, now):
     sd = obj.get("virtual_sdcard", {})
     wh = obj.get("webhooks", {})
     mode = p.get("state", "unknown")
-    if wh.get("state") != "ready":
-        warn(
-            "firmware",
-            "Klipper "
-            + str(wh.get("state", "unknown"))
-            + ": "
-            + str(wh.get("state_message") or "Check printer")[:200],
-            "error",
-        )
-    if mode in ("error", "shutdown", "failed"):
-        warn("job", "Print error: " + str(p.get("message") or "Inspect the printer")[:200], "error")
-    elif mode not in ("standby", "printing", "paused", "complete", "completed", "cancelled"):
-        warn("unknown", "Print state unavailable. Check the printer.")
-    if mode == "printing" and obj.get("pause_resume", {}).get("is_paused") is True:
-        mode = "paused"
-    if mode == "paused":
-        warn(
-            "pause",
-            "Print paused. "
-            + (
-                (prev.get("pauseInfo") or {}).get("reason")
-                or "No cause reported yet. Check the printer screen and inspect the part."
-            ),
-        )
+    mode = reported_mode(obj, wh, p, mode, prev, warn)
     name = str(p.get("filename") or "").split("/")[-1][:140]
     active = mode == "printing"
     elapsed = number(p.get("print_duration"))
-    same = (
-        prev.get("mode") == mode
-        and prev.get("name") == name
-        and not (elapsed is not None and elapsed < (prev.get("elapsed") or 0) - 1)
-    )
-    if (
-        same
-        and mode == "printing"
-        and (
-            (
-                number(p.get("total_duration")) is not None
-                and p["total_duration"] + 1 < (prev.get("jobSeconds") or 0)
-            )
-            or (
-                number(sd.get("file_position")) is not None
-                and sd["file_position"] < (prev.get("position") or 0)
-            )
-        )
-    ):
-        same = False
+    same = same_print(prev, mode, name, elapsed, p, sd)
     if not same:
         event(state, now, "info", "Printer: " + mode + (" · " + name if name else ""))
     continuous = same and prev.get("online") and 0 <= now - prev.get("checked", 0) < 50
@@ -404,30 +544,7 @@ def evaluate(prev, data, now):
         ),
     )
     if active:
-        if pos is None and progress is None:
-            warn("position", "Progress telemetry unavailable.")
-        if preparing:
-            # No coverage or five-minute file stall timers during setup. A separate
-            # watchdog still catches a stationary or excessively long startup.
-            state["startupProgress"], moving = setup_motion(prev, obj, pos)
-            overall = since("setup")
-            quiet = since("setupQuiet") if not moving else 0
-            if quiet >= 900 or overall >= 1800:
-                warn(
-                    "startup_wait",
-                    "Startup is taking unusually long. Inspect heating, leveling and the feed path.",
-                )
-        elif (
-            (pos is not None or progress is not None)
-            and (pos, progress) == (prev.get("position"), prev.get("progress"))
-            and since("stall") >= 300
-        ):
-            warn(
-                "stall",
-                "No file progress for 5 minutes. Heating, a dwell or a filament change can also cause this.",
-            )
-        if sd.get("is_active") is False and since("inactive") >= 60:
-            warn("inactive", "Print reports running but the file has been inactive for a minute.")
+        check_progress(state, prev, obj, progress, since, warn)
 
     # PRINT_START sets CURRENT_LAYER=1 immediately before ENABLE_ALL_SENSOR.
 
@@ -446,83 +563,10 @@ def evaluate(prev, data, now):
         and not finishing
         and (segment == "layers" or (elapsed or 0) >= 60 or since("startup") >= 300)
     )
-    idle = mode in ("standby", "cancelled", "complete", "completed") and wh.get("state") == "ready"
     change = switch90(name, state["jobSize"], pos, meta) if printing_layers else None
-    if change:
-        age = since("switch:" + str(change["start"]))
-        if age >= 300:
-            alerts.pop("stall", None)
-            warn(
-                "switch_timeout",
-                "Filament change to slot %d has taken 5 minutes. Check the Box and feed path."
-                % change["target"],
-                "error",
-            )
-        else:
-            state["filamentChange"] = change
-    sensor = []
-    for key, label in zip(SENSORS, ["Filament switch", "Box motion"], strict=False):
-        s = obj.get(key, {})
-        status = (
-            "Disabled"
-            if s.get("enabled") is False
-            else "Unknown"
-            if s.get("enabled") is not True or type(s.get("filament_detected")) is not bool
-            else ("Detected" if s["filament_detected"] else "Not detected")
-        )
-        display = status
-        severity = "normal"
-        if change and status == "Disabled":
-            display = "Switching filament" if age < 300 else "Change delayed"
-            if age >= 300:
-                severity = "error"
-        elif status in ("Disabled", "Unknown"):
-            if printing_layers:
-                if since("coverage:" + key) >= 20:
-                    severity = "warning"
-                    warn(
-                        "feed_coverage",
-                        "Filament monitoring disabled or unavailable during printing. Check the sensors and feed path.",
-                    )
-                else:
-                    display = "Checking activation" if status == "Disabled" else "Checking status"
-            elif status == "Disabled" and (idle or mode == "paused"):
-                display = ("Paused" if mode == "paused" else "Standby") + " — expected"
-            elif status == "Disabled" and active:
-                display = "Finishing" if finishing else "Starting up"
-            elif status == "Unknown" and preparing:
-                display = "Starting up"
-            elif status == "Unknown":
-                severity = "warning"
-        elif status == "Not detected" and active:
-            severity = "error"
-        sensor.append(dict(label=label, status=status, display=display, severity=severity))
-        if active and status == "Not detected":
-            warn("feed_missing", "No filament detected. Check the spool and feed path.", "error")
-    temps = []
-    for key, label in [
-        ("extruder", "Nozzle"),
-        ("heater_bed", "Bed"),
-        ("heater_generic chamber", "Chamber"),
-    ]:
-        x = obj.get(key, {})
-        temp = number(x.get("temperature"))
-        target = number(x.get("target"))
-        temps.append(dict(label=label, value=temp, target=target))
-        if active and key != "heater_generic chamber":
-            if temp is None or target is None:
-                warn(key, label + " telemetry missing.")
-            elif target > 0:
-                stable = continuous and prev.get("timers", {}).get(key + "-stable") == target
-                if abs(temp - target) <= 4 or stable:
-                    timers[key + "-stable"] = target
-                if stable and abs(temp - target) >= 15 and since(key + "-drift") >= 90:
-                    warn(
-                        key,
-                        label
-                        + " is at least 15 °C off its settled target for 90 seconds. Inspect the printer.",
-                        "error",
-                    )
+    age = apply_filament_change(change, state, alerts, since, warn)
+    sensor = filament_sensors(obj, mode, printing_layers, preparing, finishing, age, since, warn)
+    temps = temperatures(obj, active, continuous, prev, timers, since, warn)
     info = p.get("info") or {}
     state.update(
         online=True,

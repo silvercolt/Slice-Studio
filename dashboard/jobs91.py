@@ -1,5 +1,6 @@
 """Slice Studio job lineage, retained run evidence and guarded restaging."""
 
+from route_guards import exclusive
 import hashlib
 import io
 import json
@@ -119,6 +120,28 @@ def evidence(x):
     )
 
 
+def source_job(name):
+    tracked = tracking67.info(name)
+    jid = tracked["job"] if tracked else None
+    match = review.JOB.fullmatch(name)
+    if match:
+        jid = match[5]
+    return jid
+
+
+def verified_source(jobs, jid, info, name):
+    if jid:
+        p = jobs / jid
+        rc = read(p / "receipt66.json")
+        size = rc.get("size_bytes") if rc.get("filename") == name else None
+        if info.get("size") and info["size"] not in (
+            size,
+            read(p / "report.json").get("bytes"),
+        ):
+            jid = None
+    return jid
+
+
 def install(app, root, job, summary, guard, run):
     jobs = root / "jobs"
     cache = {}
@@ -154,22 +177,10 @@ def install(app, root, job, summary, guard, run):
                 continue
             info = review.press(x)
             r = runs.summary(x)
-            tracked = tracking67.info(name)
-            jid = tracked["job"] if tracked else None
-            match = review.JOB.fullmatch(name)
-            if match:
-                jid = match[5]
+            jid = source_job(name)
             if jid and archived(root, jid):
                 continue
-            if jid:
-                p = jobs / jid
-                rc = read(p / "receipt66.json")
-                size = rc.get("size_bytes") if rc.get("filename") == name else None
-                if info.get("size") and info["size"] not in (
-                    size,
-                    read(p / "report.json").get("bytes"),
-                ):
-                    jid = None
+            jid = verified_source(jobs, jid, info, name)
             file = review.candidate(x, names)
             cache[key] = x
             items.append(
@@ -267,80 +278,77 @@ def install(app, root, job, summary, guard, run):
         a = request.get_json()
         if not isinstance(a, dict) or a.get("confirmed") is not True:
             abort(400)
-        if not guard.acquire(False):
-            abort(409, "Another operation is running.")
-        try:
-            log, _ = review.history()
-            if len(key) == 32:
-                p = job(key)
-                j = summary(p)
-                if a.get("hash") != j["hash"]:
-                    abort(409, "Slice changed. Refresh Jobs.")
-                if read(p / "receipt66.json").get("pending"):
-                    abort(409, "Resolve the pending upload first.")
-                for x in log:
-                    if (
-                        x["status"] == "in_progress"
-                        and (tracking67.info(x["filename"]) or {}).get("job") == key
-                    ):
-                        abort(409, "Print in progress.")
-            elif action == "restage":
-                abort(409, "Reimport the model to create a verified slice.")
-            elif key.startswith("s"):
-                if not any(review.tag(f) == key for f in review.stagefiles()):
-                    abort(404)
-            elif history_row(key)["status"] == "in_progress":
-                abort(409, "Print in progress.")
-            if action == "delete":
-                folder = root / "deleted91"
-                folder.mkdir(exist_ok=True)
-                (folder / key).touch()
-                return jsonify(deleted=True)
-            if not (j["multi"] or j["spool"]):
-                abort(409, "Slice again with a Box slot selected.")
-            if shutil.disk_usage(root).free < 1300 * 1024**2:
-                abort(409, "Insufficient storage.")
-            target = jobs / uuid.uuid4().hex
-            report = read(p / "report.json")
-            multi88.checked(p / "input.stl", report["input_sha256"])
-            multi88.checked(p / "output.gcode", j["hash"])
-            with tempfile.TemporaryDirectory(dir=root) as tmp:
-                d = Path(tmp) / target.name
-                d.mkdir()
-                for name in [
-                    "input.stl",
-                    "output.gcode",
-                    "result.json",
-                    "dashboard.json",
-                    "source.3mf",
-                    "project.3mf",
-                    "presets/process.json",
-                ]:
-                    f = p / name
-                    if f.is_file() and not f.is_symlink():
-                        (d / name).parent.mkdir(exist_ok=True)
-                        shutil.copyfile(f, d / name)
-                if not j["multi"]:
-                    f = d / "output.gcode"
-                    raw = previews91.attach(p, f.read_bytes())
-                    f.write_bytes(raw)
-                    report.update(bytes=len(raw), sha256=hashlib.sha256(raw).hexdigest())
-                report["job"] = target.name
-                multi88.write(d / "report.json", report)
-                multi88.write(
-                    d / "lineage91.json", dict(root=origin(p), parent=key, at=time.time())
-                )
-                if j["multi"]:
-                    multi88.stage(d, j["hash"])
-                d.rename(target)
-                if not j["multi"]:
-                    try:
-                        run(["--stage", target.name])
-                    except Exception:
-                        target.rename(d)
-                        raise
-            return jsonify(id=target.name)
-        except (ValueError, KeyError) as exc:
-            return abort(409, str(exc)[:180])
-        finally:
-            guard.release()
+        with exclusive(guard, "Another operation is running."):
+            try:
+                log, _ = review.history()
+                if len(key) == 32:
+                    p = job(key)
+                    j = summary(p)
+                    if a.get("hash") != j["hash"]:
+                        abort(409, "Slice changed. Refresh Jobs.")
+                    if read(p / "receipt66.json").get("pending"):
+                        abort(409, "Resolve the pending upload first.")
+                    for x in log:
+                        if (
+                            x["status"] == "in_progress"
+                            and (tracking67.info(x["filename"]) or {}).get("job") == key
+                        ):
+                            abort(409, "Print in progress.")
+                elif action == "restage":
+                    abort(409, "Reimport the model to create a verified slice.")
+                elif key.startswith("s"):
+                    if not any(review.tag(f) == key for f in review.stagefiles()):
+                        abort(404)
+                elif history_row(key)["status"] == "in_progress":
+                    abort(409, "Print in progress.")
+                if action == "delete":
+                    folder = root / "deleted91"
+                    folder.mkdir(exist_ok=True)
+                    (folder / key).touch()
+                    return jsonify(deleted=True)
+                if not (j["multi"] or j["spool"]):
+                    abort(409, "Slice again with a Box slot selected.")
+                if shutil.disk_usage(root).free < 1300 * 1024**2:
+                    abort(409, "Insufficient storage.")
+                target = jobs / uuid.uuid4().hex
+                report = read(p / "report.json")
+                multi88.checked(p / "input.stl", report["input_sha256"])
+                multi88.checked(p / "output.gcode", j["hash"])
+                with tempfile.TemporaryDirectory(dir=root) as tmp:
+                    d = Path(tmp) / target.name
+                    d.mkdir()
+                    for name in [
+                        "input.stl",
+                        "output.gcode",
+                        "result.json",
+                        "dashboard.json",
+                        "source.3mf",
+                        "project.3mf",
+                        "presets/process.json",
+                    ]:
+                        f = p / name
+                        if f.is_file() and not f.is_symlink():
+                            (d / name).parent.mkdir(exist_ok=True)
+                            shutil.copyfile(f, d / name)
+                    if not j["multi"]:
+                        f = d / "output.gcode"
+                        raw = previews91.attach(p, f.read_bytes())
+                        f.write_bytes(raw)
+                        report.update(bytes=len(raw), sha256=hashlib.sha256(raw).hexdigest())
+                    report["job"] = target.name
+                    multi88.write(d / "report.json", report)
+                    multi88.write(
+                        d / "lineage91.json", dict(root=origin(p), parent=key, at=time.time())
+                    )
+                    if j["multi"]:
+                        multi88.stage(d, j["hash"])
+                    d.rename(target)
+                    if not j["multi"]:
+                        try:
+                            run(["--stage", target.name])
+                        except Exception:
+                            target.rename(d)
+                            raise
+                return jsonify(id=target.name)
+            except (ValueError, KeyError) as exc:
+                return abort(409, str(exc)[:180])

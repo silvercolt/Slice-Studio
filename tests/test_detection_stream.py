@@ -45,7 +45,8 @@ def run_detector(monkeypatch, capsys):
     def run(raw, stream=True):
         path = ROOT / ("stream66.py" if stream else "model/detect.py")
         monkeypatch.setattr(sys, "stdin", SimpleNamespace(buffer=io.BytesIO(raw)))
-        namespace = runpy.run_path(str(path))
+        monkeypatch.syspath_prepend(str(ROOT / "model"))
+        namespace = runpy.run_path(str(path), run_name="__main__")
         return namespace, [json.loads(s) for s in capsys.readouterr().out.splitlines()]
 
     return run
@@ -85,6 +86,20 @@ def test_detector_rejects_blank_and_truncated_frames(run_detector, stream):
     if stream:
         with pytest.raises(ValueError, match="Short frame"):
             run_detector(packet(blank)[:-5])
+
+
+@pytest.mark.parametrize(
+    ("score", "coord"),
+    [(float("nan"), 0.5), (1.1, 0.5), (0.4, float("inf"))],
+)
+def test_detector_rejects_invalid_scores_and_coordinates(score, coord):
+    from v61.model.detect import peak
+
+    net = Mock()
+    net.get_inputs.return_value = [SimpleNamespace(name="frame", shape=(1, 3, 16, 32))]
+    net.run.return_value = np.array([[[[0, coord, 1, 1]]]]), np.array([[[score]]])
+    with pytest.raises(ValueError, match="Invalid detector"):
+        peak(net, Image.new("RGB", (32, 16)))
 
 
 def test_tracker_distinguishes_part_motion_from_occlusion_and_new_job(run_detector):

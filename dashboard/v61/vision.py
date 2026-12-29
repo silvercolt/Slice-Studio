@@ -44,21 +44,7 @@ def active(q):
 def identify(q):
     if not active(q):
         return None
-    jobs = v.get("/server/history/list?limit=1&order=desc")["jobs"]
-    if not jobs:
-        return None
-    j = jobs[0]
-    if (
-        j.get("status") != "in_progress"
-        or j.get("end_time") is not None
-        or not j.get("job_id")
-        or not j.get("start_time")
-        or j.get("filename") != q["print_stats"]["filename"]
-    ):
-        return None
-    return hashlib.sha256(
-        json.dumps([j["job_id"], j["start_time"], j["filename"]]).encode()
-    ).hexdigest()
+    return v.current_job_id(q["print_stats"]["filename"])
 
 
 def confirm(identity, position, started):
@@ -518,54 +504,133 @@ CMD83 = [
 ]
 
 
+def persist_scan(s, prev, frame):
+    for k in ("action", "incident"):
+        if k in prev and k not in s:
+            s[k] = prev[k]
+    if "score" in s or "misses" in s:
+        try:
+            log = DIR / "checks69.jsonl"
+            try:
+                from .archive91 import retain
+
+                retain(DIR, s, frame)
+            except Exception:
+                logging.debug("No run image available", exc_info=True)
+            if log.exists() and log.stat().st_size > 2000000:
+                log.replace(DIR / "checks69.previous")
+            with log.open("a") as out:
+                out.write(
+                    json.dumps(
+                        {
+                            k: s.get(k)
+                            for k in (
+                                "at",
+                                "job",
+                                "layer",
+                                "score",
+                                "kind",
+                                "changes",
+                                "streak",
+                                "status",
+                                "track",
+                                "crop",
+                                "texture",
+                                "limited",
+                                "advice",
+                                "graph",
+                            )
+                        }
+                    )
+                    + "\n"
+                )
+        except OSError:
+            logging.warning("Scan log unavailable")
+    n.write(FILE, s)
+
+
+def score_frame(prev, r, job, filename, frame, now, layer):
+    shift = motion(prev, r, job, now, layer)
+    try:
+        adaptive = learning70.profile(filename, job, layer, r["score"], shift.get("changes", 0))
+    except Exception:
+        logging.exception("Learning unavailable, using base checks")
+        adaptive = {"offline": True}
+    labels = adaptive.pop("_labels", {})
+    s = assess(
+        prev,
+        r,
+        job or "unverified:" + filename,
+        hashlib.sha256(frame).hexdigest(),
+        now,
+        adaptive.get("threshold", THRESHOLD),
+    )
+    s.update(kind="strand", layer=layer, adaptive=adaptive)
+    if adaptive.get("minimum") == 3 and not shift.get("area"):
+        shift = motion(prev, r, job, now, layer, 3)
+    s.update(shift)
+    if s.get("area") and s["streak"] < NEEDED:
+        hit = (
+            prev.get("kind") == "lift"
+            and prev.get("job") == job
+            and 2 <= now - prev.get("at", 0) <= 18
+            and overlap(s["area"], prev["box"])
+        )
+        s.update(
+            kind="lift",
+            box=s["area"],
+            streak=2 if hit else 1,
+            status="Possible lift or surface breakup",
+        )
+    enrich71(s, prev, r, job, now, layer)
+    combine83(s, prev, r, job, now, layer)
+    if not adaptive.get("offline"):
+        evaluate86(s, prev, r, job, now, layer, filename, labels, overlap)
+    else:
+        s["graph"] = dict(state="Labels unavailable · standard scans active")
+    try:
+        advise83(s, prev, job, now)
+    except Exception:
+        logging.exception("Supplemental review unavailable")
+    return s
+
+
+def record_observation(s, prev, job, filename, frame, now):
+    adaptive = s["adaptive"]
+    try:
+        if adaptive.get("unusual") and not s["streak"] and not s["status"].startswith("Possible"):
+            s["status"] = "Unusual for this model · inspect print"
+            if (
+                prev.get("adaptive", {}).get("unusual")
+                and prev.get("job") == job
+                and 2 <= now - prev.get("at", 0) <= 18
+            ):
+                n.queue(
+                    "pattern:" + job,
+                    "Unusual camera readings",
+                    "Two scans differed from this model’s earlier prints. Inspect the plate. No pause from history alone.",
+                )
+        learning70.remember(s, prev, filename, frame)
+    except Exception:
+        logging.exception("Failed to save learning data")
+        s["adaptive"] = {"offline": True}
+    try:
+        from . import feedback
+
+        feedback.record(s, filename, frame)
+    except Exception:
+        logging.exception("Review frame unavailable")
+
+
 def scan():
     prev = n.read(FILE, {})
     now = int(time.time())
     state = v.snapshot()
 
-    def finish(s):
-        for k in ("action", "incident"):
-            if k in prev and k not in s:
-                s[k] = prev[k]
-        if "score" in s or "misses" in s:
-            try:
-                log = DIR / "checks69.jsonl"
-                try:
-                    from .archive91 import retain
+    frame = None
 
-                    retain(DIR, s, frame)
-                except Exception:
-                    logging.debug("No run image available", exc_info=True)
-                if log.exists() and log.stat().st_size > 2000000:
-                    log.replace(DIR / "checks69.previous")
-                with log.open("a") as out:
-                    out.write(
-                        json.dumps(
-                            {
-                                k: s.get(k)
-                                for k in (
-                                    "at",
-                                    "job",
-                                    "layer",
-                                    "score",
-                                    "kind",
-                                    "changes",
-                                    "streak",
-                                    "status",
-                                    "track",
-                                    "crop",
-                                    "texture",
-                                    "limited",
-                                    "advice",
-                                    "graph",
-                                )
-                            }
-                        )
-                        + "\n"
-                    )
-            except OSError:
-                logging.warning("Scan log unavailable")
-        n.write(FILE, s)
+    def finish(s):
+        persist_scan(s, prev, frame)
 
     if (
         not state.get("online")
@@ -611,48 +676,7 @@ def scan():
         if time.monotonic() - started > 22:
             raise ValueError("Stale detector response")
         layer = (stats.get("info") or {}).get("current_layer")
-        shift = motion(prev, r, job, now, layer)
-        try:
-            adaptive = learning70.profile(filename, job, layer, r["score"], shift.get("changes", 0))
-        except Exception:
-            logging.exception("Learning unavailable, using base checks")
-            adaptive = {"offline": True}
-        labels = adaptive.pop("_labels", {})
-        s = assess(
-            prev,
-            r,
-            job or "unverified:" + filename,
-            hashlib.sha256(frame).hexdigest(),
-            now,
-            adaptive.get("threshold", THRESHOLD),
-        )
-        s.update(kind="strand", layer=layer, adaptive=adaptive)
-        if adaptive.get("minimum") == 3 and not shift.get("area"):
-            shift = motion(prev, r, job, now, layer, 3)
-        s.update(shift)
-        if s.get("area") and s["streak"] < NEEDED:
-            hit = (
-                prev.get("kind") == "lift"
-                and prev.get("job") == job
-                and 2 <= now - prev.get("at", 0) <= 18
-                and overlap(s["area"], prev["box"])
-            )
-            s.update(
-                kind="lift",
-                box=s["area"],
-                streak=2 if hit else 1,
-                status="Possible lift or surface breakup",
-            )
-        enrich71(s, prev, r, job, now, layer)
-        combine83(s, prev, r, job, now, layer)
-        if not adaptive.get("offline"):
-            evaluate86(s, prev, r, job, now, layer, filename, labels, overlap)
-        else:
-            s["graph"] = dict(state="Labels unavailable · standard scans active")
-        try:
-            advise83(s, prev, job, now)
-        except Exception:
-            logging.exception("Supplemental review unavailable")
+        s = score_frame(prev, r, job, filename, frame, now, layer)
         if s["streak"] == NEEDED:
             if not job or not (DIR / ("pause-" + job)).exists():
                 s["incident"] = dict(
@@ -670,33 +694,7 @@ def scan():
         elif not job:
             s["status"] = "Job ID unverified · alerts only"
         if job:
-            try:
-                if (
-                    adaptive.get("unusual")
-                    and not s["streak"]
-                    and not s["status"].startswith("Possible")
-                ):
-                    s["status"] = "Unusual for this model · inspect print"
-                    if (
-                        prev.get("adaptive", {}).get("unusual")
-                        and prev.get("job") == job
-                        and 2 <= now - prev.get("at", 0) <= 18
-                    ):
-                        n.queue(
-                            "pattern:" + job,
-                            "Unusual camera readings",
-                            "Two scans differed from this model’s earlier prints. Inspect the plate. No pause from history alone.",
-                        )
-                learning70.remember(s, prev, filename, frame)
-            except Exception:
-                logging.exception("Failed to save learning data")
-                s["adaptive"] = {"offline": True}
-            try:
-                from . import feedback
-
-                feedback.record(s, filename, frame)
-            except Exception:
-                logging.exception("Review frame unavailable")
+            record_observation(s, prev, job, filename, frame, now)
         finish(s)
     except Exception:
         misses = prev.get("misses", 0) + 1

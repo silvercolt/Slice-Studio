@@ -5,6 +5,7 @@ import json
 from functools import lru_cache
 from pathlib import Path
 
+JOBS = Path(__file__).resolve().parents[2] / "jobs"
 INDEX = Path(__file__).resolve().parent.parent / "monitor/evidence86.json"
 _cache = (None, None)
 
@@ -16,7 +17,7 @@ def fresh86(jid, sha):
 
     if not re.fullmatch("[a-f0-9]{32}", jid) or not sha:
         return None
-    p = Path("/var/opt/qidi-slicer/jobs") / jid
+    p = JOBS / jid
     report = json.loads((p / "report.json").read_bytes())
     if report["job"] != jid or report["sha256"] != sha:
         return None

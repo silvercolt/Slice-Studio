@@ -466,7 +466,7 @@ def test_clear_view_rechecks_only_once():
 
 def test_new_slice_identification(monkeypatch, tmp_path):
     graph.fresh86.cache_clear()
-    monkeypatch.setattr(graph, "Path", lambda _: tmp_path)
+    monkeypatch.setattr(graph, "JOBS", tmp_path)
     p = tmp_path / ("a" * 32)
     (p / "presets").mkdir(parents=True)
     notify.write(p / "report.json", dict(job=p.name, sha256=JOB, spool={}, input_sha256="mesh"))

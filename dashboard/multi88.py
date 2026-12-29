@@ -1,5 +1,6 @@
 """Multipart PLA projects. Workspace staging never enables the legacy single-tool sender."""
 
+from route_guards import exclusive
 import hashlib
 import io
 import json
@@ -460,70 +461,67 @@ def install(app, job, summary, guard):
 
     @app.post("/api/multi88/<action>")
     def multi88(action):
-        if not guard.acquire(False):
-            abort(409, "Another slice is running.")
-        try:
-            if action == "stage":
-                a = request.get_json()
-                require(a.get("reviewed") is True, "Review the staged colors first.")
-                p = job(a["id"])
-                stage(p, a["hash"])
-                return jsonify(ok=True)
-            require(action in ("import", "reslice"), "Unknown operation.")
-            require(shutil.disk_usage(ROOT).free > 1600 * 1024**2, "Low disk space.")
-            if action == "reslice":
-                a = request.get_json()
-                origin = job(a["id"])
-                j = summary(origin)
-                require(j.get("multi") and j["hash"] == a["hash"], "Reopen the multicolor job.")
-                src = checked(origin / "source.3mf", j["multi"]["source"])
-                slots = a["slots"]
-                name = j["name"]
-            else:
-                require(
-                    request.mimetype == "application/octet-stream"
-                    and request.content_length
-                    and request.content_length <= 64 * 1024**2,
-                    "Choose a multipart 3MF under 64 MiB.",
+        with exclusive(guard, "Another slice is running."):
+            try:
+                if action == "stage":
+                    a = request.get_json()
+                    require(a.get("reviewed") is True, "Review the staged colors first.")
+                    p = job(a["id"])
+                    stage(p, a["hash"])
+                    return jsonify(ok=True)
+                require(action in ("import", "reslice"), "Unknown operation.")
+                require(shutil.disk_usage(ROOT).free > 1600 * 1024**2, "Low disk space.")
+                if action == "reslice":
+                    a = request.get_json()
+                    origin = job(a["id"])
+                    j = summary(origin)
+                    require(j.get("multi") and j["hash"] == a["hash"], "Reopen the multicolor job.")
+                    src = checked(origin / "source.3mf", j["multi"]["source"])
+                    slots = a["slots"]
+                    name = j["name"]
+                else:
+                    require(
+                        request.mimetype == "application/octet-stream"
+                        and request.content_length
+                        and request.content_length <= 64 * 1024**2,
+                        "Choose a multipart 3MF under 64 MiB.",
+                    )
+                    src = io.BytesIO(request.get_data())
+                    name = re.sub("[^a-zA-Z0-9 ._-]", "", request.args.get("name", "Assembly"))[:95]
+                    slots = None
+                with tempfile.TemporaryDirectory(dir=ROOT / "jobs") as td:
+                    w = Path(td) / "assembly"
+                    w.mkdir()
+                    parts = geometry(src)
+                    if slots is None:
+                        number = len({t for _, t, _, _ in parts})
+                        if "slots" not in request.args:
+                            return jsonify(
+                                parts=[dict(name=line, tool=t) for line, t, _, _ in parts],
+                                number=number,
+                            )
+                        slots = json.loads(request.args["slots"])
+                    m = build(w, parts, slots)
+                    del parts
+                    report = slice_project(w, m)
+                    jid = uuid.uuid4().hex
+                    report["job"] = jid
+                    write(w / "dashboard.json", dict(name=name))
+                    write(w / "report.json", report)
+                    w.rename(ROOT / "jobs" / jid)
+                return jsonify(summary(job(jid)))
+            except (
+                ValueError,
+                KeyError,
+                TypeError,
+                StopIteration,
+                ET.ParseError,
+                zipfile.BadZipFile,
+                IndexError,
+            ) as e:
+                return abort(
+                    400,
+                    str(e)[:170]
+                    if type(e) is ValueError
+                    else "Use a single QIDI multipart 3MF with tool-assigned meshes.",
                 )
-                src = io.BytesIO(request.get_data())
-                name = re.sub("[^a-zA-Z0-9 ._-]", "", request.args.get("name", "Assembly"))[:95]
-                slots = None
-            with tempfile.TemporaryDirectory(dir=ROOT / "jobs") as td:
-                w = Path(td) / "assembly"
-                w.mkdir()
-                parts = geometry(src)
-                if slots is None:
-                    number = len({t for _, t, _, _ in parts})
-                    if "slots" not in request.args:
-                        return jsonify(
-                            parts=[dict(name=line, tool=t) for line, t, _, _ in parts],
-                            number=number,
-                        )
-                    slots = json.loads(request.args["slots"])
-                m = build(w, parts, slots)
-                del parts
-                report = slice_project(w, m)
-                jid = uuid.uuid4().hex
-                report["job"] = jid
-                write(w / "dashboard.json", dict(name=name))
-                write(w / "report.json", report)
-                w.rename(ROOT / "jobs" / jid)
-            return jsonify(summary(job(jid)))
-        except (
-            ValueError,
-            KeyError,
-            TypeError,
-            StopIteration,
-            ET.ParseError,
-            zipfile.BadZipFile,
-            IndexError,
-        ) as e:
-            return abort(
-                400,
-                str(e)[:170]
-                if type(e) is ValueError
-                else "Use a single QIDI multipart 3MF with tool-assigned meshes.",
-            )
-        finally:
-            guard.release()

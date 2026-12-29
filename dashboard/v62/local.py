@@ -1,8 +1,7 @@
+from route_guards import require_lan_session
 import json
 import subprocess
 import sys
-
-import studio_config as config
 
 
 def call(data):
@@ -23,13 +22,7 @@ def install(app):
 
     @app.post("/api/approval/<op>")
     def approval(op):
-        if (
-            request.host != config.HOST
-            or not request.is_secure
-            or request.headers.get("Origin") != config.ORIGIN
-            or request.headers.get("X-Session") is None
-        ):
-            abort(403)
+        require_lan_session()
         if (
             op not in ["review", "approve", "approve-start", "list", "paused", "plate"]
             or not request.content_length

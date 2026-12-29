@@ -1,6 +1,6 @@
-import studio_config as config
-
 """Authenticated, exact-run pause and cancel only."""
+
+from route_guards import require_lan_session
 import contextlib
 import fcntl
 import json
@@ -95,13 +95,7 @@ def install(app):
 
     @app.post("/api/print-control")
     def control():
-        if (
-            not request.is_secure
-            or request.host != config.HOST
-            or request.headers.get("Origin") != config.ORIGIN
-            or request.headers.get("X-Session") is None
-        ):
-            abort(403)
+        require_lan_session()
         if not request.content_length or request.content_length > 512 or not request.is_json:
             abort(400)
         a = request.get_json()

@@ -4,5 +4,6 @@
 !connector/
 connector/*
 !connector/server.py
+!connector/printer_queries.py
 !connector/requirements.txt
 !dashboard/v62/bridge.py
