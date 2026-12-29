@@ -44,21 +44,7 @@ def active(q):
 def identify(q):
     if not active(q):
         return None
-    jobs = v.get("/server/history/list?limit=1&order=desc")["jobs"]
-    if not jobs:
-        return None
-    j = jobs[0]
-    if (
-        j.get("status") != "in_progress"
-        or j.get("end_time") is not None
-        or not j.get("job_id")
-        or not j.get("start_time")
-        or j.get("filename") != q["print_stats"]["filename"]
-    ):
-        return None
-    return hashlib.sha256(
-        json.dumps([j["job_id"], j["start_time"], j["filename"]]).encode()
-    ).hexdigest()
+    return v.current_job_id(q["print_stats"]["filename"])
 
 
 def confirm(identity, position, started):

@@ -255,7 +255,16 @@ def identity(q):
         return None
     if mode == "printing" and sd.get("is_active") is not True:
         return None
+    return current_job_id(p["filename"])
+
+
+def current_job_id(filename):
+    """Match the latest in-progress history record after the caller validates state."""
     jobs = get("/server/history/list?limit=1&order=desc")["jobs"]
+    return history_job_id(jobs, filename)
+
+
+def history_job_id(jobs, filename):
     if not jobs:
         return None
     j = jobs[0]
@@ -264,12 +273,10 @@ def identity(q):
         or j.get("end_time") is not None
         or not j.get("job_id")
         or not j.get("start_time")
-        or j.get("filename") != p["filename"]
+        or j.get("filename") != filename
     ):
         return None
-    return hashlib.sha256(
-        json.dumps([j["job_id"], j["start_time"], p["filename"]]).encode()
-    ).hexdigest()
+    return hashlib.sha256(json.dumps([j["job_id"], j["start_time"], filename]).encode()).hexdigest()
 
 
 def switch90(name, size, pos, meta):

@@ -1,7 +1,7 @@
+from route_guards import exclusive, require_lan_session
 import logging
 import dispatch89
 
-import studio_config as config
 
 """Read-only job browser and a distinct, user-confirmed upload route. No start action."""
 import hashlib
@@ -363,50 +363,32 @@ def install(app, root, job, summary, guard):
 
     @app.post("/api/staged/<jid>/map-tools")
     def map89(jid):
-        if (
-            not request.is_secure
-            or request.host != config.HOST
-            or request.headers.get("Origin") != config.ORIGIN
-            or request.headers.get("X-Session") is None
-        ):
-            abort(403)
+        require_lan_session()
         if not request.content_length or request.content_length > 1024:
             abort(400)
         a = request.get_json()
         if not isinstance(a, dict) or a.get("confirmMapping") is not True:
             abort(400)
-        if not guard.acquire(False):
-            abort(409, "Slice Studio is busy.")
-        try:
-            p = job(jid)
-            j = summary(p)
-            if not j.get("multi") or j["hash"] != a.get("hash"):
-                abort(409, "Reopen the staged project.")
-            dispatch89.map_confirmed(p, j, a.get("observed"))
-            return jsonify(verified=True)
-        except (ValueError, KeyError, TypeError, OSError) as exc:
-            return abort(409, str(exc)[:170])
-        finally:
-            guard.release()
+        with exclusive(guard, "Slice Studio is busy."):
+            try:
+                p = job(jid)
+                j = summary(p)
+                if not j.get("multi") or j["hash"] != a.get("hash"):
+                    abort(409, "Reopen the staged project.")
+                dispatch89.map_confirmed(p, j, a.get("observed"))
+                return jsonify(verified=True)
+            except (ValueError, KeyError, TypeError, OSError) as exc:
+                return abort(409, str(exc)[:170])
 
     @app.post("/api/staged/<jid>/upload")
     def send66(jid):
-        origin = config.ORIGIN
-        if (
-            not request.is_secure
-            or request.host != config.HOST
-            or request.headers.get("Origin") != origin
-            or request.headers.get("X-Session") is None
-        ):
-            abort(403)
+        require_lan_session()
         if not request.content_length or request.content_length > 1024:
             abort(400)
         a = request.get_json()
         if not isinstance(a, dict) or a.get("confirmed") is not True:
             abort(400, "Confirm this upload first.")
-        if not guard.acquire(False):
-            abort(409, "Slice Studio is busy.")
-        try:
+        with exclusive(guard, "Slice Studio is busy."):
             p = job(jid)
             j = summary(p)
             if j["hash"] != a.get("hash"):
@@ -467,5 +449,3 @@ def install(app, root, job, summary, guard):
             tmp.write_text(json.dumps(result))
             os.replace(tmp, dst)
             return jsonify(result)
-        finally:
-            guard.release()
