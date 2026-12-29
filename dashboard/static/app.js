@@ -1,3 +1,4 @@
+import {createMonitorCard,legacy67,title67} from './monitor-card.js'
 import {setup} from './viewer.js?v=88'
 import {installAlerts} from './center79.js'
 const $=id=>document.getElementById(id)
@@ -476,89 +477,7 @@ setInterval(()=>{if((auto66||job)&&!working&&!document.hidden&&!$('studio').hidd
 const mtab=document.querySelector('[data-tab=monitor]')
 const mdate=t=>t?new Date(t*1000).toLocaleString([], {month:'short',day:'numeric',hour:'numeric',minute:'2-digit',second:'2-digit'}):'—'
 const mline=(l,r,kind='')=>'<div class="mitem '+kind+'"><span>'+l+'</span><b>'+r+'</b></div>'
-function legacy67(raw){
- const m=/^(?:([a-z0-9-]+)__)?mcp-([a-f0-9]{32})-(plus4-s([1-4])-v\d+-f\d+-c\d+-([a-f0-9]{32})\.gcode)$/i.exec((raw||'').replace(/^\.cache\//,''))
- return m?{title:(m[1]||'Slice Studio').replaceAll('-',' '),upload:m[2],job:m[5],slot:m[4]}:null
-}
-function title67(name){
- return legacy67(name)?.title||(name||'').replace(/^\.cache\//,'').replace(/^MC89-[a-f0-9]{16}-/,'').replace(/\.gcode$/i,'').replaceAll('-',' ')
-}
-function tracking67(t){
- if(!t)return ''
- const fields=[['Slice ID',t.job],['Upload ID',t.upload],['Slot',t.slot],['Vendor / material / colour IDs',t.vendor!=null?[t.vendor,t.filament,t.color].join(' / '):null],['SHA-256',t.sha256]]
- return '<details class="track67"><summary>Print identifiers</summary>'+fields.filter(x=>x[1]!=null).map(([k,v])=>'<div><small>'+k+'</small><code>'+fmt(v)+'</code></div>').join('')+'</details>'
-}
-let preview67={key:null}
-async function loadPreview67(s){
- const id=s.name+'|'+s.jobSize
- if(preview67.key===id)return preview67.task
- if(preview67.url)URL.revokeObjectURL(preview67.url)
- const entry=preview67={key:id}
- entry.task=(async()=>{
-  try{
-   let blob
-   if(s.tracking){
-    const r=await fetch('/api/active-thumbnail?name='+encodeURIComponent(s.name),{headers:{'X-Session':key},cache:'no-store'})
-    if(!r.ok){if(entry===preview67)preview67={key:null};return null}
-    blob=await r.blob()
-   }else{
-    const t=legacy67(s.name)
-    if(!t)return null
-    const r=await fetch('/api/file/'+t.job+'/output.gcode',{headers:{'X-Session':key}})
-    if(!r.ok)return null
-    const reader=r.body.getReader(),decoder=new TextDecoder()
-    let head=''
-    try{while(head.length<524288&&!head.includes('; EXECUTABLE_BLOCK_START')){
-     const chunk=await reader.read();if(chunk.done)break
-     head+=decoder.decode(chunk.value,{stream:true})
-    }}finally{await reader.cancel()}
-    const mark=/; thumbnail begin 272x272 \d+/.exec(head)
-    if(!mark)return null
-    const start=mark.index+mark[0].length,end=head.indexOf('; thumbnail end',start)
-    if(end<0)return null
-    blob=new Blob([Uint8Array.from(atob(head.slice(start,end).replace(/[;\s]/g,'')),c=>c.charCodeAt(0))],{type:'image/png'})
-   }
-   if(entry!==preview67||!blob.size||blob.type!=='image/png')return null
-   entry.url=URL.createObjectURL(blob)
-   return entry.url
-  }catch{return null}
- })()
- return entry.task
-}
-function finish68(s,lost){
- const e=s.eta
- if(lost||s.mode==='paused'||s.alerts?.stall||!e||!Number.isFinite(e.finish)){
-  const reason=lost?'Waiting for live data':s.mode==='paused'?'Paused':s.alerts?.stall?'Waiting for progress':'Calculating…'
-  return mline('Estimated finish',reason)
- }
- const now=new Date(),end=new Date(e.finish*1000)
- const tomorrow=new Date(now);tomorrow.setDate(now.getDate()+1)
- const day=end.toDateString()===now.toDateString()?'':end.toDateString()===tomorrow.toDateString()?'Tomorrow · ':end.toLocaleDateString([],{month:'short',day:'numeric'})+' · '
- const clock=end.toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})
- const left=Math.max(0,Math.ceil(e.remaining/60))
- const remain=left===0?'Finishing':(left>=60?Math.floor(left/60)+'h ':'')+(left%60||left<60?left%60+'m ':'')+'left'
- return '<div class="finish68"><span>Estimated finish<strong>'+fmt(day+clock)+'</strong></span><span>'+fmt(remain)+'<small>'+fmt(e.basis)+'</small></span></div>'
-}
-function card67(s,running,lost){
- const card=$('mjob'),t=s.tracking||legacy67(s.name)
- const old=card.querySelector('.track67')?.open
- const line=document.createElement('div')
- line.className='plate67'
- line.innerHTML='<div><small>'+ (lost?'Last known job':running?'Active print':'Print job')+'</small><h2>'+fmt(title67(s.name)||'No active print')+'</h2>'+(t?.slot?'<small>Slot '+fmt(t.slot)+'</small>':'')+'</div>'
- card.querySelector('small')?.remove()
- card.querySelector('h2')?.remove()
- card.prepend(line)
- if(running)line.insertAdjacentHTML("afterend",finish68(s,lost))
- if(t){card.insertAdjacentHTML('beforeend',tracking67(t));if(old)card.querySelector('.track67').open=true}
- if(!running||!s.name)return
- loadPreview67(s).then(url=>{
-  if(!line.isConnected||!url)return
-  const img=new Image()
-  img.alt='Build plate for '+title67(s.name)
-  img.onerror=()=>img.remove()
-  img.src=url;line.prepend(img)
- }).catch(reportError)
-}
+const monitorCard=createMonitorCard({$,fmt,key,mline,reportError})
 
 let busy69=false
 function resumeStatus76(s,lost){
@@ -804,7 +723,7 @@ async function updateMonitor(){
   $('mjob').innerHTML='<small>'+(lost?'Last known job':running?'Active job':'Print job')+'</small><h2>'+fmt(s.name||'No active print')+'</h2>'+
   (s.name||running?'<progress value="'+(s.progress||0)+'" max="100"></progress>'+mline('File progress',s.progress==null?'—':s.progress+'%')+mline('Print time',s.elapsed==null?'—':duration(Math.round(s.elapsed)))+mline('Layer',(s.layer??'—')+' / '+(s.layers??'—')):'<p>Monitoring continues when this tab is closed.</p>')
   show82(s,scan82)
-  card67(s,running,lost)
+  monitorCard.render(s,running,lost)
   controls69(s,lost)
   $('mtemps').innerHTML=(lost?'<small>Last known temperatures</small>':'')+(s.temps||[]).map(t=>mline(fmt(t.label),(t.value==null?'—':t.value.toFixed(1))+' °C <small>Target '+(t.target==null?'unknown':t.target===0?'off':t.target+' °C')+'</small>')).join('')
   const sensors=s.sensors||[]
@@ -1301,7 +1220,7 @@ async function open65(j){
  body.innerHTML='<h3>'+fmt(legacy67(spec[0])?title67(spec[0]):spec[0])+'</h3><p>'+fmt(r.status)+' · '+stamp65(r.start)+' → '+stamp65(r.at)+'</p>'+
  '<div class="stats65">'+metric('Elapsed',time65(r.total))+metric('Printer timer',time65(r.duration))+metric('Slicer estimate',time65(r.estimate))+metric('Reported filament',Number.isFinite(r.filament)?(r.filament/1000).toFixed(3)+' m':'—')+'</div>'+
  '<small>Elapsed time includes preparation and unloading. The printer tracks print time separately.</small>'+
- '<h3>Model and settings</h3><div>'+spec.slice(1).map(fmt).join('<br>')+'</div><small>'+fmt(title67(r.name))+'</small>'+tracking67(data.tracking||legacy67(r.name))+''+
+ '<h3>Model and settings</h3><div>'+spec.slice(1).map(fmt).join('<br>')+'</div><small>'+fmt(title67(r.name))+'</small>'+monitorCard.identifiers(data.tracking||legacy67(r.name))+''+
  '<h3>Alerts and snapshots</h3>'+(photos||'<p>No linked alerts retained for this print.</p>')+
  '<small>Alert photos expire after seven days. Open the HTTPS dashboard to view them.</small>'+
  '<h3>Monitor events</h3>'+(log?'<ol>'+log+'</ol>':'<p>No retained events during this print.</p>')+'<small>Shows events from the latest 80 monitor entries.</small>'
