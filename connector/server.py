@@ -327,6 +327,42 @@ async def upload_print_file(filename: str) -> dict:
     return await upload_checked66(filename)
 
 
+def staged_digest(f, size, expected):
+    sha = hashlib.sha256()
+    actual = 0
+    while True:
+        chunk = f.read(1024 * 1024)
+        if not chunk:
+            break
+        actual += len(chunk)
+        if actual > V3_MAX_BYTES or b"\x00" in chunk:
+            raise ValueError("Input exceeds the size limit or contains binary NUL bytes.")
+        sha.update(chunk)
+    if actual != size:
+        raise ValueError("Staged file changed while reading; finish copying it and retry.")
+    digest = sha.hexdigest()
+    if expected is not None and digest != expected:
+        raise ValueError("The staged file has changed. Inspect the current slice.")
+    f.seek(0)
+    return digest
+
+
+def verify_staged_tools(f, filename, digest):
+    # The read-only slicer index assigns clean, unique names. Never overwrite.
+    tracking.confirm(filename, digest)
+    registration = tracking.record(filename) or {}
+    if "tools89" in registration:
+        guard89.check_code(f.read(), registration["tools89"])
+    else:
+        for line in f:
+            if re.match(rb"(?i)^\s*T0*[1-9]\d*\b", line) or re.match(
+                rb"(?i)^\s*TOOL_CHANGE_START\b", line
+            ):
+                raise ValueError("Multicolor uploads require a registered Slice Studio tool map.")
+    f.seek(0)
+    return registration
+
+
 async def upload_checked66(filename, expected=None):
     filename = v3_stage_name(filename)
     readiness = await v3_preflight()
@@ -336,36 +372,8 @@ async def upload_checked66(filename, expected=None):
     with f:
         if readiness["free_bytes"] < size + V3_RESERVE_BYTES:
             raise ValueError("Not enough printer storage to upload this file safely.")
-        sha = hashlib.sha256()
-        actual = 0
-        while True:
-            chunk = f.read(1024 * 1024)
-            if not chunk:
-                break
-            actual += len(chunk)
-            if actual > V3_MAX_BYTES or b"\x00" in chunk:
-                raise ValueError("Input exceeds the size limit or contains binary NUL bytes.")
-            sha.update(chunk)
-        if actual != size:
-            raise ValueError("Staged file changed while reading; finish copying it and retry.")
-        digest = sha.hexdigest()
-        if expected is not None and digest != expected:
-            raise ValueError("The staged file has changed. Inspect the current slice.")
-        f.seek(0)
-        # The read-only slicer index assigns clean, unique names. Never overwrite.
-        tracking.confirm(filename, digest)
-        registration = tracking.record(filename) or {}
-        if "tools89" in registration:
-            guard89.check_code(f.read(), registration["tools89"])
-        else:
-            for line in f:
-                if re.match(rb"(?i)^\s*T0*[1-9]\d*\b", line) or re.match(
-                    rb"(?i)^\s*TOOL_CHANGE_START\b", line
-                ):
-                    raise ValueError(
-                        "Multicolor uploads require a registered Slice Studio tool map."
-                    )
-        f.seek(0)
+        digest = staged_digest(f, size, expected)
+        registration = verify_staged_tools(f, filename, digest)
         label_match = re.search(
             rb"(?m)^; Model label: ([A-Za-z0-9][A-Za-z0-9-]{0,55})\r?$", f.read(1024)
         )

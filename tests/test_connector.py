@@ -345,6 +345,19 @@ def test_staged_upload_guards(lab):
     assert not lab.actions
 
 
+def test_staged_digest_checks_size_across_chunks_and_rewinds(lab):
+    payload = b"G1 X1\n" * 180000
+    stream = io.BytesIO(payload)
+    digest = hashlib.sha256(payload).hexdigest()
+    assert lab.api.staged_digest(stream, len(payload), digest) == digest
+    assert stream.tell() == 0
+    with pytest.raises(ValueError, match="changed while reading"):
+        lab.api.staged_digest(stream, len(payload) + 1, digest)
+    with pytest.raises(ValueError, match="NUL"):
+        lab.api.staged_digest(io.BytesIO(payload + b"\x00"), len(payload) + 1, None)
+    assert not lab.actions
+
+
 def test_transfer(lab):
     s, b = lab.api, lab.bridge
     req = dict(op="send66", staged=IDENTITY, hash=DIGEST, confirmed=True)

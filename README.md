@@ -11,23 +11,21 @@
 
 ## Quick start
 
-Try the sample model on **Linux x86-64** with Docker Engine and Compose v2.24+. No printer, AI model or cloud account is required.
+**Recommended installation — Docker Compose with prebuilt Docker Hub images.** On Linux x86-64 with Docker Engine and Compose v2.24+, start the dashboard without cloning the repository or building an image.
 
 ```bash
-curl -fLO https://github.com/silvercolt/Slice-Studio/releases/download/v1.0.0/compose.prebuilt.yaml
-docker compose -f compose.prebuilt.yaml up
+mkdir -p slice-studio-preview
+cd slice-studio-preview
+curl -fL https://github.com/silvercolt/Slice-Studio/releases/download/v1.0.0/compose.prebuilt.yaml -o docker-compose.yml
+docker compose pull
+docker compose up
 ```
 
-Open the full private URL printed in the terminal. In **Workspace**, rotate the twist cup and inspect the sample filaments. Press Ctrl+C to stop. The demo uses `silvercolt/slice-studio:1.0.0` on loopback. Removing the container deletes its sample workspace.
+Open the full private URL printed in the terminal on the same machine. Rotate the sample twist cup in **Workspace** and inspect the example filaments. Press Ctrl+C to stop.
 
-For a persistent installation, start from the matching source tag.
+This preview runs `silvercolt/slice-studio:1.0.0` on loopback and keeps sample data inside the container. For persistent storage or printer access, follow the [print host guide](docs/DOCKER.md).
 
-```bash
-git clone --branch v1.0.0 https://github.com/silvercolt/Slice-Studio.git
-cd Slice-Studio
-```
-
-[Docker Compose](docs/INSTALL.md#1-docker-compose-with-prebuilt-images) · [Docker build and run](docs/INSTALL.md#2-docker-build-and-run-from-source) · [Python without containers](docs/INSTALL.md#3-non-containerized-python-setup)
+[Copy the example docker-compose.yml](docs/INSTALL.md#1-docker-compose-with-prebuilt-images) · [Build and run from source](docs/INSTALL.md#2-docker-build-and-run-from-source) · [Run without containers](docs/INSTALL.md#3-non-containerized-python-setup)
 
 ## Before printing
 

@@ -139,11 +139,44 @@ def staged_for(p, ref, files):
     return None
 
 
-def install(app, root, job, summary, guard):
-    jobs = root / "jobs"
+def upload_blocker(p, j, state, receipt):
+    s = j["spool"]
+    block = ""
+    if receipt.exists():
+        block = "An upload is pending or unconfirmed. Check the printer files before retrying."
+    elif not usable(p / "output.gcode") or digest(p / "output.gcode") != j["hash"]:
+        block = "Saved G-code changed. Review a new slice."
+    elif state is None:
+        block = "The Box is unavailable. Check the connection and select Staged to refresh."
+    elif not state[2][s["slot"]]["configured"]:
+        block = (
+            "Check the spool and feeder in slot " + str(s["slot"]) + ". Select Staged to refresh."
+        )
+    elif (
+        not state[2][s["slot"]]["assigned_T0"]
+        or state[1]["save_variables"]["variables"].get("enable_box") != 1
+    ):
+        block = (
+            "Enable the Box and map T0 to slot " + str(s["slot"]) + ". Select Staged to refresh."
+        )
+    elif s != box.profile(s["slot"]) or box.plan(s, state):
+        block = "The saved material differs from the current slot preset. Restore the correct preset or slice again."
+    elif s.get("net_g") and j["grams"] > s["net_g"]:
+        block = "This slice exceeds the reel weight."
+    return block
 
-    def describe(p, files):
-        j = summary(p)
+
+class ReviewRoutes:
+    """Staged jobs and reviewed transfers for one dashboard installation."""
+
+    def __init__(self, root, job, summary, guard):
+        self.job = job
+        self.summary = summary
+        self.guard = guard
+        self.jobs = root / "jobs"
+
+    def describe(self, p, files):
+        j = self.summary(p)
         f = staged_for(p, j["hash"], files)
         ws = multi88.staged(p, j)
         j.update(
@@ -151,12 +184,12 @@ def install(app, root, job, summary, guard):
         )
         return j
 
-    def by_file(f):
+    def by_file(self, f):
         m = JOB.fullmatch(tracking.lookup(f.name))
         if m:
             try:
-                p = job(m[5])
-                j = describe(p, [f])
+                p = self.job(m[5])
+                j = self.describe(p, [f])
                 if j["staged"] and usable(p / "input.stl"):
                     return j
             except Exception:
@@ -164,12 +197,10 @@ def install(app, root, job, summary, guard):
         t = f.stat().st_mtime
         return dict(id=tag(f), raw=tag(f), staged=True, name=f.name, at=t, stageAt=t)
 
-    @app.get("/api/review-job/<jid>")
-    def specific66(jid):
-        return jsonify(job=describe(job(jid), stagefiles()))
+    def specific66(self, jid):
+        return jsonify(job=self.describe(self.job(jid), stagefiles()))
 
-    @app.get("/api/staged-review")
-    def staged84():
+    def staged84(self):
         # Use the full printer directory, including files uploaded outside the UI.
         paths = {
             x["path"].removeprefix(".cache/")
@@ -180,18 +211,18 @@ def install(app, root, job, summary, guard):
             state = box.read()
         except Exception:
             state = None
-        rows.extend(dispatch89.pending(jobs, job, describe, state, paths))
+        rows.extend(dispatch89.pending(self.jobs, self.job, self.describe, state, paths))
         for f in stagefiles():
             if f.name.startswith("MC89-"):
                 continue
             m = JOB.fullmatch(tracking.lookup(f.name))
             if not m or f.name in paths or any(n.endswith("-" + f.name) for n in paths):
                 continue
-            p = jobs / m[5]
+            p = self.jobs / m[5]
             if p.is_symlink() or not usable(p / "report.json"):
                 continue
             try:
-                j = describe(p, [f])
+                j = self.describe(p, [f])
                 s = j.get("spool")
                 if not s or not j["staged"]:
                     continue
@@ -199,34 +230,7 @@ def install(app, root, job, summary, guard):
                 if receipt.exists() and json.loads(receipt.read_text()).get("filename"):
                     continue
                 tracking.confirm(f.name, j["hash"])
-                block = ""
-                if receipt.exists():
-                    block = "An upload is pending or unconfirmed. Check the printer files before retrying."
-                elif not usable(p / "output.gcode") or digest(p / "output.gcode") != j["hash"]:
-                    block = "Saved G-code changed. Review a new slice."
-                elif state is None:
-                    block = (
-                        "The Box is unavailable. Check the connection and select Staged to refresh."
-                    )
-                elif not state[2][s["slot"]]["configured"]:
-                    block = (
-                        "Check the spool and feeder in slot "
-                        + str(s["slot"])
-                        + ". Select Staged to refresh."
-                    )
-                elif (
-                    not state[2][s["slot"]]["assigned_T0"]
-                    or state[1]["save_variables"]["variables"].get("enable_box") != 1
-                ):
-                    block = (
-                        "Enable the Box and map T0 to slot "
-                        + str(s["slot"])
-                        + ". Select Staged to refresh."
-                    )
-                elif s != box.profile(s["slot"]) or box.plan(s, state):
-                    block = "The saved material differs from the current slot preset. Restore the correct preset or slice again."
-                elif s.get("net_g") and j["grams"] > s["net_g"]:
-                    block = "This slice exceeds the reel weight."
+                block = upload_blocker(p, j, state, receipt)
                 j.update(filename=f.name, blocked=block)
                 rows.append(j)
             except (OSError, ValueError, TypeError, KeyError, IndexError):
@@ -241,34 +245,33 @@ def install(app, root, job, summary, guard):
                 )
         return jsonify(rows=rows)
 
-    @app.get("/api/staged/latest")
-    def latest66():
+    def latest66(self):
         files = stagefiles()
         files = [f for f in files if not f.name.startswith("MC89-")]
-        latest = by_file(files[0]) if files else None
+        latest = self.by_file(files[0]) if files else None
         cutoff = files[0].stat().st_mtime if files else 0
         for marker in sorted(
-            jobs.glob("*/workspace-stage.json"), key=lambda f: f.stat().st_mtime, reverse=True
+            self.jobs.glob("*/workspace-stage.json"), key=lambda f: f.stat().st_mtime, reverse=True
         ):
             if not re.fullmatch("[0-9a-f]{32}", marker.parent.name):
                 continue
             try:
-                j = describe(job(marker.parent.name), [])
+                j = self.describe(self.job(marker.parent.name), [])
                 if j.get("multi") and (j.get("stageAt") or 0) > cutoff:
                     return jsonify(job=j)
             except (KeyError, ValueError, OSError):
                 continue
         return jsonify(job=latest)
 
-    def library66():
+    def library66(self):
         fs = stagefiles()
         items = []
-        for f in jobs.glob("*/report.json"):
+        for f in self.jobs.glob("*/report.json"):
             if not re.fullmatch("[0-9a-f]{32}", f.parent.name):
                 continue
             try:
-                p = job(f.parent.name)
-                j = describe(p, fs)
+                p = self.job(f.parent.name)
+                j = self.describe(p, fs)
                 if not usable(p / "input.stl"):
                     if not usable(p / "output.gcode"):
                         continue
@@ -279,16 +282,13 @@ def install(app, root, job, summary, guard):
         seen = {j["id"] for j in items if j.get("staged")}
         for f in fs:
             m = JOB.fullmatch(tracking.lookup(f.name))
-            if f.name.startswith("MC89-") and m and (jobs / m[5] / "report.json").exists():
+            if f.name.startswith("MC89-") and m and (self.jobs / m[5] / "report.json").exists():
                 continue
             if not m or m[5] not in seen:
-                items.append(by_file(f))
+                items.append(self.by_file(f))
         return jsonify(sorted(items, key=lambda j: j.get("stageAt") or j["at"], reverse=True))
 
-    app.view_functions["history"] = library66
-
-    @app.get("/api/past66")
-    def past66():
+    def past66(self):
         log, names = history()
         items = []
         for x in log:
@@ -305,8 +305,8 @@ def install(app, root, job, summary, guard):
             m = JOB.fullmatch(tracking.lookup(name))
             if m:
                 try:
-                    p = job(m[5])
-                    j = describe(p, [])
+                    p = self.job(m[5])
+                    j = self.describe(p, [])
                     if usable(p / "input.stl") and j["bytes"] == press(x).get("size"):
                         old["name"] = j["name"]
                         items.append(dict(j, **old))
@@ -321,8 +321,7 @@ def install(app, root, job, summary, guard):
             items.append(old)
         return jsonify(items)
 
-    @app.get("/api/toolpath66/<key>")
-    def raw66(key):
+    def raw66(self, key):
         data = None
         if re.fullmatch("s[0-9a-f]{64}", key):
             p = next((f for f in stagefiles() if tag(f) == key), None)
@@ -330,9 +329,9 @@ def install(app, root, job, summary, guard):
                 with rawfile(p) as fp:
                     data = fp.read(MAX + 1)
         elif re.fullmatch("j[0-9a-f]{32}", key):
-            p = job(key[1:])
+            p = self.job(key[1:])
             f = p / "output.gcode"
-            if usable(f) and digest(f) == summary(p)["hash"]:
+            if usable(f) and digest(f) == self.summary(p)["hash"]:
                 with rawfile(f) as fp:
                     data = fp.read(MAX + 1)
         elif re.fullmatch("r[0-9a-fA-F]{1,16}", key):
@@ -355,26 +354,24 @@ def install(app, root, job, summary, guard):
             download_name="view.gcode",
         )
 
-    @app.get("/api/staged/<jid>")
-    def status66(jid):
-        p = job(jid)
-        j = describe(p, stagefiles())
+    def status66(self, jid):
+        p = self.job(jid)
+        j = self.describe(p, stagefiles())
         f = p / "receipt66.json"
         receipt = json.loads(f.read_text()) if f.is_file() else None
         return jsonify(staged=j["staged"], settings=j["settings"], hash=j["hash"], receipt=receipt)
 
-    @app.post("/api/staged/<jid>/map-tools")
-    def map89(jid):
+    def map89(self, jid):
         require_lan_session()
         if not request.content_length or request.content_length > 1024:
             abort(400)
         a = request.get_json()
         if not isinstance(a, dict) or a.get("confirmMapping") is not True:
             abort(400)
-        with exclusive(guard, "Slice Studio is busy."):
+        with exclusive(self.guard, "Slice Studio is busy."):
             try:
-                p = job(jid)
-                j = summary(p)
+                p = self.job(jid)
+                j = self.summary(p)
                 if not j.get("multi") or j["hash"] != a.get("hash"):
                     abort(409, "Reopen the staged project.")
                 dispatch89.map_confirmed(p, j, a.get("observed"))
@@ -382,17 +379,16 @@ def install(app, root, job, summary, guard):
             except (ValueError, KeyError, TypeError, OSError) as exc:
                 return abort(409, str(exc)[:170])
 
-    @app.post("/api/staged/<jid>/upload")
-    def send66(jid):
+    def send66(self, jid):
         require_lan_session()
         if not request.content_length or request.content_length > 1024:
             abort(400)
         a = request.get_json()
         if not isinstance(a, dict) or a.get("confirmed") is not True:
             abort(400, "Confirm this upload first.")
-        with exclusive(guard, "Slice Studio is busy."):
-            p = job(jid)
-            j = summary(p)
+        with exclusive(self.guard, "Slice Studio is busy."):
+            p = self.job(jid)
+            j = self.summary(p)
             if j["hash"] != a.get("hash"):
                 abort(409, "Slice changed. Inspect again.")
             if j.get("multi"):
@@ -451,3 +447,16 @@ def install(app, root, job, summary, guard):
             tmp.write_text(json.dumps(result))
             os.replace(tmp, dst)
             return jsonify(result)
+
+
+def install(app, root, job, summary, guard):
+    routes = ReviewRoutes(root, job, summary, guard)
+    app.get("/api/review-job/<jid>")(routes.specific66)
+    app.get("/api/staged-review")(routes.staged84)
+    app.get("/api/staged/latest")(routes.latest66)
+    app.view_functions["history"] = routes.library66
+    app.get("/api/past66")(routes.past66)
+    app.get("/api/toolpath66/<key>")(routes.raw66)
+    app.get("/api/staged/<jid>")(routes.status66)
+    app.post("/api/staged/<jid>/map-tools")(routes.map89)
+    app.post("/api/staged/<jid>/upload")(routes.send66)

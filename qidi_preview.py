@@ -37,8 +37,7 @@ def project(v):
     return X, -0.78 * Y - 0.626 * z, 0.78 * z - 0.626 * Y
 
 
-def draw(data):
-    N = 544
+def viewport(data, N):
     xl = yl = 1e12
     xh = yh = -1e12
     for a in triangles(data):
@@ -51,6 +50,38 @@ def draw(data):
     s = 0.91 * N / max(xh - xl, yh - yl)
     dx = N / 2 - (xl + xh) * s / 2
     dy = N / 2 - (yl + yh) * s / 2
+    return s, dx, dy
+
+
+def encode_preview(pix, N, n):
+    def block(tag, d):
+        return struct.pack(">I", len(d)) + tag + d + struct.pack(">I", zlib.crc32(tag + d))
+
+    out = bytearray()
+    for j in range(n):
+        out.append(0)
+        for i in range(n):
+            c = count = tot = 0
+            for y in range(j * N // n, (j + 1) * N // n):
+                for x in range(i * N // n, (i + 1) * N // n):
+                    v = pix[y * N + x]
+                    tot += 1
+                    if v:
+                        c += v
+                        count += 1
+            c //= max(1, count)
+            out.extend((c * 94 // 100, c, min(255, c + 9), 255 * count // tot))
+    return (
+        b"\x89PNG\r\n\x1a\n"
+        + block(b"IHDR", struct.pack(">IIBBBBB", n, n, 8, 6, 0, 0, 0))
+        + block(b"IDAT", zlib.compress(out, 9))
+        + block(b"IEND", b"")
+    )
+
+
+def draw(data):
+    N = 544
+    s, dx, dy = viewport(data, N)
     depth = array.array("f", [-1e15]) * (N * N)
     pix = bytearray(N * N)
 
@@ -98,32 +129,7 @@ def draw(data):
         if c and (depth[k - 1] > depth[k] + 4 or depth[k - N] > depth[k] + 4):
             pix[k] = c * 2 // 3
 
-    def png(n):
-        def block(tag, d):
-            return struct.pack(">I", len(d)) + tag + d + struct.pack(">I", zlib.crc32(tag + d))
-
-        out = bytearray()
-        for j in range(n):
-            out.append(0)
-            for i in range(n):
-                c = count = tot = 0
-                for y in range(j * N // n, (j + 1) * N // n):
-                    for x in range(i * N // n, (i + 1) * N // n):
-                        v = pix[y * N + x]
-                        tot += 1
-                        if v:
-                            c += v
-                            count += 1
-                c //= max(1, count)
-                out.extend((c * 94 // 100, c, min(255, c + 9), 255 * count // tot))
-        return (
-            b"\x89PNG\r\n\x1a\n"
-            + block(b"IHDR", struct.pack(">IIBBBBB", n, n, 8, 6, 0, 0, 0))
-            + block(b"IDAT", zlib.compress(out, 9))
-            + block(b"IEND", b"")
-        )
-
-    return {n: png(n) for n in (96, 272)}
+    return {n: encode_preview(pix, N, n) for n in (96, 272)}
 
 
 def attach(raw, data, name):

@@ -4,19 +4,57 @@
 
 ## Quick start
 
-Choose one of three paths on Linux x86-64. Start with the sample workspace on a non-root account. No printer, camera, LLM or cloud login is required. Open the full temporary URL printed in the terminal on the same machine. Keep its fragment private. Stop with Ctrl+C.
+**Recommended — Docker Compose with prebuilt Docker Hub images.** Choose this for a published release on Linux x86-64. Use a [source build](#2-docker-build-and-run-from-source) for unreleased changes or the [native Python setup](#3-non-containerized-python-setup) for local development without containers.
 
 ### 1. Docker Compose with prebuilt images
 
-Use Docker Engine and Compose v2.24+. In an empty directory, download the Compose file from the [published release](https://github.com/silvercolt/Slice-Studio/releases/latest).
+Install Docker Engine and Docker Compose v2.24 or newer. Use a non-root account with Docker access. The preview requires no printer, camera, LLM or Docker Hub account.
 
-~~~bash
-curl -fLO https://github.com/silvercolt/Slice-Studio/releases/latest/download/compose.prebuilt.yaml
-docker compose -f compose.prebuilt.yaml pull
-docker compose -f compose.prebuilt.yaml up
-~~~
+Create an empty directory. Save the following as **`docker-compose.yml`** inside it. This is the standalone dashboard configuration for the [published release](https://github.com/silvercolt/Slice-Studio/releases/latest).
 
-This runs the version pinned in the Compose file on loopback port 8766 with no Docker socket. The sample data lives in the container. Running `docker compose -f compose.prebuilt.yaml down` removes it. For a persistent workspace or a printer, clone the matching tag using the command in the [README](https://github.com/silvercolt/Slice-Studio#quick-start), enter the checkout and follow the [print host guide](DOCKER.md). Use `bash studio hub demo` to try that checkout.
+```yaml
+name: slice-studio-preview
+services:
+  dashboard:
+    image: silvercolt/slice-studio:1.0.0
+    platform: linux/amd64
+    network_mode: host
+    stdin_open: true
+    init: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    tmpfs: ["/tmp:rw,nosuid,nodev,size=256m"]
+```
+
+To download the same file instead of copying it, run this command in the empty directory.
+
+```bash
+curl -fL https://github.com/silvercolt/Slice-Studio/releases/download/v1.0.0/compose.prebuilt.yaml -o docker-compose.yml
+```
+
+Start the dashboard from the directory containing `docker-compose.yml`.
+
+```bash
+docker compose config --quiet
+docker compose pull
+docker compose up
+```
+
+Open the complete URL printed in the terminal on the Docker host. Keep the part after `#` private. The dashboard listens on `127.0.0.1:8766`. Keep `stdin_open: true` so the launcher stays running. The preview uses host networking, needs no port mapping and has no access to the Docker socket.
+
+Press Ctrl+C to stop. Use `docker compose up` to restart the same container. **Removing or recreating the container discards its sample workspace.** Run `docker compose down` only when you are ready to discard it.
+
+#### Persistent workspace and printer setup
+
+Use a separate directory and the Git tag matching the Docker Hub images. The wrapper stores data in that checkout. Start this after stopping the standalone preview.
+
+```bash
+git clone --branch v1.0.0 https://github.com/silvercolt/Slice-Studio.git
+cd Slice-Studio
+bash studio hub demo
+```
+
+For slicing, printer access or detection, follow the [print host guide](DOCKER.md#prepare-a-print-host). The preview starts only the dashboard. Supply the QIDI Studio AppImage separately and configure the printer before enabling the connector.
 
 The public [dashboard](https://hub.docker.com/r/silvercolt/slice-studio), [MCP connector](https://hub.docker.com/r/silvercolt/slice-studio-connector) and [vision runtime](https://hub.docker.com/r/silvercolt/slice-studio-vision) share the release version. Only main publishes official versions. Other branches use public `dev-<version>-<short-commit>` preview tags and skip GitHub Releases. The QIDI AppImage, ONNX weights, LLM and private settings stay separate. See [release validation and versioning](RELEASE.md) and the [GitHub deployment workflow](https://github.com/silvercolt/Slice-Studio/actions/workflows/release.yml).
 
