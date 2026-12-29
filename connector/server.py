@@ -4,6 +4,11 @@ import httpx
 from mcp.server.fastmcp import FastMCP
 from mcp.types import ToolAnnotations
 
+if __package__:
+    from . import printer_queries
+else:
+    import printer_queries
+
 import guard89
 import tracking67 as tracking
 
@@ -52,92 +57,40 @@ async def get_print_history() -> dict:
 # QIDI MCP V2 MONITORING
 
 from typing import Literal
-from urllib.parse import quote, urlencode
+
 
 from mcp.server.fastmcp import Image
 
 CAMERA_BASE = os.environ["CAMERA_BASE"].rstrip("/")
 
-CHAMBER_OBJECTS = [
-    "heater_generic chamber",
-    "temperature_sensor Chamber_Thermal_Protection_Sensor",
-    "fan_generic chamber_circulation_fan",
-    "fan_generic auxiliary_cooling_fan",
-    "chamber_fan chamber_fan",
-]
-
-FILAMENT_OBJECTS = [
-    "filament_switch_sensor fila",
-    "filament_motion_sensor box_motion_sensor",
-    "hall_filament_width_sensor",
-    "box_extras",
-    "multi_color_controller",
-    "box_stepper slot0",
-    "box_stepper slot1",
-    "box_stepper slot2",
-    "box_stepper slot3",
-    "aht20_f heater_box1",
-    "heater_generic heater_box1",
-    "temperature_sensor heater_temp_a_box1",
-    "temperature_sensor heater_temp_b_box1",
-]
-
 
 async def query_objects(names):
-    available = set((await moonraker_get("/printer/objects/list"))["objects"])
-
-    selected = [n for n in names if n in available]
-
-    if not selected:
-        return {"status": {}, "missing_objects": names}
-
-    query = "&".join(quote(n, safe="") for n in selected)
-    result = await moonraker_get("/printer/objects/query?" + query)
-
-    result["missing_objects"] = [n for n in names if n not in result.get("status", {})]
-
-    return result
+    return await printer_queries.query_objects(moonraker_get, names)
 
 
 @mcp.tool(annotations=READ_ONLY)
 async def get_chamber_status() -> dict:
     """Retrieve chamber temperatures, heater targets and fan status."""
-    return await query_objects(CHAMBER_OBJECTS)
+    return await query_objects(printer_queries.CHAMBER_OBJECTS)
 
 
 @mcp.tool(annotations=READ_ONLY)
 async def get_filament_status() -> dict:
     """Retrieve QIDI Box, filament sensors and environmental telemetry."""
-    return await query_objects(FILAMENT_OBJECTS)
+    return await query_objects(printer_queries.FILAMENT_OBJECTS)
 
 
 @mcp.tool(annotations=READ_ONLY)
 async def get_printer_storage() -> dict:
     """Retrieve printer storage capacity and available space."""
-    result = await moonraker_get("/server/files/directory?path=gcodes")
-
-    disk = result["disk_usage"]
-
-    return {
-        "total_bytes": disk["total"],
-        "used_bytes": disk["used"],
-        "free_bytes": disk["free"],
-        "free_gb": round(disk["free"] / 1e9, 2),
-        "used_percent": round(disk["used"] / disk["total"] * 100, 2),
-    }
+    return printer_queries.storage(await v3_disk())
 
 
 @mcp.tool(annotations=READ_ONLY)
 async def list_print_files(limit: int = 50, offset: int = 0) -> dict:
     """List stored G-code files, newest first."""
-    limit = max(1, min(limit, 100))
-    offset = max(0, offset)
-
     files = await moonraker_get("/server/files/list?root=gcodes")
-
-    files = sorted(files, key=lambda x: x.get("modified", 0), reverse=True)
-
-    return {"total_files": len(files), "offset": offset, "files": files[offset : offset + limit]}
+    return printer_queries.page(files, limit, offset)
 
 
 @mcp.tool(annotations=READ_ONLY)
@@ -150,7 +103,7 @@ async def get_file_metadata(filename: str) -> dict:
     ):
         raise ValueError("Invalid relative G-code filename")
 
-    return await moonraker_get("/server/files/metadata?" + urlencode({"filename": filename}))
+    return await moonraker_get(printer_queries.metadata_path(filename))
 
 
 @mcp.tool(annotations=READ_ONLY)
@@ -196,8 +149,8 @@ async def get_print_diagnostics() -> dict:
             "pause_resume",
             "controller_fan board_fan",
         ]
-        + CHAMBER_OBJECTS
-        + FILAMENT_OBJECTS
+        + printer_queries.CHAMBER_OBJECTS
+        + printer_queries.FILAMENT_OBJECTS
     )
 
     return {
@@ -269,7 +222,7 @@ async def v3_disk() -> dict:
 
 async def v3_metadata(filename: str) -> dict:
     filename = v3_printer_name(filename)
-    return await moonraker_get("/server/files/metadata?" + urlencode({"filename": filename}))
+    return await moonraker_get(printer_queries.metadata_path(filename))
 
 
 async def v3_preflight() -> dict:

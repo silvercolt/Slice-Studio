@@ -17,7 +17,7 @@ ENV PYTHONUNBUFFERED=1 \
 RUN mkdir -p /staging \
     && chmod 0555 /staging
 
-COPY tracking67.py guard89.py connector/server.py dashboard/v62/bridge.py /app/
+COPY tracking67.py guard89.py connector/server.py connector/printer_queries.py dashboard/v62/bridge.py /app/
 
 RUN python -m py_compile /app/server.py
 
