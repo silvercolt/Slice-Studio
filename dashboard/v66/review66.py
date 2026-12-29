@@ -115,30 +115,32 @@ def candidate(j, names):
     return None
 
 
+def info(p):
+    q = (
+        json.loads((p / "presets/process.json").read_text())
+        if (p / "presets/process.json").is_file()
+        else {}
+    )
+    return dict(
+        brim=q.get("brim_type"),
+        width=q.get("brim_width"),
+        infill=q.get("sparse_infill_density"),
+        pattern=q.get("sparse_infill_pattern"),
+        height=q.get("layer_height"),
+        walls=q.get("wall_loops"),
+    )
+
+
+def staged_for(p, ref, files):
+    for f in files:
+        m = JOB.fullmatch(tracking.lookup(f.name))
+        if m and m[5] == p.name and digest(f) == ref:
+            return f
+    return None
+
+
 def install(app, root, job, summary, guard):
     jobs = root / "jobs"
-
-    def info(p):
-        q = (
-            json.loads((p / "presets/process.json").read_text())
-            if (p / "presets/process.json").is_file()
-            else {}
-        )
-        return dict(
-            brim=q.get("brim_type"),
-            width=q.get("brim_width"),
-            infill=q.get("sparse_infill_density"),
-            pattern=q.get("sparse_infill_pattern"),
-            height=q.get("layer_height"),
-            walls=q.get("wall_loops"),
-        )
-
-    def staged_for(p, ref, files):
-        for f in files:
-            m = JOB.fullmatch(tracking.lookup(f.name))
-            if m and m[5] == p.name and digest(f) == ref:
-                return f
-        return None
 
     def describe(p, files):
         j = summary(p)

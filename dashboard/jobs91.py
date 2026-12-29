@@ -120,6 +120,28 @@ def evidence(x):
     )
 
 
+def source_job(name):
+    tracked = tracking67.info(name)
+    jid = tracked["job"] if tracked else None
+    match = review.JOB.fullmatch(name)
+    if match:
+        jid = match[5]
+    return jid
+
+
+def verified_source(jobs, jid, info, name):
+    if jid:
+        p = jobs / jid
+        rc = read(p / "receipt66.json")
+        size = rc.get("size_bytes") if rc.get("filename") == name else None
+        if info.get("size") and info["size"] not in (
+            size,
+            read(p / "report.json").get("bytes"),
+        ):
+            jid = None
+    return jid
+
+
 def install(app, root, job, summary, guard, run):
     jobs = root / "jobs"
     cache = {}
@@ -155,22 +177,10 @@ def install(app, root, job, summary, guard, run):
                 continue
             info = review.press(x)
             r = runs.summary(x)
-            tracked = tracking67.info(name)
-            jid = tracked["job"] if tracked else None
-            match = review.JOB.fullmatch(name)
-            if match:
-                jid = match[5]
+            jid = source_job(name)
             if jid and archived(root, jid):
                 continue
-            if jid:
-                p = jobs / jid
-                rc = read(p / "receipt66.json")
-                size = rc.get("size_bytes") if rc.get("filename") == name else None
-                if info.get("size") and info["size"] not in (
-                    size,
-                    read(p / "report.json").get("bytes"),
-                ):
-                    jid = None
+            jid = verified_source(jobs, jid, info, name)
             file = review.candidate(x, names)
             cache[key] = x
             items.append(
