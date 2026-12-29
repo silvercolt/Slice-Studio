@@ -1,20 +1,12 @@
-import io
+import hashlib
 import json
-import math
+import signal
 import sys
 
 import numpy as np
-import onnxruntime as ort
-from PIL import Image, ImageStat
+from PIL import Image
 
-opt = ort.SessionOptions()
-opt.intra_op_num_threads = 2
-opt.inter_op_num_threads = 1
-net = ort.InferenceSession("/failure.onnx", sess_options=opt, providers=["CPUExecutionProvider"])
-spec = net.get_inputs()[0]
-_, _, h, w = spec.shape
-import hashlib
-import signal
+from detect import create_session, detect_frame, peak
 
 
 def surface(im):
@@ -198,19 +190,7 @@ gamma83 = [round(255 * (i / 255) ** 0.45) for i in range(256)] * 3
 
 def detect71(im, rect):
     x0, y0, x1, y1 = rect
-    view = im.crop(rect)
-    x = (
-        np.asarray(view.resize((w, h), Image.Resampling.BILINEAR), dtype=np.float32).transpose(
-            2, 0, 1
-        )[None, ...]
-        / 255.0
-    )
-    boxes, conf = net.run(None, {spec.name: x})
-    if conf.shape[2] != 1 or not np.all(np.isfinite(conf)):
-        raise ValueError("Invalid crop scores")
-    i = int(np.argmax(conf[0, :, 0]))
-    score = float(conf[0, i, 0])
-    a, b, c, d = [max(0, min(1, float(k))) for k in boxes[0, i, 0, :]]
+    score, (a, b, c, d) = peak(net, im.crop(rect))
     return dict(
         score=round(score, 5),
         box=[
@@ -222,6 +202,7 @@ def detect71(im, rect):
     )
 
 
+net = create_session()
 print(json.dumps({"ready": True}))
 while True:
     signal.alarm(120)
@@ -236,26 +217,7 @@ while True:
     data = sys.stdin.buffer.read(n)
     if len(data) != n:
         raise ValueError("Short frame")
-    if not 1000 < len(data) <= 4194304:
-        raise ValueError("Bad frame length")
-    im = Image.open(io.BytesIO(data), formats=["JPEG", "PNG"])
-    if im.width * im.height > 6000000:
-        raise ValueError("Bad frame dimensions")
-    im = im.convert("RGB")
-    if ImageStat.Stat(im.convert("L")).stddev[0] < 14:
-        raise ValueError("Insufficient contrast")
-    x = (
-        np.asarray(im.resize((w, h), Image.Resampling.BILINEAR), dtype=np.float32).transpose(
-            2, 0, 1
-        )[None, ...]
-        / 255.0
-    )
-    boxes, conf = net.run(None, {spec.name: x})
-    assert conf.shape[2] == 1 and np.all(np.isfinite(conf))
-    i = int(np.argmax(conf[0, :, 0]))
-    score = float(conf[0, i, 0])
-    a, b, c, d = [float(k) for k in boxes[0, i, 0, :]]
-    assert 0 <= score <= 1 and all(math.isfinite(k) for k in (a, b, c, d))
+    im, detection = detect_frame(net, data)
     digest = hashlib.sha256(data).hexdigest()
     try:
         motion = tracker.check(im, key, digest)
@@ -281,10 +243,8 @@ while True:
                 track=motion,
                 crop=crop,
                 surface=surface(im),
-                score=score,
-                box=[max(0, min(1, k)) for k in (a, b, c, d)],
-                size=im.size,
-                digest=hashlib.sha256(data).hexdigest(),
+                **detection,
+                digest=digest,
             )
         )
     )

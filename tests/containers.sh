@@ -107,6 +107,7 @@ data = pathlib.Path(sys.argv[1]).read_bytes()
 sys.stdout.buffer.write(len(data).to_bytes(4, "big") + b"a"*64 + data)
 PY
     "${run[@]}" -i --memory=1500m --cpus=2 --entrypoint python \
+      -v "$PWD/dashboard/v61/model/detect.py:/detect.py:ro" \
       -v "$PWD/dashboard/v61/stream66.py:/stream66.py:ro" \
       "$image" -Bu /stream66.py < "$tmp/input" > "$tmp/stream"
     python3 - "$tmp" <<'PY'

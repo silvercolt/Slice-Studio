@@ -45,7 +45,8 @@ def run_detector(monkeypatch, capsys):
     def run(raw, stream=True):
         path = ROOT / ("stream66.py" if stream else "model/detect.py")
         monkeypatch.setattr(sys, "stdin", SimpleNamespace(buffer=io.BytesIO(raw)))
-        namespace = runpy.run_path(str(path))
+        monkeypatch.syspath_prepend(str(ROOT / "model"))
+        namespace = runpy.run_path(str(path), run_name="__main__")
         return namespace, [json.loads(s) for s in capsys.readouterr().out.splitlines()]
 
     return run
