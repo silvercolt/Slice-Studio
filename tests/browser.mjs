@@ -31,7 +31,10 @@ async function merge(entry) {
 }
 const temp=mkdtempSync(join(tmpdir(),'slice-v8-'))
 try{
-  execFileSync(process.execPath,['--test','tests/jobs.test.mjs','tests/worker.test.mjs'],{env:{...process.env,NODE_V8_COVERAGE:temp},stdio:'inherit'})
+  mkdirSync('reports',{recursive:true})
+  const args=['--test','--test-reporter=spec','--test-reporter-destination=stdout',
+              '--test-reporter=junit','--test-reporter-destination=reports/node.xml']
+  execFileSync(process.execPath,args,{env:{...process.env,NODE_V8_COVERAGE:temp},stdio:'inherit'})
   for(const item of readdirSync(temp)) {
     for(const entry of JSON.parse(readFileSync(join(temp,item))).result)await merge(entry)
   }

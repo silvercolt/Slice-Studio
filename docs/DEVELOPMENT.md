@@ -28,6 +28,8 @@ The overall check requires security, reliability and maintainability ratings of 
 
 ## Development and testing
 
+Run `npm test` for the Node tests alone. The full browser command below includes those tests once, records their results in `reports/node.xml` and merges worker coverage with the browser report. Both CI workflows use the same local coverage action.
+
 Use a clean Linux x86-64 checkout with Python 3.12 in a virtual environment, Node 22+, npm, Chrome stable, a C compiler, Python headers, libjpeg and zlib headers. The connector and detector tests use the reviewed Pillow source pin. Keep the browser fixtures separate from a live printer installation.
 
 ```bash
