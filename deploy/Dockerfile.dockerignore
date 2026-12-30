@@ -5,6 +5,8 @@
 !slice
 !slicer_runtime.py
 !box42.py
+!dashboard/preferences.py
+!dashboard/health.py
 !dashboard/route_guards.py
 !dashboard/app.py
 !dashboard/control69.py

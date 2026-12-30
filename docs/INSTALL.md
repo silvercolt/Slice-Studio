@@ -16,7 +16,7 @@ Create an empty directory. Save the following as **`docker-compose.yml`** inside
 name: slice-studio-preview
 services:
   dashboard:
-    image: silvercolt/slice-studio:1.0.0
+    image: silvercolt/slice-studio:1.1.0
     platform: linux/amd64
     network_mode: host
     stdin_open: true
@@ -29,7 +29,7 @@ services:
 To download the same file instead of copying it, run this command in the empty directory.
 
 ```bash
-curl -fL https://github.com/silvercolt/Slice-Studio/releases/download/v1.0.0/compose.prebuilt.yaml -o docker-compose.yml
+curl -fL https://github.com/silvercolt/Slice-Studio/releases/download/v1.1.0/compose.prebuilt.yaml -o docker-compose.yml
 ```
 
 Start the dashboard from the directory containing `docker-compose.yml`.
@@ -51,7 +51,7 @@ Use the [step-by-step setup guide](SETUP.md) to choose the right images and veri
 Use a separate directory and the Git tag matching the Docker Hub images. The wrapper stores data in that checkout. Start this after stopping the standalone preview.
 
 ```bash
-git clone --branch v1.0.0 https://github.com/silvercolt/Slice-Studio.git
+git clone --branch v1.1.0 https://github.com/silvercolt/Slice-Studio.git
 cd Slice-Studio
 bash studio hub demo
 ```

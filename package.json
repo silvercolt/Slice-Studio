@@ -1,1 +1,1 @@
-{"name":"slice-studio","private":true,"version":"1.0.0","type":"module","scripts":{"test":"node --test"},"devDependencies":{"istanbul-lib-coverage":"3.2.2","playwright-core":"1.66.1","v8-to-istanbul":"9.3.0"}}
+{"name":"slice-studio","private":true,"version":"1.1.0","type":"module","scripts":{"test":"node --test"},"devDependencies":{"istanbul-lib-coverage":"3.2.2","playwright-core":"1.66.1","v8-to-istanbul":"9.3.0"}}
