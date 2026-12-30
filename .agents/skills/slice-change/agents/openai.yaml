@@ -1,0 +1,4 @@
+interface:
+  display_name: "Slice Studio change"
+  short_description: "Trace a backlog item from design through DEV and CI"
+  default_prompt: "Use $slice-change to implement the next eligible Slice Studio backlog item."

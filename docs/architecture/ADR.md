@@ -1,0 +1,43 @@
+# Architecture decision records
+
+Accepted decisions govern new work. Proposed decisions require validation before activation. IDs are permanent.
+
+## ADR-001 · Accepted · Modular monolith first
+
+**Context.** A single trusted operator runs the dashboard. Jobs and approvals already share local state. Independent network services for every settings category would add setup and failure modes.
+
+**Decision.** Keep one Flask application and worker. Separate HTTP validation, application logic, persistence and UI by feature. Inject the private directory and read-only evidence sources. Keep browser modules small and use existing API and CSRF helpers. Preserve existing component processes and interfaces.
+
+**Consequences.** A failed optional adapter can be isolated without operating a service registry. CPU-heavy work stays out of requests. Revisit when multi-host deployments require independent scaling. Roll back by redeploying the previous dashboard and matching connector. Covers ASR-01, 03, 05.
+
+## ADR-002 · Accepted · SQLite for preferences
+
+**Context.** Environment variables require restarts. Rewriting the checkout or importing all environment variables would expose credentials and introduce conflicting owners.
+
+**Decision.** Use a schema-versioned SQLite file under the private dashboard monitor directory. Use one connection per operation, a bounded lock wait, a transaction for initialization, explicit allowed types and stale-write protection. Import a minimal nonsecret installation baseline once. Runtime security, endpoint and device configuration stay host-owned. Keep calibration, policy files, job history, slots, credentials and evidence in their existing stores. No second authority for pause policy.
+
+**Consequences.** No new daemon or service port. A local writable filesystem is required. Disposable demo data follows the container lifetime. Reject incompatible schemas without reset. Stop while idle and back up the directory before upgrades. Older versions ignore the database. Revisit before multiple writers on shared network storage. Covers ASR-01, 02, 04.
+
+## ADR-003 · Accepted · Evidence-based diagnostics
+
+**Context.** Listing a container or loading a page does not prove hardware readiness. Active tests can move equipment or compete with supervision.
+
+**Decision.** Present independent observations with scope and next actions. Reuse read-only telemetry and file or configuration checks. Never infer connector readiness from API reachability or score detector readiness from a flag. Treat absent evidence explicitly. Provide manual refresh. No shell, user-provided target, credentials or print controls in health APIs.
+
+**Consequences.** Some checks remain unverified until a later supervised feature supplies reliable evidence. Remove a faulty probe independently. Covers ASR-03, 04.
+
+## ADR-004 · Proposed · Restricted component management
+
+**Context.** The current trusted LAN dashboard has host Docker socket privileges. Installing arbitrary images from the browser would extend that risk.
+
+**Decision.** Before enabling installation, introduce a separate least-privilege broker with a signed compatible catalog, digest checks, fixed actions, audited requests, idle lock and rollback. Move Docker access behind it. Compare with continuing manual Compose and reject a generic socket proxy.
+
+**Consequences.** Keep manual provisioning until denial tests pass for arbitrary mounts, images and commands. Retain an offline Compose recovery path. Covers ASR-06, 08.
+
+## ADR-005 · Proposed · Explicit machine and actor scope
+
+**Context.** Current global settings assume one Plus4. Chat can delegate preparation but cannot inspect the bed.
+
+**Decision.** Scope profiles, calibration, queue, approval tokens and adapter permissions by machine before concurrency. Make chat read-only by default. Require separate authorization for writes and human confirmation for hardware actions.
+
+**Consequences.** Migrate existing records to a verified default device before enabling another. Block ambiguous or stale requests. Keep single-device mode as rollback until round-trip migration tests pass. Covers ASR-04, 07.
