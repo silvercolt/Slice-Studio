@@ -1,0 +1,143 @@
+"""Host-privileged adapter. No public listener, arbitrary arguments or caller-selected paths."""
+
+import json
+import logging
+import os
+import re
+import shutil
+import socketserver
+import subprocess
+import threading
+from pathlib import Path
+
+import broker_jobs
+import broker_workers
+import component_catalog
+from broker_client import ENDPOINT
+
+WORK = Path(os.environ.get("BROKER_WORK", "/work"))
+JOBS = Path("/jobs")
+TRUST = Path("/trusted")
+OPERATIONS = {"connector", "slicer", "bridge", "detector", "advisor", "slice", "assembly", "status"}
+ACCESS = threading.BoundedSemaphore(8)
+LIFECYCLE = threading.Lock()
+
+
+def parse(line):
+    fields = line.decode("ascii").strip().split(" ")
+    action = fields[0]
+    count = 2 if action in {"slice", "assembly"} else 1
+    if action not in OPERATIONS or len(fields) != count or not line.endswith(b"\n"):
+        raise ValueError("Unknown broker request")
+    return action, fields[-1]
+
+
+def connector(images):
+    result = subprocess.run(
+        [
+            "docker",
+            "container",
+            "inspect",
+            "--format",
+            "{{.Id}} {{.Image}} {{.State.Running}}",
+            "qidi-mcp",
+        ],
+        capture_output=True,
+        text=True,
+        check=True,
+        timeout=3,
+    )
+    identifier, image, running = result.stdout.split()
+    if (
+        not re.fullmatch("[0-9a-f]{64}", identifier)
+        or image != images["connector"]
+        or running != "true"
+    ):
+        raise ValueError("Untrusted connector")
+    return identifier
+
+
+def bridge(images, raw):
+    data = json.loads(raw)
+    if (
+        len(raw) > 65536
+        or not isinstance(data, dict)
+        or data.get("op")
+        not in {"list", "plate", "paused", "review", "approve", "approve-start", "send66"}
+    ):
+        raise ValueError("Invalid bridge operation")
+    return subprocess.run(
+        ["docker", "exec", "-i", connector(images), "python", "/app/bridge.py"],
+        input=raw,
+        capture_output=True,
+        check=True,
+        timeout=305,
+    ).stdout
+
+
+def one_shot(action, arg, images, source):
+    if action == "connector":
+        connector(images)
+        return b"true"
+    if action == "slicer":
+        return subprocess.run(
+            ["docker", "image", "inspect", "--format", "{{.Id}}", images["slicer"]],
+            capture_output=True,
+            check=True,
+            timeout=3,
+        ).stdout
+    if action == "bridge":
+        return bridge(images, source.read(65537))
+    if action == "status":
+        return json.dumps({"version": component_catalog.VERSION}).encode()
+    with LIFECYCLE:
+        return broker_jobs.run_job(action, arg, JOBS, WORK, images["slicer"])
+
+
+def dispatch(channel, source, action, arg, images):
+    if action in {"detector", "advisor"}:
+        if images["vision"] == "disabled":
+            raise ValueError("Vision was not approved")
+        cmd = broker_workers.worker(action, images["vision"], WORK)
+        channel.settimeout(None)
+        subprocess.run(cmd, stdin=channel, stdout=channel, check=True, timeout=86400)
+        return
+    result = one_shot(action, arg, images, source)
+    channel.sendall(b"OK\n" + result)
+
+
+class Handler(socketserver.BaseRequestHandler):
+    def handle(self):
+        if not ACCESS.acquire(blocking=False):
+            return
+        action = "invalid"
+        try:
+            self.request.settimeout(10)
+            with self.request.makefile("rb", buffering=0) as source:
+                action, arg = parse(source.readline(96))
+                images = component_catalog.verified(TRUST)
+                logging.info("requested %s", action)
+                dispatch(self.request, source, action, arg, images)
+                logging.info("completed %s", action)
+        except Exception as error:
+            logging.warning("denied or failed %s (%s)", action, type(error).__name__)
+        finally:
+            ACCESS.release()
+
+
+def serve():
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(message)s")
+    os.umask(0o077)
+    component_catalog.verified(TRUST)
+    for item in ("stream66.py", "model/detect.py"):
+        dest = WORK / Path(item).name
+        shutil.copyfile(Path("dashboard/v61") / item, dest)
+        dest.chmod(0o644)
+    target = Path(ENDPOINT)
+    target.unlink(missing_ok=True)
+    with socketserver.ThreadingUnixStreamServer(ENDPOINT, Handler) as server:
+        server.serve_forever()
+
+
+if __name__ == "__main__":
+    serve()

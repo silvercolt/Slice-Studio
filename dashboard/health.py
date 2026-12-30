@@ -1,5 +1,6 @@
 """Read-only evidence for the Settings page. No machine commands."""
 
+import broker_client
 import json
 import os
 import subprocess
@@ -16,7 +17,11 @@ def inspect_local(kind):
     }
     try:
         result = subprocess.run(
-            ["docker", *commands[kind]], timeout=2, capture_output=True, check=True, text=True
+            broker_client.command(kind, ["docker", *commands[kind]]),
+            timeout=2,
+            capture_output=True,
+            check=True,
+            text=True,
         )
     except (OSError, subprocess.SubprocessError):
         return "Unknown"

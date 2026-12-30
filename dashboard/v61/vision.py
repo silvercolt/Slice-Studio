@@ -1,3 +1,5 @@
+import broker_client
+import broker_workers
 import fcntl
 import hashlib
 import json
@@ -309,17 +311,6 @@ def combine83(s, prev, r, job, now, layer):
 _lock83 = threading.Lock()
 _cache83 = {}
 _reviewer83 = None
-_runner83 = """import sys,subprocess,json,signal
-for_request=sys.stdin
-while True:
-    signal.alarm(180)
-    line=for_request.readline()
-    if not line:break
-    signal.alarm(45)
-    cmd=['/engine/llama-cli','-m','/engine/qwen.gguf','-t','2','-c','512','-n','24','--temp','0','--no-display-prompt','-cnv','-st','-p',json.loads(line)]
-    output=subprocess.run(cmd,stdin=subprocess.DEVNULL,stdout=subprocess.PIPE,timeout=32,check=True).stdout.decode().strip()
-    print(json.dumps(output.lower()[:400]),flush=True)
-"""
 
 
 def query83(prompt):
@@ -330,7 +321,9 @@ def query83(prompt):
 
     if _reviewer83 is None or _reviewer83.poll() is not None:
         _reviewer83 = subprocess.Popen(
-            CMD83 + ["-Bu", "-c", _runner83],
+            broker_client.command(
+                "advisor", broker_workers.worker("advisor", config.DETECTOR, DIR)
+            ),
             stdin=subprocess.PIPE,
             stdout=subprocess.PIPE,
             stderr=subprocess.DEVNULL,
@@ -479,29 +472,6 @@ def advise83(s, prev, job, now):
     h["advisory"] = "Reviewing graph and scan" if history else "Reviewing scan only"
     s["advice"] = "Reviewing scan measurements…"
     threading.Thread(target=run, daemon=True).start()
-
-
-CMD83 = [
-    "docker",
-    "run",
-    "-i",
-    "--rm",
-    "--network=none",
-    "--read-only",
-    "--cap-drop=ALL",
-    "--security-opt=no-new-privileges",
-    "--user=65534:65534",
-    "--cpus=1.5",
-    "--memory=1100m",
-    "--pids-limit=32",
-    "--pull=never",
-    "-v",
-    "/var/opt/slice-studio/engine:/engine:ro",
-    "-e",
-    "LD_LIBRARY_PATH=/engine",
-    "--entrypoint=python",
-    config.DETECTOR,
-]
 
 
 def persist_scan(s, prev, frame):

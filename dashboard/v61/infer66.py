@@ -1,3 +1,5 @@
+import broker_client
+import broker_workers
 import logging
 import studio_config as config
 
@@ -50,31 +52,9 @@ class Detector:
         self.retry = time.monotonic() + 35
         self.since = time.monotonic()
         self.process = subprocess.Popen(
-            [
-                "docker",
-                "run",
-                "--rm",
-                "-i",
-                "--name",
-                self.name,
-                "--network=none",
-                "--read-only",
-                "--cap-drop=ALL",
-                "--security-opt=no-new-privileges",
-                "--pids-limit=48",
-                "--memory=1500m",
-                "--cpus=2",
-                "--pull=never",
-                "--user=65534:65534",
-                "--entrypoint=python",
-                "-v",
-                str(ROOT / "stream66.py") + ":/stream66.py:ro",
-                "-v",
-                str(ROOT / "model/detect.py") + ":/detect.py:ro",
-                IMAGE,
-                "-Bu",
-                "/stream66.py",
-            ],
+            broker_client.command(
+                "detector", broker_workers.worker("detector", IMAGE, ROOT, name=self.name)
+            ),
             stdin=subprocess.PIPE,
             stdout=subprocess.PIPE,
             bufsize=0,

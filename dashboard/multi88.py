@@ -5,7 +5,6 @@ import hashlib
 import io
 import json
 import math
-import os
 import re
 import shutil
 import struct
@@ -354,50 +353,10 @@ def verify(p, m):
     return f
 
 
-# Docker mount option inside the isolated slicer, not a host file path.
-DOCKER_TMPFS = "/tmp:rw,nosuid,nodev,size=768m"  # nosec B108
-
-
 def slice_project(p, m):
-    cmd = [
-        "docker",
-        "run",
-        "--rm",
-        "--network=none",
-        "--pull=never",
-        "--read-only",
-        "--tmpfs",
-        DOCKER_TMPFS,
-        "--cap-drop=ALL",
-        "--security-opt=no-new-privileges",
-        "--memory=5g",
-        "--cpus=4",
-        "--pids-limit=256",
-        "--ulimit",
-        "fsize=134217728:134217728",
-        "--user",
-        f"{os.getuid()}:{os.getgid()}",
-        "-v",
-        f"{p}:/job",
-        "-w",
-        "/job",
-        "--entrypoint",
-        "/usr/bin/timeout",
-        "slice-studio-qidi:2.7.2.73",
-        "865",
-        "xvfb-run",
-        "-a",
-        "/opt/qidi/AppRun",
-        "--arrange",
-        "0",
-        "--slice",
-        "0",
-        "--outputdir",
-        "/job",
-        "--export-3mf",
-        "project.3mf",
-        "/job/source.3mf",
-    ]
+    import broker_jobs
+
+    cmd = broker_jobs.slicer(p, "slice-studio-qidi:2.7.2.73", True)
     cmd = slicer_runtime.command(cmd, p)
     with (p / "slice.log").open("wb") as log:
         r = subprocess.run(cmd, cwd=p, stdout=log, stderr=subprocess.STDOUT, timeout=895)

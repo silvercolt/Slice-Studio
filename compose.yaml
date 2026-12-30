@@ -23,12 +23,37 @@ services:
       - "${STUDIO_ROOT}:${STUDIO_ROOT}"
     command: ["python", "dashboard/app.py"]
 
+  broker:
+    <<: *dashboard
+    profiles: [printer]
+    working_dir: /opt/slice-studio
+    group_add: ["${SOCKET_GID:-65534}"]
+    environment:
+      BROKER_WORK: "${STUDIO_MANAGER:-${STUDIO_ROOT}.manager}/work"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - "${STUDIO_ROOT}/jobs:/jobs"
+      - "${STUDIO_MANAGER:-${STUDIO_ROOT}.manager}/trusted:/trusted:ro"
+      - "${STUDIO_MANAGER:-${STUDIO_ROOT}.manager}/ipc:/run/slice-broker"
+      - "${STUDIO_MANAGER:-${STUDIO_ROOT}.manager}/work:${STUDIO_MANAGER:-${STUDIO_ROOT}.manager}/work"
+    command: ["python", "broker_server.py"]
+    healthcheck:
+      test: ["CMD", "python", "broker_client.py", "status"]
+      interval: 20s
+      timeout: 5s
+      start_period: 8s
+      retries: 3
+    restart: unless-stopped
+
   lan:
     <<: *dashboard
     profiles: [printer]
     network_mode: host
-    group_add: ["${SOCKET_GID:-65534}"]
+    depends_on:
+      broker:
+        condition: service_healthy
     environment:
+      STUDIO_BROKER: "1"
       STUDIO_HOST: ${STUDIO_HOST:-127.0.0.1:8766}
       STUDIO_USER: ${STUDIO_USER:-operator}
       STUDIO_NETWORK: ${STUDIO_NETWORK:-127.0.0.0/8}
@@ -40,7 +65,7 @@ services:
       PYTHONPATH: ${STUDIO_ROOT}
     volumes:
       - "${STUDIO_ROOT}:${STUDIO_ROOT}"
-      - /var/run/docker.sock:/var/run/docker.sock
+      - "${STUDIO_MANAGER:-${STUDIO_ROOT}.manager}/ipc:/run/slice-broker:ro"
       - /var/opt/qidi-mcp/staging:/var/opt/qidi-mcp/staging
       - type: bind
         source: ${STUDIO_CERT:-/nonexistent/studio-cert}
