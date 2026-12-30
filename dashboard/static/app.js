@@ -49,7 +49,7 @@ function act(fn){return async e=>{try{note();await fn(e)}catch(err){reportError(
 // Only accept known relative routes. Reject dot segments, backslashes, encoded
 // separators and other input that a browser could normalize into a different API.
 const routes=new Set([
- 'health','preferences','setup','box','jobs','past66','save','slice','stage','assign','print-control','vision','monitor',
+ 'health','preferences','setup','setup/check','box','jobs','past66','save','slice','stage','assign','print-control','vision','monitor',
  'detection-feedback','staged/latest','staged-review','learning','channels',
  'channels/manual','channels/automatic','channels/subscribe','channels/unsubscribe',
  'multi88/import','multi88/reslice','multi88/stage','approval/paused','approval/list',
@@ -86,6 +86,7 @@ async function api(path,body,headers={}){
  const url=endpoint(path)
  const request={headers:{'X-Session':key,...headers}}
  if(path==='health'||path==='preferences'||path==='setup')request.signal=AbortSignal.timeout(8000)
+ if(path==='setup/check')request.signal=AbortSignal.timeout(12000)
  if(body){request.headers['X-CSRFToken']=await csrfHeader();request.method='POST';if(body instanceof ArrayBuffer)request.body=body;else{request.body=JSON.stringify(body);request.headers['Content-Type']='application/json'}}
  const response=await fetch(url,{...request,redirect:'error'})
  if(!response.ok)throw Error((await response.json().catch(()=>({}))).error||'Server unavailable. Check the launcher.')
@@ -763,7 +764,7 @@ async function snapshot(){
 }
 $('mrefresh').onclick=()=>{updateMonitor().catch(reportError);snapshot().catch(reportError)}
 $('msnap').onclick=snapshot
-installGuide(api).catch(reportError)
+installGuide(api,save88).catch(reportError)
 const settings=installSettings(api,()=>snapshot().catch(reportError),reportError)
 setInterval(()=>{if(!document.hidden)updateMonitor().catch(reportError)},10000)
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){updateMonitor().catch(reportError);snapshot().catch(reportError)}})

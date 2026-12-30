@@ -521,4 +521,62 @@ async function resumeSetup({go,page,state,click,text,posts}){
  await text('#guideMessage','Changed in another session')
  assert.ok(posts.every(p=>p.key==='setup'))
 }
-export const checks=[resumeSetup,settingsPage,setupGuide,detection,referenceChange,toolMapping,requestBoundaries,historyLink,notifications,alerts,workspace,library,history,rawLayers,colors,approval,badReceipt,paused,monitorControls]
+async function calibration({go,page,state,click,text,posts}){
+ state.setup={revision:1,target:'lan',images:'source',state:'active',step:4}
+ await go()
+ await click('#resumeGuide')
+ await page.setViewportSize({width:390,height:800})
+ const jpeg=async(reverse=false)=>page.evaluate(flip=>{
+  const canvas=document.createElement('canvas')
+  canvas.width=640
+  canvas.height=480
+  const ctx=canvas.getContext('2d')
+  ctx.fillStyle='white'
+  ctx.fillRect(flip?320:0,0,320,480)
+  return canvas.toDataURL('image/jpeg').split(',')[1]
+ },reverse)
+ state.snapshot=await jpeg()
+ const first=state.snapshot
+ const second=await jpeg(true)
+ const file=buffer=>({name:'plate.jpg',mimeType:'image/jpeg',buffer:Buffer.from(buffer,'base64')})
+ await page.fill('#expectedPrinter','Other')
+ await click('#verifyPrinter')
+ await text('#printerMatch','Wrong printer')
+ assert.ok(await page.isDisabled('#emptyCapture'))
+ await page.fill('#expectedPrinter','Plus4')
+ await click('#verifyPrinter')
+ await text('#printerMatch','Hostname matched')
+ await click('#emptyCapture')
+ await text('#frameMessage','Frame checked')
+ await click('#alternateCapture')
+ await text('#frameMessage','unchanged')
+ assert.ok(await page.isDisabled('#emptyVerified'))
+ state.snapshot=second
+ await click('#alternateCapture')
+ await text('#frameMessage','Two views checked')
+ assert.ok(await page.isDisabled('#downloadPair'))
+ await page.check('#emptyVerified')
+ const downloaded=page.waitForEvent('download')
+ await click('#downloadPair')
+ const pair=await downloaded
+ assert.equal(pair.suggestedFilename(),'slice-calibration.json')
+ const stream=await pair.createReadStream()
+ let payload=''
+ for await(const chunk of stream)payload+=chunk
+ assert.deepEqual(JSON.parse(payload),{confirmed:true,empty:first,alternate:second})
+ await page.fill('#expectedPrinter','Other')
+ assert.ok(await page.isDisabled('#downloadPair'))
+ await page.setInputFiles('#emptyFile',file('AAAA'))
+ await text('#frameMessage','JPEG')
+ await page.setInputFiles('#emptyFile',file(first))
+ await text('#frameMessage','Frame checked')
+ await page.setInputFiles('#alternateFile',file(second))
+ await text('#frameMessage','Two views checked')
+ assert.ok(await page.locator('#setupGuide').evaluate(el=>el.scrollWidth<=el.clientWidth))
+ await click('#guideClose')
+ await click('#preferences summary')
+ await click('#openGuide')
+ assert.ok(await page.isDisabled('#emptyVerified'))
+ assert.ok(posts.every(p=>p.key==='setup/check'))
+}
+export const checks=[calibration,resumeSetup,settingsPage,setupGuide,detection,referenceChange,toolMapping,requestBoundaries,historyLink,notifications,alerts,workspace,library,history,rawLayers,colors,approval,badReceipt,paused,monitorControls]

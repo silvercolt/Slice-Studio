@@ -72,9 +72,33 @@ bash studio password</pre>
   <p>Config checks Compose syntax only. Set your HTTPS password in the terminal. The connector will run as qidi-mcp when you start the services. It reads staged jobs and checks the bed. No connector port is needed.</p>
  </div>
  <div data-guide="Calibrate the empty bed" data-path="printer">
-  <p>Physically verify the bed is empty in both full-resolution 640 × 480 JPEGs from this printer, with the cable chain in a different position in the second. Follow docs/PRINTER.md for the supported geometry. Stop if uncertain.</p>
-  <p>Only after verification, substitute your own paths below.</p>
-  <pre>bash studio calibrate /private/empty.jpg /private/alternate.jpg --verified-empty</pre>
+  <p>Check the physical printer and remove all parts. Never move the printer from this guide. If you already have valid references, continue without replacing them.</p>
+  <div id="frameReview">
+   <h3>1 · Match your printer</h3>
+   <p>Use the hostname reported by Moonraker on the intended printer. The check reads only the configured printer and camera. For offline setup, select two local JPEGs instead.</p>
+   <label for="expectedPrinter">Expected printer hostname</label>
+   <input id="expectedPrinter" maxlength="128" autocomplete="off" spellcheck="false">
+   <button type="button" class="outline" id="verifyPrinter">Check printer</button>
+   <p id="printerMatch" role="status"></p>
+   <h3>2 · Review two views of the same empty bed</h3>
+   <p>Use full 640 × 480 images with identical framing and lighting. The cable chain must be in a different position in the second frame.</p>
+   <div class="frameGrid">
+    <div><strong>Empty plate</strong><canvas id="emptyPreview" width="640" height="480" aria-label="Empty plate preview" role="img"></canvas>
+     <button type="button" class="outline" id="emptyCapture" disabled>Capture first</button>
+     <label for="emptyFile">Choose first JPEG</label><input type="file" accept="image/jpeg" id="emptyFile">
+    </div>
+    <div><strong>Alternate chain pose</strong><canvas id="alternatePreview" width="640" height="480" aria-label="Alternate pose preview" role="img"></canvas>
+     <button type="button" class="outline" id="alternateCapture" disabled>Capture second</button>
+     <label for="alternateFile">Choose second JPEG</label><input type="file" accept="image/jpeg" id="alternateFile">
+    </div>
+   </div>
+   <p id="frameMessage" role="status">No frames selected.</p>
+   <label><input type="checkbox" id="emptyVerified" disabled>I inspected this printer in person. Both frames show its empty plate with different cable-chain positions.</label>
+   <button type="button" class="primary" id="downloadPair" disabled>Download verified pair</button>
+   <h3>3 · Install on the host</h3>
+   <p>Keep the download private. Transfer it to the host and replace the example path below. Run only for initial calibration while idle. Existing references are preserved.</p>
+   <pre>bash studio calibrate /private/slice-calibration.json --verified-empty</pre>
+  </div>
   <p>Check connector/calibration for empty.jpg, chain.rgb and checksums.env. Verify machine and filament profiles against the printer and loaded spools. This check is required even without Detect Agent.</p>
  </div>
  <div data-guide="Enable Detect Agent" data-path="vision">

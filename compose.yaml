@@ -16,6 +16,9 @@ services:
       dockerfile: deploy/Dockerfile
     network_mode: host
     stdin_open: true
+    environment:
+      STUDIO_SETUP_PRINTER: ${MOONRAKER_URL:-}
+      STUDIO_SETUP_CAMERA: ${CAMERA_BASE:-}
     volumes:
       - "${STUDIO_ROOT}:${STUDIO_ROOT}"
     command: ["python", "dashboard/app.py"]

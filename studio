@@ -70,14 +70,20 @@ case "${1:-demo}" in
     fi
     ;;
   calibrate)
-    if [[ $# != 4 || "$4" != --verified-empty || ! -f "$2" || ! -f "$3" || -L "$2" || -L "$3" ]]; then
-      echo "Provide two verified empty-bed JPEG paths and --verified-empty." >&2
+    mounts=()
+    flags=()
+    if [[ $# == 3 && "$3" == --verified-empty && -f "$2" && ! -L "$2" ]]; then
+      mounts=(-v "$(realpath "$2"):/work/frames/pair.json:ro")
+      flags=(--pair)
+    elif [[ $# == 4 && "$4" == --verified-empty && -f "$2" && -f "$3" && ! -L "$2" && ! -L "$3" ]]; then
+      mounts=(-v "$(realpath "$2"):/work/frames/empty.jpg:ro" -v "$(realpath "$3"):/work/frames/alternate.jpg:ro")
+    else
+      echo "Provide a wizard pair or two verified JPEGs and --verified-empty." >&2
       exit 1
     fi
     exec docker run --rm --network=none --cap-drop=ALL --security-opt=no-new-privileges \
       --user "$STUDIO_UID:$STUDIO_GID" -w /work -v "$STUDIO_ROOT/connector:/work/connector" \
-      -v "$(realpath "$2"):/work/frames/empty.jpg:ro" -v "$(realpath "$3"):/work/frames/alternate.jpg:ro" \
-      "$STUDIO_CONNECTOR_IMAGE" python connector/calibrate.py --verified-empty
+      "${mounts[@]}" "$STUDIO_CONNECTOR_IMAGE" python connector/calibrate.py --verified-empty "${flags[@]}"
     ;;
   up)
     for f in dashboard/lan/login.hash connector/calibration/{empty.jpg,chain.rgb,checksums.env} profiles/machine.json; do

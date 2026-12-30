@@ -1,6 +1,8 @@
 """Real request guards, isolated launcher and calibration with synthetic images."""
 
+import base64
 import hashlib
+from io import BytesIO
 import json
 import os
 import runpy
@@ -252,3 +254,35 @@ def test_reject_non_origins(monkeypatch, value):
     monkeypatch.setenv("CAMERA_BASE", value)
     with pytest.raises(ValueError):
         studio_config.endpoint("CAMERA_BASE", 10088)
+
+
+def test_wizard_pair_is_validated_before_install(private_workspace, monkeypatch):
+    Path("connector").mkdir()
+    Path("frames").mkdir()
+    path = Path("frames/pair.json")
+    monkeypatch.setattr(sys, "argv", ["calibrate.py", "--pair", "--verified-empty"])
+    output = Path("connector/calibration")
+
+    def encoded(image):
+        buffer = BytesIO()
+        image.save(buffer, "JPEG")
+        return base64.b64encode(buffer.getvalue()).decode()
+
+    image = Image.linear_gradient("L").resize((640, 480))
+    first = encoded(image)
+    alternate = encoded(image.transpose(Image.Transpose.FLIP_TOP_BOTTOM))
+
+    def submit(confirmed, second):
+        path.write_text(json.dumps(dict(empty=first, alternate=second, confirmed=confirmed)))
+        calibrate.main()
+
+    for flag, second in ((False, alternate), (True, first), (True, "invalid data")):
+        with pytest.raises(ValueError):
+            submit(flag, second)
+        assert not output.exists()
+    submit(True, alternate)
+    before = {item.name: item.read_bytes() for item in output.iterdir()}
+    assert before["empty.jpg"] == base64.b64decode(first)
+    with pytest.raises(FileExistsError):
+        submit(True, alternate)
+    assert before == {item.name: item.read_bytes() for item in output.iterdir()}

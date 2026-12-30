@@ -1,3 +1,4 @@
+import {installCalibration} from './calibration.js'
 const dialog = document.querySelector('#setupGuide')
 const find = selector => dialog.querySelector(selector)
 const steps = [...dialog.querySelectorAll('[data-guide]')]
@@ -77,7 +78,9 @@ function controls(busy) {
   for (const group of dialog.querySelectorAll('fieldset')) group.disabled = busy
 }
 
-export function installGuide(api) {
+export function installGuide(api, download) {
+  const discard = installCalibration(api, download)
+  dialog.addEventListener('close', discard)
   async function load() {
     controls(true)
     try {
@@ -105,6 +108,7 @@ export function installGuide(api) {
         position = step
         render()
       }
+      discard()
       if (state === 'finished') dialog.close()
       if (state === 'active') focusStep()
     } catch (error) {
@@ -118,7 +122,7 @@ export function installGuide(api) {
   document.querySelector('#openGuide').onclick = openWizard
   document.querySelector('#resumeGuide').onclick = openWizard
   document.querySelector('#skipGuide').onclick = () => move(position, 'skipped')
-  dialog.onchange = render
+  dialog.onchange = event => { if (event.target.type === 'radio') render() }
   find('#guideClose').onclick = () => dialog.close()
   next.onclick = () => {
     if (position + 1 === find('#guideProgress').max) return move(position, 'finished')
