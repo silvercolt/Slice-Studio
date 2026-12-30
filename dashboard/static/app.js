@@ -763,7 +763,7 @@ async function snapshot(){
 }
 $('mrefresh').onclick=()=>{updateMonitor().catch(reportError);snapshot().catch(reportError)}
 $('msnap').onclick=snapshot
-const settings=installSettings(api,()=>snapshot().catch(reportError))
+const settings=installSettings(api,()=>snapshot().catch(reportError),reportError)
 setInterval(()=>{if(!document.hidden)updateMonitor().catch(reportError)},10000)
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){updateMonitor().catch(reportError);snapshot().catch(reportError)}})
 updateMonitor().catch(reportError)
@@ -792,7 +792,7 @@ async function showSettings(health=false){
  if(current && current.id!=='viewSettings')previousTab=current.id
  await tab('viewSettings')
  status61().catch(reportError)
- settings.refreshHealth()
+ settings.refreshHealth().catch(reportError)
  const heading=$(health?'healthHeading':'preferencesTitle')
  heading.focus()
  heading.scrollIntoView({block:'center'})

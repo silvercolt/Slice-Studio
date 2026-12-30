@@ -40,7 +40,7 @@ function renderHealth(rows, demo) {
   byId('healthLabel').textContent = label
 }
 
-export function installSettings(api, snapshot) {
+export function installSettings(api, snapshot, reportError) {
   let current
   let services
   let lastFrame = 0
@@ -117,10 +117,11 @@ export function installSettings(api, snapshot) {
   })
   reload.onclick = () => sync()
   byId('checkServices').onclick = refreshHealth
-  sync()
-  refreshHealth()
-  setInterval(refreshHealth, 30000)
-  document.addEventListener('visibilitychange', refreshHealth)
+  const observe = () => refreshHealth().catch(reportError)
+  sync().catch(reportError)
+  observe()
+  setInterval(observe, 30000)
+  document.addEventListener('visibilitychange', observe)
   return {
     refreshHealth,
     frame(ok) {
