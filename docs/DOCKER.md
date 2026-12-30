@@ -44,7 +44,7 @@ bash studio build
 bash studio password
 ```
 
-4. Confirm the actual bed is clear. Follow the [two-frame calibration instructions](PRINTER.md#4-optional-verified-upload-and-print-approval). Only after personally verifying the empty bed and alternate cable-chain position, run the following with your own full-resolution images.
+4. Use [guided two-frame calibration](SETUP.md#calibrate-the-empty-bed) for a new installation, or follow the manual procedure below. Confirm the actual bed is clear. Follow the [two-frame calibration instructions](PRINTER.md#4-optional-verified-upload-and-print-approval). Only after personally verifying the empty bed and alternate cable-chain position, run the following with your own full-resolution images.
 
 ```bash
 bash studio calibrate /private/empty.jpg /private/alternate.jpg --verified-empty

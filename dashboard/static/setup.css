@@ -59,6 +59,6 @@
 #frameReview input[type=file]{padding:4px;font-size:12px}
 #frameReview button{font-size:14px;margin:5px 0}
 .frameGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
-.frameGrid canvas{display:block;width:100%;background:#17222f;border-radius:10px;margin-top:6px}
+.frameGrid canvas{display:block;position:static;cursor:default;width:100%;height:auto;background:#17222f;border-radius:10px;margin-top:6px}
 #frameReview [role=status]:not(:empty){color:#22384c;background:#ecf3fa;border-radius:8px;padding:10px}
 @media(max-width:540px){.frameGrid{grid-template-columns:minmax(0,1fr)}}
