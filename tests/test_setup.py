@@ -75,3 +75,6 @@ def test_unavailable(probe, monkeypatch):
     assert probe().status_code == 409
     monkeypatch.setattr(v6monitor, "fetch", lambda *_: b'{"result":{"state":"ready"}}')
     assert probe().status_code == 409
+
+    monkeypatch.setattr(v6monitor, "fetch", lambda *_: b'{"result":null}')
+    assert probe().status_code == 409

@@ -7,6 +7,7 @@ import re
 from urllib.parse import urlsplit
 
 from flask import abort, jsonify, request
+from werkzeug.exceptions import Conflict
 
 import studio_config
 import v6monitor
@@ -38,7 +39,7 @@ def identify():
     result = json.loads(v6monitor.fetch(origin("printer") + "/printer/info", 65536))
     info = result.get("result") if isinstance(result, dict) else None
     if not isinstance(info, dict) or info.get("state") != "ready":
-        abort(409, "Printer is not ready. Check the machine and Moonraker.")
+        raise Conflict("Printer is not ready. Check the machine and Moonraker.")
     name = info.get("hostname")
     if not isinstance(name, str) or not re.fullmatch(r"[A-Za-z0-9_.-]{1,128}", name):
         abort(409, "The printer did not report a usable hostname.")
