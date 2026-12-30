@@ -26,7 +26,12 @@ assert not any(Path("jobs").iterdir())
 assert not Path("build").exists() and not Path("connector").exists()
 assert Path("dashboard/static/twist.stl").stat().st_size > 84
 assert len(list(Path("slots").glob("*.json"))) == 4
-assert app.app.test_client().get("/", base_url=app.ORIGIN).status_code == 200
+client = app.app.test_client()
+assert client.get("/", base_url=app.ORIGIN).status_code == 200
+assert client.get("/static/settings.js", base_url=app.ORIGIN).status_code == 200
+headers = {"X-Session": app.KEY}
+assert client.get("/api/preferences", base_url=app.ORIGIN, headers=headers).json["revision"] == 1
+assert client.get("/api/health", base_url=app.ORIGIN, headers=headers).json == {"mode": "Demo"}
 PY
     "${run[@]}" -v "$PWD/requirements.txt:/requirements.txt:ro" slice-studio-dashboard:local \
       python -m pip install --dry-run --no-index -r /requirements.txt

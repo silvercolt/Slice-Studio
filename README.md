@@ -11,6 +11,8 @@
 
 ## Quick start
 
+**Release availability.** Check [published releases](https://github.com/silvercolt/Slice-Studio/releases) before using the versioned examples below. If the candidate is unpublished, use the latest published tag and its instructions, or build this checkout locally with `bash studio demo`.
+
 **Recommended installation — Docker Compose with prebuilt Docker Hub images.** On Linux x86-64 with Docker Engine and Compose v2.24+, start the dashboard without cloning the repository or building an image.
 
 ```bash
@@ -28,6 +30,8 @@ This preview runs `silvercolt/slice-studio:1.1.0` on loopback and keeps sample d
 [Copy the example docker-compose.yml](docs/INSTALL.md#1-docker-compose-with-prebuilt-images) · [Build and run from source](docs/INSTALL.md#2-docker-build-and-run-from-source) · [Run without containers](docs/INSTALL.md#3-non-containerized-python-setup)
 
 ## Before printing
+
+Open **gear → Settings** for [preferences, service health and upgrade instructions](docs/SETTINGS.md).
 
 Open **gear → Setup Wizard** in the dashboard or follow the [guided Docker setup](docs/SETUP.md) to configure the printer connector and optional Detect Agent. The v1.0.0 image uses the written guide only.
 

@@ -15,11 +15,13 @@ function renderHealth(rows, demo) {
   const list = byId('serviceList')
   list.replaceChildren()
   let partial = false
+  let problem = false
   for (const [name, value] of Object.entries(rows)) {
     const status = value || 'Unknown'
     const ok = observed.has(status)
     const disabled = status === 'Disabled'
-    if (!ok && !disabled) partial = true
+    if (status === 'Unverified' || status === 'Native · unverified') partial = true
+    else if (!ok && !disabled) problem = true
     const entry = document.createElement('div')
     const badge = document.createElement('strong')
     badge.textContent = status
@@ -31,9 +33,11 @@ function renderHealth(rows, demo) {
     list.append(entry)
   }
   const trigger = byId('healthButton')
-  trigger.dataset.state = partial ? 'check' : 'good'
-  byId('healthLabel').textContent = partial ? 'Check' : 'Healthy'
-  if (demo && !partial) byId('healthLabel').textContent = 'Demo'
+  trigger.dataset.state = partial || problem ? 'check' : 'good'
+  let label = demo ? 'Demo' : 'Healthy'
+  if (partial) label = 'Partial'
+  if (problem) label = 'Check'
+  byId('healthLabel').textContent = label
 }
 
 export function installSettings(api, snapshot) {
@@ -78,6 +82,7 @@ export function installSettings(api, snapshot) {
 
   function apply(data) {
     current = data
+    byId('monitorLabel').textContent = data.label
     byId('printerLabel').value = data.label
     byId('healthButton').title = data.label + ' · System health'
     byId('mauto').checked = data.refresh > 0

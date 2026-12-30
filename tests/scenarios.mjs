@@ -454,7 +454,7 @@ async function setupGuide({go,page,click,text,posts}){
 }
 async function settingsPage({page,go,click,text,state,last,posts}){
  await go()
- await text('#healthLabel','Check')
+ await text('#healthLabel','Partial')
  await click('#healthButton')
  await text('#serviceList','Running')
  await text('#serviceList','Unverified')
@@ -481,6 +481,7 @@ async function settingsPage({page,go,click,text,state,last,posts}){
  state.reject.health='Offline'
  await click('#checkServices')
  await text('#serviceList','Unknown')
+ await text('#healthLabel','Check')
  delete state.reject.health
  state.health={mode:'Demo'}
  await click('#checkServices')

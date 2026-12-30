@@ -4,7 +4,7 @@
 
 Open **gear → Setup Wizard** in the dashboard header or follow this page from a terminal. The wizard is a manual checklist. It shows commands for your choices and remembers your place while the page stays open. It cannot inspect your host, save credentials, or authorize a print. **The v1.0.0 dashboard predates the wizard.** Use this page with its matching release checkout, or build the current source for the interactive guide.
 
-The top-right gear also opens **Settings** from any tab. Adjust Live camera refresh, review the detection pause policy and manage browser alerts there. Camera refresh applies while Monitor is open and resets on reload. Changing the printer pause policy requires confirmation.
+The top-right gear also opens **Settings** from any tab. Adjust Live camera refresh, review the detection pause policy and manage browser alerts there. [Save installation preferences and inspect health](SETTINGS.md). Camera refresh applies while Monitor is open. Changing the printer pause policy requires confirmation.
 
 ## Choose your installation
 

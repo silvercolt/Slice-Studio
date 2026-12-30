@@ -4,6 +4,8 @@
 
 ## Quick start
 
+**Release availability.** Check [published releases](https://github.com/silvercolt/Slice-Studio/releases) before using the versioned examples below. If the candidate is unpublished, use the latest published tag and its instructions, or build this checkout locally with `bash studio demo`.
+
 **Recommended — Docker Compose with prebuilt Docker Hub images.** Choose this for a published release on Linux x86-64. Use a [source build](#2-docker-build-and-run-from-source) for unreleased changes or the [native Python setup](#3-non-containerized-python-setup) for local development without containers.
 
 ### 1. Docker Compose with prebuilt images
