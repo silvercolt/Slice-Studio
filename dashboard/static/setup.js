@@ -26,18 +26,6 @@ function render() {
   find('#guideNext').textContent = position === route.length - 1 ? 'Finish' : 'Continue'
 }
 
-function navigate(index) {
-  if (index >= find('#guideProgress').max) {
-    dialog.close()
-    position = 0
-    return
-  }
-  position = index
-  render()
-  find('#guideHeading').focus()
-  dialog.scrollTop = 0
-}
-
 const preferences = document.querySelector('#preferences')
 export function closeMenu() {
   preferences.open = false
@@ -51,17 +39,95 @@ function dismissOutside(event) {
 }
 document.addEventListener('pointerdown', dismissOutside)
 document.addEventListener('focusin', dismissOutside)
-document.querySelector('#openGuide').onclick = () => {
-  closeMenu()
+const promptBox = document.querySelector('#setupPrompt')
+const message = find('#guideMessage')
+const next = find('#guideNext')
+let saved
+let pending = false
+
+function restore(data) {
+  saved = data
+  position = data.state === 'finished' ? 0 : data.step
+  for (const option of dialog.querySelectorAll('input[type=radio]')) {
+    option.checked = option.value === data[option.name]
+  }
+  promptBox.hidden = !['new','active'].includes(data.state)
+  document.querySelector('#resumeGuide').textContent = data.state === 'new' ? 'Start setup' : 'Resume setup'
   render()
-  dialog.showModal()
-  navigate(position)
 }
-dialog.onchange = render
-find('#guideClose').onclick = () => dialog.close()
-find('#guideNext').onclick = () => navigate(position + 1)
-find('#guideBack').onclick = () => navigate(position - 1)
-find('#guideReset').onclick = () => {
-  for (const option of dialog.querySelectorAll('input')) option.checked = option.defaultChecked
-  navigate(0)
+
+function openWizard() {
+  closeMenu()
+  dialog.showModal()
+  render()
+  focusStep()
+}
+
+function focusStep() {
+  find('#guideHeading').focus()
+  dialog.scrollTop = 0
+}
+
+function controls(busy) {
+  pending = busy
+  next.disabled = busy
+  find('#guideBack').disabled = busy || position === 0
+  find('#guideReset').disabled = busy
+  document.querySelector('#skipGuide').disabled = busy
+  for (const group of dialog.querySelectorAll('fieldset')) group.disabled = busy
+}
+
+export function installGuide(api) {
+  async function load() {
+    controls(true)
+    try {
+      restore(await api('setup'))
+    } catch {
+      message.textContent = 'Progress unavailable. Reload the page to retry. You can still review the guide.'
+    } finally {
+      controls(false)
+    }
+  }
+
+  async function move(step, state = 'active') {
+    if (pending) return
+    const choice = {
+      target: find('[name=target]:checked').value,
+      images: find('[name=images]:checked').value,
+      step, state, revision: saved?.revision
+    }
+    controls(true)
+    try {
+      if (saved) {
+        restore(await api('setup', choice))
+        message.textContent = 'Saved on this installation'
+      } else {
+        position = step
+        render()
+      }
+      if (state === 'finished') dialog.close()
+      if (state === 'active') focusStep()
+    } catch (error) {
+      message.textContent = error.message
+      if (!dialog.open) openWizard()
+    } finally {
+      controls(false)
+    }
+  }
+
+  document.querySelector('#openGuide').onclick = openWizard
+  document.querySelector('#resumeGuide').onclick = openWizard
+  document.querySelector('#skipGuide').onclick = () => move(position, 'skipped')
+  dialog.onchange = render
+  find('#guideClose').onclick = () => dialog.close()
+  next.onclick = () => {
+    if (position + 1 === find('#guideProgress').max) return move(position, 'finished')
+    return move(position + 1)
+  }
+  find('#guideBack').onclick = () => move(position - 1)
+  find('#guideReset').onclick = () => {
+    for (const option of dialog.querySelectorAll('input[type=radio]')) option.checked = option.defaultChecked
+    return move(0)
+  }
+  return load()
 }

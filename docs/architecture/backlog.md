@@ -11,7 +11,7 @@ Read top to bottom. Each row is an independently testable increment. The prerequ
 | P14 | 1.1.0 | P13 | ASR-08 | ADR-002 | Validate the 1.1 upgrade and recovery path | Document rollback, test the DEV deployment and verify all images without publishing. |
 | W21 | 1.2.0 | P14 | ASR-01 | ADR-001 | Add resumable first-run setup | Persist nonsecret progress. Resume after restart or skip safely. |
 | W22 | 1.2.0 | W21 | ASR-03 | ADR-003 | Verify printer and camera connectivity | Validate trusted destinations, timeouts and wrong-device handling. |
-| W23 | 1.2.0 | W22 | ASR-04 | ADR-002 | Guide visual bed calibration | Require two checked frames and operator confirmation. Keep old references on failure. |
+| W23 | 1.2.0 | W22 | ASR-04 | ADR-006 | Guide visual bed calibration | Require two checked frames and operator confirmation. Keep old references on failure. |
 | M31 | 1.3.0 | W23 | ASR-06 | ADR-004 | Isolate Docker operations behind a broker | Reject arbitrary images, paths and commands. Remove direct dashboard socket access. |
 | M32 | 1.3.0 | M31 | ASR-06 | ADR-004 | Install optional components from one Compose deployment | Resolve compatible signed versions and recover from interrupted model downloads. |
 | R41 | 1.4.0 | M32 | ASR-02 | ADR-004 | Back up and restore private state | Restore a disposable installation and compare evidence, history and settings. |

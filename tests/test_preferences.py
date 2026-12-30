@@ -128,3 +128,33 @@ def test_health_evidence(site, tmp_path, monkeypatch):
     degraded = health.capabilities(tmp_path, {"checked": 1, "online": True}, True)
     assert degraded["printer"] == "Check telemetry"
     assert degraded["connector"] == degraded["slicer"] == "Unknown"
+
+
+def test_setup_progress_is_separate_and_revisioned(site, tmp_path):
+    url = "/api/setup"
+    assert app.app.test_client().get(url, base_url=app.ORIGIN).status_code == 403
+    original = preferences.store(tmp_path)
+    first = site.get(url, base_url=app.ORIGIN).json
+    assert first["state"] == "new"
+    payload = dict(first, target="vision", step=5, state="active")
+    assert site.post(url, base_url=app.ORIGIN, json=payload).status_code == 400
+    token = site.get("/api/csrf", base_url=app.ORIGIN).json["token"]
+
+    def save(data):
+        return site.post(url, base_url=app.ORIGIN, json=data, headers={"X-CSRFToken": token})
+
+    for invalid in (
+        dict(payload, secret="no"),
+        dict(payload, target=[]),
+        dict(payload, step=True),
+        dict(payload, state="finished"),
+        dict(payload, revision=0),
+        dict(payload, state="other"),
+    ):
+        assert save(invalid).status_code == 400
+    saved = save(payload)
+    assert saved.json == dict(payload, revision=2)
+    assert save(payload).status_code == 409
+    assert site.get(url, base_url=app.ORIGIN).json == saved.json
+    assert preferences.store(tmp_path) == original
+    assert save(dict(saved.json, step=6, state="finished")).json["state"] == "finished"

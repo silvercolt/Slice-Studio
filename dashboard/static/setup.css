@@ -46,3 +46,9 @@
 #guideReset{color:#506174}
 @media(max-width:1100px){.bar{column-gap:12px}.bar{height:auto;flex-wrap:wrap;min-height:74px}}
 @media(max-width:600px){#setupGuide{padding:16px;font-size:14px}.bar{flex-wrap:wrap;height:auto}#guideNext{padding:10px}}
+
+#setupPrompt:not([hidden]){display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin:18px 0;padding:16px 20px;background:#fff;border:1px solid #dae1e8;border-left:4px solid #ec5826;border-radius:12px}
+#setupPrompt div{margin-right:auto}
+#setupPrompt small{display:block;color:#485a70;margin-top:4px}
+#resumeGuide{background:#17222f;color:white;padding:10px 16px;border-radius:8px}
+#guideMessage{color:#51647b;text-align:right;max-width:65%}

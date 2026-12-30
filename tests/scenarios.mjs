@@ -409,7 +409,10 @@ async function setupGuide({go,page,click,text,posts}){
  await menu.click()
  await click('.brand')
  assert.equal(await page.isVisible('#openSettings'),false)
- const next=()=>click('#guideNext')
+ const next=async()=>{
+  await click('#guideNext')
+  await page.waitForSelector('#guideNext:enabled',{state:'attached'})
+ }
  const visible=()=>page.locator('#setupGuide').innerText()
  await click('#preferences summary')
  await click('#openGuide')
@@ -419,6 +422,7 @@ async function setupGuide({go,page,click,text,posts}){
  await next()
  assert.match(await visible(),/bash studio hub demo/)
  await next()
+ await page.waitForSelector('#setupGuide',{state:'hidden'})
  assert.equal(await page.isVisible('#setupGuide'),false)
  await page.setViewportSize({width:390,height:800})
  await click('#preferences summary')
@@ -450,7 +454,7 @@ async function setupGuide({go,page,click,text,posts}){
  await next()
  assert.match(await visible(),/bash studio hub up/)
  await click('#guideClose')
- assert.deepEqual(posts,[])
+ assert.deepEqual(posts.filter(p=>p.key!=='setup'),[])
 }
 async function settingsPage({page,go,click,text,state,last,posts}){
  await go()
@@ -489,4 +493,32 @@ async function settingsPage({page,go,click,text,state,last,posts}){
  await click('#closeSettings')
  assert.ok(await page.isVisible('#studio'))
 }
-export const checks=[settingsPage,setupGuide,detection,referenceChange,toolMapping,requestBoundaries,historyLink,notifications,alerts,workspace,library,history,rawLayers,colors,approval,badReceipt,paused,monitorControls]
+async function resumeSetup({go,page,state,click,text,posts}){
+ state.setup.state='new'
+ await go()
+ await click('#resumeGuide')
+ await click('[value="lan"]')
+ await click('[value="source"]')
+ await click('#guideNext')
+ await text('#guideHeading','Check the host')
+ await page.reload()
+ await text('#resumeGuide','Resume setup')
+ await click('#resumeGuide')
+ await text('#guidePosition','Step 2 of 6')
+ await click('#guideBack')
+ await text('#guideHeading','Choose your installation')
+ assert.ok(await page.isChecked('[value="source"]'))
+ await click('#guideClose')
+ await click('#skipGuide')
+ await page.waitForSelector('#setupPrompt',{state:'hidden'})
+ await page.reload()
+ await page.waitForSelector('#slice:enabled',{state:'attached'})
+ assert.equal(await page.isVisible('#setupPrompt'),false)
+ await click('#preferences summary')
+ await click('#openGuide')
+ state.reject.setup='Changed in another session'
+ await click('#guideNext')
+ await text('#guideMessage','Changed in another session')
+ assert.ok(posts.every(p=>p.key==='setup'))
+}
+export const checks=[resumeSetup,settingsPage,setupGuide,detection,referenceChange,toolMapping,requestBoundaries,historyLink,notifications,alerts,workspace,library,history,rawLayers,colors,approval,badReceipt,paused,monitorControls]
