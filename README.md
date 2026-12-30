@@ -31,6 +31,8 @@ This preview runs `silvercolt/slice-studio:1.3.0` on loopback and keeps sample d
 
 ## Before printing
 
+Review [component management and local image approval](docs/COMPONENTS.md) before starting a private Compose deployment.
+
 Open **gear → Settings** for [preferences, service health and upgrade instructions](docs/SETTINGS.md).
 
 Use the [resumable setup and visual calibration guide](docs/SETUP.md#calibrate-the-empty-bed) for printer checks and first-time references. Open **gear → Setup Wizard** in the dashboard or follow the [guided Docker setup](docs/SETUP.md) to configure the printer connector and optional Detect Agent. The v1.0.0 image uses the written guide only.

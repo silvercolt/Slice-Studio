@@ -49,7 +49,7 @@ docker compose version</pre>
 cd Slice-Studio
 cat VERSION</pre></div>
   <p data-path="source">Open the root of your trusted development checkout containing studio and compose.yaml. Build all components from that revision.</p>
-  <p data-path="printer">The LAN dashboard receives the Docker socket and can control the host. Keep it private. Back up existing data and wait for an idle printer before changes.</p>
+  <p data-path="printer">Only the Compose broker receives the Docker socket. Approve reviewed local images before startup. Keep it private. Back up existing data and wait for an idle printer before changes.</p>
  </div>
  <div data-guide="Explore the demo" data-path="demo">
   <p>From the checkout root, start the dashboard. Open the full temporary URL on the same host.</p>
@@ -110,7 +110,9 @@ docker image inspect slice-studio-vision:local --format '{{.Id}}'</pre>
  </div>
  <div data-guide="Start and verify" data-path="printer">
   <p>Stop any demo and check that the HTTPS port and qidi-mcp name are free. Start only when idle.</p>
-  <pre>bash studio up
+  <p>Review the local image IDs and docs/COMPONENTS.md. Trust signs the installation catalog on this host.</p>
+  <pre>bash studio trust
+bash studio up
 bash studio logs
 docker ps --filter name=qidi-mcp</pre>
   <p>Confirm the LAN dashboard and connector are running. Sign in at your configured HTTPS address. In Monitor → Live, verify the correct camera, plate and fresh telemetry.</p>

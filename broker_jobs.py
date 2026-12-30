@@ -75,6 +75,10 @@ def run_job(action, identifier, root, work, image):
                 return result.stdout
 
 
+SINGLE_TMP = "/tmp:rw,nosuid,nodev,size=512m"  # nosec B108
+MULTI_TMP = "/tmp:rw,nosuid,nodev,size=768m"  # nosec B108
+
+
 def slicer(job, image, multi):
     args = [
         "docker",
@@ -84,11 +88,11 @@ def slicer(job, image, multi):
         "--pull=never",
         "--read-only",
         "--tmpfs",
-        "/tmp:rw,nosuid,nodev,size=768m",  # nosec B108
+        MULTI_TMP if multi else SINGLE_TMP,
         "--cap-drop=ALL",
         "--security-opt=no-new-privileges",
-        "--memory=5g",
-        "--cpus=4",
+        "--memory=5g" if multi else "--memory=4g",
+        "--cpus=4" if multi else "--cpus=3",
         "--pids-limit=256",
         "--ulimit",
         "fsize=134217728:134217728",

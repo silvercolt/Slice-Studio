@@ -57,7 +57,7 @@ Open the entire temporary URL on the same host. Rotate the twist cup in Workspac
 
 ## Configure the private host
 
-The LAN dashboard receives the Docker socket and can control the host. Keep it on a trusted private network. Never run unreviewed code on this host. For an upgrade, back up data and follow [maintenance instructions](DOCKER.md#maintain-and-verify) while idle. The following commands assume a new installation.
+Only the Compose broker receives the Docker socket. Approve reviewed local images before startup. Keep it on a trusted private network. Never run unreviewed code on this host. For an upgrade, back up data and follow [maintenance instructions](DOCKER.md#maintain-and-verify) while idle. The following commands assume a new installation.
 
 Place the verified QIDI Studio 2.7.2.73 Linux AppImage at `build/studio.AppImage`. See [vendor prerequisites](PRINTER.md#1-add-the-slicing-engine).
 
@@ -129,9 +129,12 @@ Do not point the worker at the bare Hub runtime. It uses a local image with pull
 
 ## Start and verify
 
+Review [local image approval](COMPONENTS.md) before running the trust step.
+
 Stop the demo, check that the HTTPS port and container name `qidi-mcp` are free and confirm the printer is idle.
 
 ```bash
+bash studio hub trust
 bash studio hub up
 bash studio hub logs
 docker ps --filter name=qidi-mcp

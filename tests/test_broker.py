@@ -155,3 +155,28 @@ def test_worker_templates(tmp_path):
         assert {"--pull=never", "--network=none", "--read-only", "--user=65534:65534"}.issubset(cmd)
     with pytest.raises(ValueError):
         workers.worker("exec", "pinned", Path("/"))
+
+
+def test_broker_stream(monkeypatch, approved, tmp_path):
+    import os
+    import sys
+
+    endpoint = str(tmp_path / "broker")
+    monkeypatch.setattr(client, "ENDPOINT", endpoint)
+    monkeypatch.setattr(
+        workers, "worker", lambda *args: [sys.executable, "-uc", "print(input().upper())"]
+    )
+    with socketserver.ThreadingUnixStreamServer(endpoint, server.Handler) as service:
+        thread = threading.Thread(target=service.serve_forever)
+        thread.start()
+        try:
+            read, send = os.pipe()
+            os.write(send, b"ping\n")
+            os.close(send)
+            with os.fdopen(read, "rb") as source:
+                result = io.BytesIO()
+                client.connect(["advisor"], source, result)
+                assert result.getvalue() == b"PING\n"
+        finally:
+            service.shutdown()
+            thread.join()

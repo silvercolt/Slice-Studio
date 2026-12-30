@@ -87,7 +87,13 @@ def one_shot(action, arg, images, source):
             timeout=3,
         ).stdout
     if action == "bridge":
-        return bridge(images, source.read(65537))
+        raw = bytearray()
+        while len(raw) <= 65536:
+            chunk = source.read(65537 - len(raw))
+            if not chunk:
+                break
+            raw.extend(chunk)
+        return bridge(images, bytes(raw))
     if action == "status":
         return json.dumps({"version": component_catalog.VERSION}).encode()
     with LIFECYCLE:
