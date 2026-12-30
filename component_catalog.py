@@ -20,12 +20,16 @@ def check(doc):
     images = doc["images"]
     if set(images) != set(ROLES):
         raise ValueError("Unexpected component set")
-    for role, value in images.items():
-        if role == "vision" and value == "disabled":
-            continue
-        if not re.fullmatch("sha256:[0-9a-f]{64}", value):
-            raise ValueError("Expected local image content ID")
-    return images
+    return {role: content_id(role, images[role]) for role in ROLES}
+
+
+def content_id(role, value):
+    if role == "vision" and value == "disabled":
+        return "disabled"
+    if not isinstance(value, str) or not re.fullmatch("sha256:[0-9a-f]{64}", value):
+        raise ValueError("Expected local image content ID")
+    number = int(value[7:], 16)
+    return f"sha256:{number:064x}"
 
 
 def approve(ids, keys, trusted):

@@ -180,3 +180,19 @@ def test_broker_stream(monkeypatch, approved, tmp_path):
         finally:
             service.shutdown()
             thread.join()
+
+
+def test_canonical_content_ids():
+    identifier = "sha256:" + "0" * 63 + "f"
+    assert catalog.content_id("slicer", identifier) == identifier
+    assert catalog.content_id("vision", "disabled") == "disabled"
+    for invalid in (
+        None,
+        "disabled",
+        identifier + " --privileged",
+        "sha256:abc",
+        "-" * 64,
+        identifier + "\n",
+    ):
+        with pytest.raises(ValueError):
+            catalog.content_id("slicer", invalid)
