@@ -452,4 +452,40 @@ async function setupGuide({go,page,click,text,posts}){
  await click('#guideClose')
  assert.deepEqual(posts,[])
 }
-export const checks=[setupGuide,detection,referenceChange,toolMapping,requestBoundaries,historyLink,notifications,alerts,workspace,library,history,rawLayers,colors,approval,badReceipt,paused,monitorControls]
+async function settingsPage({page,go,click,text,state,last,posts}){
+ await go()
+ await text('#healthLabel','Check')
+ await click('#healthButton')
+ await text('#serviceList','Running')
+ await text('#serviceList','Unverified')
+ await text('#baseline','Alerts only')
+ assert.deepEqual(posts,[])
+ await page.fill('#printerLabel','My studio')
+ await page.check('#mauto')
+ await page.selectOption('#cadence','30')
+ await click('#savePreferences')
+ await text('#preferenceResult','Preferences saved')
+ assert.deepEqual(last('preferences'),{revision:1,label:'My studio',refresh:30})
+ await page.reload()
+ await click('#preferences summary')
+ await click('#openSettings')
+ await page.waitForSelector('#savePreferences:enabled')
+ assert.equal(await page.inputValue('#printerLabel'),'My studio')
+ assert.equal(await page.inputValue('#cadence'),'30')
+ state.reject.preferences='Preferences changed elsewhere.'
+ await click('#savePreferences')
+ await text('#preferenceResult','changed elsewhere')
+ delete state.reject.preferences
+ await click('#reloadPreferences')
+ await page.waitForSelector('#savePreferences:enabled')
+ state.reject.health='Offline'
+ await click('#checkServices')
+ await text('#serviceList','Unknown')
+ delete state.reject.health
+ state.health={mode:'Demo'}
+ await click('#checkServices')
+ await text('#healthLabel','Demo')
+ await click('#closeSettings')
+ assert.ok(await page.isVisible('#studio'))
+}
+export const checks=[settingsPage,setupGuide,detection,referenceChange,toolMapping,requestBoundaries,historyLink,notifications,alerts,workspace,library,history,rawLayers,colors,approval,badReceipt,paused,monitorControls]

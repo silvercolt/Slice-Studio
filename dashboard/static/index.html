@@ -12,26 +12,15 @@ Alert Center <span id="badge78">0</span><svg class="arrow78" aria-hidden="true" 
  <div class="row77 actions77"><button type="button" id="action77"></button><button type="button" id="ack77">Acknowledge</button></div>
 </div></div></div>
 <header><div class="wrap bar"><strong class="brand"><svg width="34" height="34" viewBox="0 0 36 36" fill="#ff6032"><path d="M18 1 35 10 18 19 1 10Z M1 15 18 24 35 15V20L18 29 1 20Z M1 24 18 33 35 24V27L18 36 1 27Z"/></svg>Slice Studio</strong>
-<nav><button data-tab="studio" class="active">Workspace</button><button data-tab="library">Filaments</button><button data-tab="history">Jobs</button><button data-tab="monitor">Monitor</button></nav><div class="host"><i></i> Slice Studio</div>
+<nav><button data-tab="studio" class="active">Workspace</button><button data-tab="library">Filaments</button><button data-tab="history">Jobs</button><button data-tab="monitor">Monitor</button></nav><button id="healthButton" class="host" aria-describedby="healthLabel" aria-label="System health"><i></i><span id="healthLabel">Checking</span></button>
 <details id="preferences">
 <summary aria-label="Settings menu" title="Settings menu"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round">
 <path d="M19.75 10.02 22.35 10.22 22.35 13.78 19.75 13.98 18.88 16.08 20.57 18.06 18.06 20.57 16.08 18.88 13.98 19.75 13.78 22.35 10.22 22.35 10.02 19.75 7.92 18.88 5.94 20.57 3.43 18.06 5.12 16.08 4.25 13.98 1.65 13.78 1.65 10.22 4.25 10.02 5.12 7.92 3.43 5.94 5.94 3.43 7.92 5.12 10.02 4.25 10.22 1.65 13.78 1.65 13.98 4.25 16.08 5.12 18.06 3.43 20.57 5.94 18.88 7.92Z"/><circle cx="12" cy="12" r="3.4"/></svg></summary>
 <div><button type="button" id="openGuide" aria-haspopup="dialog">Setup Wizard</button>
-<button type="button" id="openSettings" aria-haspopup="dialog">Settings</button></div>
+<button type="button" id="openSettings" aria-controls="viewSettings">Settings</button></div>
 </details>
 </div></header>
-<dialog id="viewSettings" aria-labelledby="preferencesTitle">
-<div class="guideRow"><h2 id="preferencesTitle">Settings</h2><button type="button" id="closeSettings" aria-label="Close settings">✕</button></div>
-<div class="panel"><h2>Camera and detection</h2>
-<label class="auto"><input type="checkbox" id="mauto"> Refresh the Live camera every 15 seconds</label>
-<div class="row"><strong>Detection policy</strong><button class="outline" id="vpolicy" disabled>Loading</button></div>
-<p>Choose alerts only or allow repeated detections to pause a print. Changes require confirmation on the HTTPS dashboard.</p></div>
-<div class="panel"><h2>Print notifications</h2><p>Completion, failure, suspected spaghetti and automatic pauses.</p>
-<div id="emailstate"></div><div id="pushstate"></div><p id="pushhint"></p>
-<button id="enablepush" class="outline" disabled>Enable browser alerts</button>
-<p id="pushresult" role="status"></p><small id="lastdelivery"></small><p id="deliverycheck"></p><button id="localtest" class="simple" hidden>Test local banner</button></div>
-<details class="panel"><summary>How monitoring works</summary><p>Slice Studio checks the printer about every 10 seconds, even with your browser closed. It keeps 80 events and the last 10 finished jobs. This tab shows alerts when open. Camera monitoring can pause a verified active print. Delivery uses configured external channels.</p><p>Alerts include printer errors, no file progress for 5 minutes, loss of telemetry for 3 checks, enabled sensors reporting no filament, disabled or unavailable sensors for 20 seconds during active printing, and temperatures 15 °C or more off a settled target for 90 seconds. Heating and material changes can look like stalls. Inspect the printer before acting.</p></details>
-</dialog>
+
 <dialog id="setupGuide" aria-labelledby="guideHeading">
  <div class="guideRow"><strong>Slice Studio / Setup</strong><button id="guideClose" aria-label="Close setup">✕</button></div>
  <progress id="guideProgress" aria-label="Setup progress"></progress>
@@ -108,6 +97,35 @@ docker ps --filter name=qidi-mcp</pre>
  <div class="guideRow"><button id="guideReset">Start over</button><button id="guideBack">Back</button><button id="guideNext">Continue</button></div>
 </dialog>
 <main class="wrap">
+<section id="viewSettings" hidden aria-labelledby="preferencesTitle">
+<div class="row"><h1 id="preferencesTitle" tabindex="-1">Settings</h1><button type="button" id="closeSettings" class="outline">← Back</button></div>
+<div class="settingsGrid">
+<div class="settingsPanels">
+<div class="panel"><h2>General</h2>
+<p>Shared by everyone using this installation. These preferences do not change the printer.</p>
+<label for="printerLabel">Printer display name</label>
+<input id="printerLabel" maxlength="32" autocomplete="off">
+<label class="auto"><input type="checkbox" id="mauto"> Refresh the camera in Monitor</label>
+<label for="cadence">Refresh interval</label>
+<select id="cadence"><option value="15">15 seconds</option><option value="30">30 seconds</option><option value="60">60 seconds</option></select>
+<div class="row"><button class="primary" id="savePreferences" disabled>Save preferences</button><button class="simple" id="reloadPreferences" disabled>Reload</button></div>
+<p role="status" id="preferenceResult"></p></div>
+<div class="panel"><h2>Detection</h2><small id="baseline"></small>
+<div class="row"><strong>Detection policy</strong><button class="outline" id="vpolicy" disabled>Loading</button></div>
+<p>Choose alerts only or allow repeated detections to pause a print. Changes require confirmation on the HTTPS dashboard.</p></div>
+<div class="panel"><h2>Print notifications</h2><p>Completion, failure, suspected spaghetti and automatic pauses.</p>
+<div id="emailstate"></div><div id="pushstate"></div><p id="pushhint"></p>
+<button id="enablepush" class="outline" disabled>Enable browser alerts</button>
+<p id="pushresult" role="status"></p><small id="lastdelivery"></small><p id="deliverycheck"></p><button id="localtest" class="simple" hidden>Test local banner</button></div>
+<details class="panel"><summary>How monitoring works</summary><p>Slice Studio checks the printer about every 10 seconds, even with your browser closed. It keeps 80 events and the last 10 finished jobs. This tab shows alerts when open. Camera monitoring can pause a verified active print. Delivery uses configured external channels.</p><p>Alerts include printer errors, no file progress for 5 minutes, loss of telemetry for 3 checks, enabled sensors reporting no filament, disabled or unavailable sensors for 20 seconds during active printing, and temperatures 15 °C or more off a settled target for 90 seconds. Heating and material changes can look like stalls. Inspect the printer before acting.</p></details>
+</div>
+<div class="panel" id="systemHealth">
+<div class="row"><h2 tabindex="-1" id="healthHeading">System health</h2><button id="checkServices" class="simple">Refresh</button></div>
+<small id="checkedAt"></small>
+<p>Read-only observations. Verify the printer in person before starting a job.</p>
+<div id="serviceList"></div>
+</div></div></section>
+
 <section id="studio"><div class="heading"><div><span class="label">QIDI PLUS4 &nbsp; / &nbsp; 0.4 MM NOZZLE</span><h1 id="name">Loading workspace…</h1></div><button id="latest66" class="outline">Latest staged</button><button id="upload" class="outline"><b>↑</b> Open STL / 3MF</button><input type="file" accept=".stl,.3mf" id="file" aria-label="Open STL or 3MF model" hidden></div>
 <div class="layout"><div class="scene"><div id="viewer"><canvas id="model" aria-label="Drag to orbit the 3D model"></canvas><div class="top"><span id="source" class="chip">SAMPLE MODEL</span><button id="reset" title="Reset camera">⟲ &nbsp; Reset view</button></div>
 <div id="guide">Drag to rotate &nbsp; · &nbsp; Scroll to zoom</div><div id="drop" hidden>Drop STL or multipart 3MF here</div></div>

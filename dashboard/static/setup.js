@@ -39,7 +39,7 @@ function navigate(index) {
 }
 
 const preferences = document.querySelector('#preferences')
-function closeMenu() {
+export function closeMenu() {
   preferences.open = false
   preferences.querySelector('summary').focus()
 }
@@ -51,11 +51,6 @@ function dismissOutside(event) {
 }
 document.addEventListener('pointerdown', dismissOutside)
 document.addEventListener('focusin', dismissOutside)
-document.querySelector('#closeSettings').onclick = () => document.querySelector('#viewSettings').close()
-export function openSettings() {
-  closeMenu()
-  document.querySelector('#viewSettings').showModal()
-}
 document.querySelector('#openGuide').onclick = () => {
   closeMenu()
   render()

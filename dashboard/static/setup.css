@@ -5,8 +5,24 @@
 #preferences>div{position:absolute;top:calc(100% + 6px);right:0;z-index:1000;min-width:184px;background:white;color:#182332;border-radius:12px;padding:6px;box-shadow:0 8px 32px #10213030;border:1px solid #dae1e8}
 #preferences button{display:block;width:100%;padding:11px 14px;text-align:left;border-radius:7px;font-size:14px}
 #preferences button:is(:hover,:focus-visible){background:#fff2eb;color:#97340d}
-#viewSettings{width:min(94%,600px);color:#182332;background:#f4f5f7;padding:18px}
-#viewSettings .panel{padding:16px;margin-top:12px}
+#viewSettings{max-width:1080px;margin:0 auto;color:#182332;padding:22px 0}
+.settingsGrid{display:grid;grid-template-columns:1.15fr 1fr;align-items:start;gap:20px;margin-top:12px}
+.settingsGrid>div{min-width:0}
+#viewSettings .panel{padding:22px;margin-bottom:16px;overflow-wrap:anywhere}
+#viewSettings label{display:block;font-weight:600}
+#viewSettings #printerLabel,#viewSettings #cadence{width:100%;margin:6px 0 16px;padding:10px;border:1px solid #b9c6cf;border-radius:8px;background:white}
+#viewSettings small{display:block;margin:8px 0;color:#485a70}
+#serviceList>div{padding:12px 0;border-top:1px solid #e0e6ec;font-weight:600}
+#serviceList small{font-weight:400}
+#serviceList strong{float:right;font-size:12px;border-radius:6px;padding:3px 7px;color:#885109;background:#fff0d5}
+#serviceList [data-state=good]{background:#e1f8ed;color:#106340}
+#serviceList [data-state=off]{background:#e4eaf1;color:#42546a}
+#healthButton{white-space:nowrap;min-height:38px;padding:0 3px}
+#healthButton i{background:#ffbf69}
+#healthButton[data-state=good] i{background:#62d7aa}
+#healthButton:hover{color:white}
+@media(max-width:850px){.settingsGrid{grid-template-columns:1fr;gap:0}}
+@media(max-width:500px){#viewSettings .panel{padding:15px}#healthButton{letter-spacing:0;gap:5px}}
 #viewSettings .auto{white-space:normal;display:flex;align-items:center;gap:8px;margin-bottom:16px}
 #viewSettings .row{flex-wrap:wrap}
 #viewSettings p{font-size:14px;color:#485a70}
