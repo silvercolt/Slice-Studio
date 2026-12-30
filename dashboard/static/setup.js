@@ -38,7 +38,26 @@ function navigate(index) {
   dialog.scrollTop = 0
 }
 
+const preferences = document.querySelector('#preferences')
+function closeMenu() {
+  preferences.open = false
+  preferences.querySelector('summary').focus()
+}
+preferences.addEventListener('keydown', event => {
+  if (event.key === 'Escape' && preferences.open) closeMenu()
+})
+function dismissOutside(event) {
+  if (preferences.open && !preferences.contains(event.target)) preferences.open = false
+}
+document.addEventListener('pointerdown', dismissOutside)
+document.addEventListener('focusin', dismissOutside)
+document.querySelector('#closeSettings').onclick = () => document.querySelector('#viewSettings').close()
+export function openSettings() {
+  closeMenu()
+  document.querySelector('#viewSettings').showModal()
+}
 document.querySelector('#openGuide').onclick = () => {
+  closeMenu()
   render()
   dialog.showModal()
   navigate(position)

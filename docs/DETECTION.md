@@ -21,7 +21,7 @@ export STUDIO_VISION=1
 
 The [image build](../dashboard/v61/model/Dockerfile) downloads an Obico ONNX model and checks its digest. The worker uses the local image with pulling disabled. Make sure container UID 65534 can read the mounted `dashboard/v61/stream66.py` script. The detector runs on CPU with a limit of two CPUs and 1500 MiB of memory.
 
-Set the same two variables in the environment used to launch Gunicorn and restart that service. Exports in a terminal only affect processes launched from that shell. Keep one Gunicorn worker. On the first initialization, `python initialize.py` creates `dashboard/v61/manual-only`. Check the displayed pause policy on existing installations because initialization preserves prior choices.
+Set the same two variables in the environment used to launch Gunicorn and restart that service. Exports in a terminal only affect processes launched from that shell. Keep one Gunicorn worker. On the first initialization, `python initialize.py` creates `dashboard/v61/manual-only`. Check the pause policy under **gear → Settings** in the current dashboard (Monitor → Detection in v1.0.0) on existing installations because initialization preserves prior choices.
 
 1. Open **Monitor → Live**. Confirm that the camera shows the correct printer, the plate is visible and telemetry is current.
 2. Open **Detection**. Before an active print, expect a waiting or offline state. During startup the model can warm up without scoring a frame. Once printing is confirmed, the worker takes periodic JPEG snapshots. It checks again after a roughly three-second delay, so the interval also includes processing time.

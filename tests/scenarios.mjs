@@ -252,6 +252,10 @@ async function detection({go,page,click,text,last,show,printing,vision}){
  await click('[data-tag=lift]')
  await text('#reply70','Saved')
  assert.equal(last('learning/10').label,'lift')
+ await click('#preferences summary')
+ await click('#openSettings')
+ await click('#vpolicy')
+ await click('#no')
  await click('#vpolicy')
  const change=page.waitForResponse(r=>r.url().endsWith('/channels/automatic'))
  await click('#yes')
@@ -325,7 +329,7 @@ async function historyLink({go,page,click,text,past}){
  assert.equal(await page.inputValue('#search66'),past.id)
 }
 
-async function notifications({page,go,show,click,last,text}){
+async function notifications({page,go,click,last,text}){
  // Stub only the browser's permission and subscription boundary. No real subscription is created.
  await page.addInitScript(()=>{
    let active=null
@@ -340,8 +344,17 @@ async function notifications({page,go,show,click,last,text}){
    Object.defineProperty(window,'Notification',{value:{permission:'granted',requestPermission:async()=>'granted'}})
    Object.defineProperty(navigator,'serviceWorker',{value:{register:async()=>reg,getRegistration:async()=>reg,ready:Promise.resolve(reg)}})
  })
- await go('?monitor')
- await show('Settings')
+ await go()
+ await click('#preferences summary')
+ await click('#openSettings')
+ await text('#emailstate','Email')
+ await click('#mauto')
+ assert.ok(await page.isChecked('#mauto'))
+ await click('#closeSettings')
+ assert.ok(await page.isVisible('#studio'))
+ await click('#preferences summary')
+ await click('#openSettings')
+ assert.ok(await page.isChecked('#mauto'))
  await click('#enablepush')
  await text('#pushresult','Subscription saved')
  assert.equal(last('channels/subscribe').endpoint,'https://notify.test/id')
@@ -385,8 +398,17 @@ async function alerts({page,go,monitor,text,click,at,printing,vision,picture,sta
 }
 async function setupGuide({go,page,click,text,posts}){
  await go()
+ const menu=page.locator('#preferences summary')
+ await menu.press('Enter')
+ assert.deepEqual(await page.locator('#preferences button').allTextContents(),['Setup Wizard','Settings'])
+ await page.keyboard.press('Escape')
+ assert.equal(await page.isVisible('#openGuide'),false)
+ await menu.click()
+ await click('.brand')
+ assert.equal(await page.isVisible('#openSettings'),false)
  const next=()=>click('#guideNext')
  const visible=()=>page.locator('#setupGuide').innerText()
+ await click('#preferences summary')
  await click('#openGuide')
  await text('#guidePosition','Step 1 of 3')
  assert.ok(await page.isDisabled('#guideBack'))
@@ -396,6 +418,7 @@ async function setupGuide({go,page,click,text,posts}){
  await next()
  assert.equal(await page.isVisible('#setupGuide'),false)
  await page.setViewportSize({width:390,height:800})
+ await click('#preferences summary')
  await click('#openGuide')
  await click('[value="lan"]')
  await click('[value="source"]')
@@ -406,6 +429,7 @@ async function setupGuide({go,page,click,text,posts}){
  await next()
  assert.match(await visible(),/bash studio build/)
  await page.keyboard.press('Escape')
+ await click('#preferences summary')
  await click('#openGuide')
  await text('#guideHeading','Prepare the connector')
  await next()
