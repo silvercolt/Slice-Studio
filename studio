@@ -85,7 +85,16 @@ case "${1:-demo}" in
       --user "$STUDIO_UID:$STUDIO_GID" -w /work -v "$STUDIO_ROOT/connector:/work/connector" \
       "${mounts[@]}" "$STUDIO_CONNECTOR_IMAGE" python connector/calibrate.py --verified-empty "${flags[@]}"
     ;;
+  trust)
+    detector=$("${compose[@]}" --profile images config --images vision)
+    if ! docker image inspect "$detector" >/dev/null 2>&1; then detector=disabled; fi
+    exec bash deploy/approve.sh "$STUDIO_DASHBOARD_IMAGE" "$STUDIO_CONNECTOR_IMAGE" slice-studio-qidi:2.7.2.73 "$detector"
+    ;;
   up)
+    [[ -s "${STUDIO_MANAGER:-$STUDIO_ROOT.manager}/trusted/catalog.json" ]] || {
+      echo "Approve the reviewed local images with the trust command first." >&2
+      exit 1
+    }
     for f in dashboard/lan/login.hash connector/calibration/{empty.jpg,chain.rgb,checksums.env} profiles/machine.json; do
       [[ -s "$f" ]] || { echo "Missing $f. See docs/DOCKER.md." >&2; exit 1; }
     done
@@ -93,14 +102,14 @@ case "${1:-demo}" in
       echo "Check the Docker socket and staging directory. See docs/DOCKER.md." >&2; exit 1;
     }
     mkdir -p -m 0700 connector/plate74
-    exec "${compose[@]}" up -d --no-build connector lan
+    exec "${compose[@]}" up -d --no-build connector broker lan
     ;;
   slice)
     shift
     exec "${compose[@]}" exec -T lan python slice "$@"
     ;;
   down) exec "${compose[@]}" --profile printer down ;;
-  logs) exec "${compose[@]}" --profile printer logs --tail 80 lan connector ;;
+  logs) exec "${compose[@]}" --profile printer logs --tail 80 lan connector broker ;;
   config) exec "${compose[@]}" --profile printer --profile images config --quiet ;;
-  *) echo "Usage: bash studio [hub] [demo|init|password|push|build|vision|calibrate|slice|up|down|logs|config]" >&2; exit 2 ;;
+  *) echo "Usage: bash studio [hub] [demo|init|password|push|build|vision|calibrate|trust|slice|up|down|logs|config]" >&2; exit 2 ;;
 esac

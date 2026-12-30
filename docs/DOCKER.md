@@ -8,7 +8,7 @@ For a guided installation, open **gear → Setup Wizard** or follow the [same st
 
 **Recommended for published releases** — use [Docker Compose with the Docker Hub images](INSTALL.md#1-docker-compose-with-prebuilt-images). The guide includes a complete `docker-compose.yml` for the standalone dashboard. For a persistent demo or LAN installation, check out the Git tag matching your release. The wrapper mounts that checkout, so use a clean tree. Read the tag number from `cat VERSION`.
 
-For a matching published release, use `bash studio hub` in place of `bash studio` in the print host commands below. For a print host, complete the preparation below, then use `bash studio hub build`, `bash studio hub password`, `bash studio hub up` and `bash studio hub logs`. Stop with `bash studio hub down`. Keep using the same mode for calibration and slicing.
+For a matching published release, use `bash studio hub` in place of `bash studio` in the print host commands below. For a print host, complete the preparation below, then use `bash studio hub build`, `bash studio hub password`, `bash studio hub trust`, `bash studio hub up` and `bash studio hub logs`. Stop with `bash studio hub down`. Keep using the same mode for calibration and slicing.
 
 The Hub build pulls the dashboard and connector. It still builds the private slicer locally from your AppImage. The optional `bash studio hub vision` pulls a runtime and builds a local layer with checksum-verified model weights. The published vision runtime alone cannot perform detection. Omit `hub` to build locally.
 
@@ -24,7 +24,7 @@ Open the complete temporary URL printed by the launcher on the same host. Use **
 
 For the security changes after v1.0.0, rebuild the dashboard and connector together with `bash studio build` before starting the updated checkout. The connector now includes the reviewed bridge program, and the dashboard needs Flask-WTF. Keep using the matching v1.0.0 checkout with v1.0.0 Hub images until the next release. Reopen the private dashboard URL after upgrading.
 
-The live setup controls equipment. Use a trusted checkout on a private host. **The LAN dashboard receives the Docker socket**, which grants control of the host daemon. It uses this access to start isolated slicer and detector jobs and call the private connector. Do not expose the dashboard or daemon to the internet. Keep untrusted users and pull request code off this host. The demo is the appropriate choice for evaluating changes.
+The live setup controls equipment. Use a trusted checkout on a private host. **The Compose broker receives the Docker socket**, which grants control of the host daemon. The LAN dashboard uses fixed operations through a private Unix socket. Review [component trust and recovery](COMPONENTS.md). Do not expose the dashboard or daemon to the internet. Keep untrusted users and pull request code off this host. The demo is the appropriate choice for evaluating changes.
 
 1. Copy a verified QIDI Studio 2.7.2.73 Linux AppImage to `build/studio.AppImage`. The wrapper extracts it if `build/squashfs-root` is absent. It reuses existing extracted files on later builds. Check the [vendor profiles and optional 3MF template](PRINTER.md#1-add-the-slicing-engine).
 2. Create your private configuration and staging directory. For an existing installation, preserve the current owner and permissions. Use an absolute path for each TLS file. The service account must be able to read them.
@@ -57,6 +57,7 @@ The command intentionally refuses to overwrite an existing calibration folder. P
 6. Stop the demo. Check that no other deployment owns the port or the container name `qidi-mcp`. Start the services and open the HTTPS address you configured.
 
 ```bash
+bash studio trust
 bash studio up
 bash studio logs
 bash studio slice --slots

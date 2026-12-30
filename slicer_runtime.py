@@ -1,5 +1,6 @@
 """Choose a local vendor installation only when the operator explicitly opts in."""
 
+import broker_client
 import os
 from pathlib import Path
 
@@ -9,7 +10,7 @@ APP = Path(__file__).resolve().parent / "build/squashfs-root/AppRun"
 def command(container, job, profiles=None):
     mode = os.environ.get("STUDIO_SLICER", "docker")
     if mode == "docker":
-        return container
+        return broker_client.command("slice" if profiles else "assembly", container, job)
     if mode != "native":
         raise ValueError("STUDIO_SLICER must be docker or native")
     if os.geteuid() == 0:

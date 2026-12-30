@@ -7,7 +7,7 @@
 | Area | Supported workflow and limits |
 | --- | --- |
 | Host | Linux x86-64, Docker Engine on the same machine for containers, Compose v2.24+ for the wrapper and a WebGL browser. On Windows use a Linux environment such as WSL2. Native Windows, ARM, remote Docker daemons and multiple Gunicorn workers are untested. |
-| Permissions | The demo is loopback-only. The LAN dashboard needs access to the local Docker socket to launch jobs. That grants control of the host daemon. Use a dedicated trusted host, HTTPS and a restricted LAN. Do not run unreviewed branches on a print host. |
+| Permissions | The demo is loopback-only. Only the Compose broker receives the local Docker socket. Native operators manage their own Docker access. That grants control of the host daemon. Use a dedicated trusted host, HTTPS and a restricted LAN. Do not run unreviewed branches on a print host. |
 | CAD and chat | Fusion, Codex and authorized MCP connections are configured separately. A mesh export must be accessible on the slicing host. Changing the CAD design does not update an existing slice. Export and slice the new revision. |
 | Model and printer | The browser accepts STL files up to 64 MiB in millimetres. Multipart PLA requires a local 3MF template. The presets and plate checks assume a Plus4, Box, 0.4 mm nozzle, textured PEI and a fixed camera. Recalibrate after changing the camera position. |
 | Monitoring | Glare, poor contrast, occlusion and stale telemetry can hide defects. Alerts can be late or wrong. The LLM gives suggestions only. Always confirm printer state and physical conditions in person. |

@@ -1,4 +1,5 @@
 from route_guards import require_lan_session
+import broker_client
 import json
 import subprocess
 import sys
@@ -6,7 +7,9 @@ import sys
 
 def call(data):
     result = subprocess.run(
-        ["docker", "exec", "-i", "qidi-mcp", "python", "/app/bridge.py"],
+        broker_client.command(
+            "bridge", ["docker", "exec", "-i", "qidi-mcp", "python", "/app/bridge.py"]
+        ),
         input=json.dumps(data),
         capture_output=True,
         text=True,

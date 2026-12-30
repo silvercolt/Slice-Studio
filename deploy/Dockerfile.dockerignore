@@ -2,6 +2,11 @@
 !deploy/requirements.lock
 !LICENSE
 !VERSION
+!broker_client.py
+!broker_jobs.py
+!broker_server.py
+!broker_workers.py
+!component_catalog.py
 !slice
 !slicer_runtime.py
 !box42.py

@@ -18,18 +18,20 @@
 ```bash
 mkdir -p slice-studio-preview
 cd slice-studio-preview
-curl -fL https://github.com/silvercolt/Slice-Studio/releases/download/v1.2.0/compose.prebuilt.yaml -o docker-compose.yml
+curl -fL https://github.com/silvercolt/Slice-Studio/releases/download/v1.3.0/compose.prebuilt.yaml -o docker-compose.yml
 docker compose pull
 docker compose up
 ```
 
 Open the full private URL printed in the terminal on the same machine. Rotate the sample twist cup in **Workspace** and inspect the example filaments. Press Ctrl+C to stop.
 
-This preview runs `silvercolt/slice-studio:1.2.0` on loopback and keeps sample data inside the container. For persistent storage or printer access, follow the [print host guide](docs/DOCKER.md).
+This preview runs `silvercolt/slice-studio:1.3.0` on loopback and keeps sample data inside the container. For persistent storage or printer access, follow the [print host guide](docs/DOCKER.md).
 
 [Copy the example docker-compose.yml](docs/INSTALL.md#1-docker-compose-with-prebuilt-images) · [Build and run from source](docs/INSTALL.md#2-docker-build-and-run-from-source) · [Run without containers](docs/INSTALL.md#3-non-containerized-python-setup)
 
 ## Before printing
+
+Review [component management and local image approval](docs/COMPONENTS.md) before starting a private Compose deployment.
 
 Open **gear → Settings** for [preferences, service health and upgrade instructions](docs/SETTINGS.md).
 

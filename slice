@@ -168,51 +168,12 @@ print("Job", job, flush=True)
 shutil.copyfile(src, job / "input.stl")
 profiles = box.prepare(root, job, spool)
 image = "slice-studio-qidi:2.7.2.73"
-# This describes a container mount, not a host temporary file.
-DOCKER_TMPFS = "/tmp:rw,nosuid,nodev,size=512m"  # nosec B108
-cmd = [
-    "docker",
-    "run",
-    "--rm",
-    "--pull=never",
-    "--network=none",
-    "--read-only",
-    "--tmpfs",
-    DOCKER_TMPFS,
-    "--cap-drop=ALL",
-    "--security-opt=no-new-privileges",
-    "--ulimit",
-    "fsize=134217728:134217728",
-    "--memory=4g",
-    "--cpus=3",
-    "--pids-limit=256",
-    "--user",
-    f"{os.getuid()}:{os.getgid()}",
-    "-v",
-    f"{job}:/job",
-    "-v",
-    f"{profiles}:/profiles:ro",
-    "--entrypoint",
-    "/usr/bin/timeout",
-    image,
-    "840",
-    "xvfb-run",
-    "-a",
-    "/opt/qidi/AppRun",
-    "--load-settings",
-    "/profiles/machine.json;/profiles/process.json",
-    "--load-filaments",
-    "/profiles/filament.json",
-    "--arrange",
-    "1",
-    "--slice",
-    "0",
-    "--outputdir",
-    "/job",
-    "/job/input.stl",
-]
+import broker_jobs
+import broker_client
+
+cmd = broker_jobs.slicer(job, image, False)
 cmd = slicer_runtime.command(cmd, job, profiles)
-if cmd[0] != "docker":
+if cmd[0] != "docker" and not broker_client.managed():
     image = "native:QIDI-Studio-2.7.2.73"
 with (job / "slice.log").open("wb") as log:
     result = subprocess.run(cmd, cwd=job, stdout=log, stderr=subprocess.STDOUT, timeout=900)
