@@ -334,6 +334,7 @@ async def run(a):
     )
     r, until, candidate = consume_review(a, direct)
     name, act = r["filename"], r["action"]
+    key = None
     require(await review(name, act) == r, "File or printer changed. Inspect again.")
     if candidate:
         import fcntl
