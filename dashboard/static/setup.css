@@ -7,7 +7,7 @@
 #preferences button:is(:hover,:focus-visible){background:#fff2eb;color:#97340d}
 #viewSettings{width:min(94%,600px);color:#182332;background:#f4f5f7;padding:18px}
 #viewSettings .panel{padding:16px;margin-top:12px}
-#viewSettings .auto{display:flex;align-items:center;gap:8px;margin-bottom:16px}
+#viewSettings .auto{white-space:normal;display:flex;align-items:center;gap:8px;margin-bottom:16px}
 #viewSettings .row{flex-wrap:wrap}
 #viewSettings p{font-size:14px;color:#485a70}
 #viewSettings summary{cursor:pointer;font-weight:600}

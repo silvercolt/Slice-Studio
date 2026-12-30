@@ -807,7 +807,7 @@ async function status61(){
  if(v.incident&&$('vphoto').hidden)$('reason71').textContent='Last detection · '+({shift:'Part movement',detail:'Close-up strands',lift:'Surface change',strand:'Loose strands'}[v.incident.kind]||'Possible defect')+' · '+mdate(v.incident.at)
  $('emailstate').innerHTML=mline('Email',c.mail?'Configured':'Not configured')
  $('pushstate').innerHTML=mline('Subscribed browsers',c.devices)
- $('lastdelivery').textContent=c.last?'Last alert · '+mdate(c.last.at)+' · '+c.last.title+' · '+c.last.mail+' · Push '+c.last.push:''
+ $('lastdelivery').textContent=c.last?'Last alert · '+mdate(c.last.at)+' · '+c.last.title+' · Email '+(c.last.mail??'unknown')+' · Push '+(c.last.push??'unknown'):''
  if(isLAN&&/^[0-9a-f]{32}$/.test(c.last?.event)){
   const link=document.createElement('a')
   link.href='/alerts/'+c.last.event
