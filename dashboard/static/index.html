@@ -1,4 +1,4 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Plus4 · Slice Studio</title><link rel="stylesheet" href="/static/style.css"><link rel="icon" href="/static/icon.svg"><link rel="stylesheet" href="/static/layout.css"><link rel="stylesheet" href="/static/center79.css"><link rel="stylesheet" href="/static/jobs91.css?v=1.0.0"><link rel="stylesheet" href="/static/monitor.css"></head>
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Plus4 · Slice Studio</title><link rel="stylesheet" href="/static/style.css"><link rel="icon" href="/static/icon.svg"><link rel="stylesheet" href="/static/layout.css"><link rel="stylesheet" href="/static/center79.css"><link rel="stylesheet" href="/static/jobs91.css?v=1.0.0"><link rel="stylesheet" href="/static/monitor.css"><link rel="stylesheet" href="/static/setup.css"></head>
 <body>
 <div id="rail77"><div id="toast77" role="region" aria-label="Alert Center" data-open="false">
 <button type="button" id="fold77" aria-expanded="false" aria-controls="card77">
@@ -12,7 +12,101 @@ Alert Center <span id="badge78">0</span><svg class="arrow78" aria-hidden="true" 
  <div class="row77 actions77"><button type="button" id="action77"></button><button type="button" id="ack77">Acknowledge</button></div>
 </div></div></div>
 <header><div class="wrap bar"><strong class="brand"><svg width="34" height="34" viewBox="0 0 36 36" fill="#ff6032"><path d="M18 1 35 10 18 19 1 10Z M1 15 18 24 35 15V20L18 29 1 20Z M1 24 18 33 35 24V27L18 36 1 27Z"/></svg>Slice Studio</strong>
-<nav><button data-tab="studio" class="active">Workspace</button><button data-tab="library">Filaments</button><button data-tab="history">Jobs</button><button data-tab="monitor">Monitor</button></nav><div class="host"><i></i> Slice Studio</div></div></header>
+<nav><button data-tab="studio" class="active">Workspace</button><button data-tab="library">Filaments</button><button data-tab="history">Jobs</button><button data-tab="monitor">Monitor</button></nav><div class="host"><i></i> Slice Studio</div>
+<details id="preferences">
+<summary aria-label="Settings menu" title="Settings menu"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round">
+<path d="M19.75 10.02 22.35 10.22 22.35 13.78 19.75 13.98 18.88 16.08 20.57 18.06 18.06 20.57 16.08 18.88 13.98 19.75 13.78 22.35 10.22 22.35 10.02 19.75 7.92 18.88 5.94 20.57 3.43 18.06 5.12 16.08 4.25 13.98 1.65 13.78 1.65 10.22 4.25 10.02 5.12 7.92 3.43 5.94 5.94 3.43 7.92 5.12 10.02 4.25 10.22 1.65 13.78 1.65 13.98 4.25 16.08 5.12 18.06 3.43 20.57 5.94 18.88 7.92Z"/><circle cx="12" cy="12" r="3.4"/></svg></summary>
+<div><button type="button" id="openGuide" aria-haspopup="dialog">Setup Wizard</button>
+<button type="button" id="openSettings" aria-haspopup="dialog">Settings</button></div>
+</details>
+</div></header>
+<dialog id="viewSettings" aria-labelledby="preferencesTitle">
+<div class="guideRow"><h2 id="preferencesTitle">Settings</h2><button type="button" id="closeSettings" aria-label="Close settings">✕</button></div>
+<div class="panel"><h2>Camera and detection</h2>
+<label class="auto"><input type="checkbox" id="mauto"> Refresh the Live camera every 15 seconds</label>
+<div class="row"><strong>Detection policy</strong><button class="outline" id="vpolicy" disabled>Loading</button></div>
+<p>Choose alerts only or allow repeated detections to pause a print. Changes require confirmation on the HTTPS dashboard.</p></div>
+<div class="panel"><h2>Print notifications</h2><p>Completion, failure, suspected spaghetti and automatic pauses.</p>
+<div id="emailstate"></div><div id="pushstate"></div><p id="pushhint"></p>
+<button id="enablepush" class="outline" disabled>Enable browser alerts</button>
+<p id="pushresult" role="status"></p><small id="lastdelivery"></small><p id="deliverycheck"></p><button id="localtest" class="simple" hidden>Test local banner</button></div>
+<details class="panel"><summary>How monitoring works</summary><p>Slice Studio checks the printer about every 10 seconds, even with your browser closed. It keeps 80 events and the last 10 finished jobs. This tab shows alerts when open. Camera monitoring can pause a verified active print. Delivery uses configured external channels.</p><p>Alerts include printer errors, no file progress for 5 minutes, loss of telemetry for 3 checks, enabled sensors reporting no filament, disabled or unavailable sensors for 20 seconds during active printing, and temperatures 15 °C or more off a settled target for 90 seconds. Heating and material changes can look like stalls. Inspect the printer before acting.</p></details>
+</dialog>
+<dialog id="setupGuide" aria-labelledby="guideHeading">
+ <div class="guideRow"><strong>Slice Studio / Setup</strong><button id="guideClose" aria-label="Close setup">✕</button></div>
+ <progress id="guideProgress" aria-label="Setup progress"></progress>
+ <div id="guidePosition"></div>
+ <h2 id="guideHeading" tabindex="-1"></h2>
+ <div data-guide="Choose your installation">
+  <p>Follow along in a terminal on the Docker host. This guide shows commands only. It never reads credentials, changes settings or sends printer commands.</p>
+  <fieldset><legend>What do you want to use?</legend>
+   <label><input type="radio" name="target" value="demo" checked> Persistent demo · Dashboard only</label>
+   <label><input type="radio" name="target" value="lan"> Private printer · Dashboard and connector</label>
+   <label><input type="radio" name="target" value="vision"> Private printer with Detect Agent</label>
+  </fieldset>
+  <fieldset><legend>Where will the images come from?</legend>
+   <label><input type="radio" name="images" value="hub" checked> Docker Hub · Matching published release</label>
+   <label><input type="radio" name="images" value="source"> Local build · Development checkout</label>
+  </fieldset>
+  <p>Use a local build for unreleased changes, including this wizard on branches newer than v1.0.0. For a disposable demo, see docs/INSTALL.md.</p>
+ </div>
+ <div data-guide="Check the host">
+  <p>Use a private Linux x86-64 host with Bash, Git, Docker Engine and Compose v2.24+. Run as the non-root checkout owner with access to the local Docker daemon.</p>
+  <pre>uname -m
+docker version
+docker compose version</pre>
+  <div data-path="hub"><p>In a fresh directory, select a published tag that has all required images. Replace vX.Y.Z with the tag, for example v1.0.0. Keep that checkout and its images together.</p>
+   <pre>git clone --branch vX.Y.Z https://github.com/silvercolt/Slice-Studio.git
+cd Slice-Studio
+cat VERSION</pre></div>
+  <p data-path="source">Open the root of your trusted development checkout containing studio and compose.yaml. Build all components from that revision.</p>
+  <p data-path="printer">The LAN dashboard receives the Docker socket and can control the host. Keep it private. Back up existing data and wait for an idle printer before changes.</p>
+ </div>
+ <div data-guide="Explore the demo" data-path="demo">
+  <p>From the checkout root, start the dashboard. Open the full temporary URL on the same host.</p>
+  <pre>bash studio demo</pre>
+  <p>Rotate the twist cup in Workspace and check Filaments. Ctrl+C stops the demo. Data stays in this checkout. No printer, Docker socket, connector or detector is attached.</p>
+ </div>
+ <div data-guide="Configure the private host" data-path="printer">
+  <p>Supply a verified QIDI Studio 2.7.2.73 Linux AppImage at build/studio.AppImage. For a new installation, prepare private storage.</p>
+  <pre>cp -n .env.example .env
+sudo install -d -m 0700 -o "$(id -u)" -g "$(id -g)" /var/opt/qidi-mcp/staging</pre>
+  <p>Edit .env on the host. Set STUDIO_HOST (LAN address and port), STUDIO_NETWORK (trusted CIDR), STUDIO_USER and absolute STUDIO_CERT and STUDIO_KEY paths matching the HTTPS address.</p>
+  <p>Set MOONRAKER_URL and CAMERA_BASE to printer and camera origins reachable from both the host and connector. Container loopback points to itself. Leave STUDIO_VISION=0 for now.</p>
+ </div>
+ <div data-guide="Prepare the connector" data-path="printer">
+  <p data-path="hub">Build pulls silvercolt/slice-studio and silvercolt/slice-studio-connector at the version in VERSION. The private slicer builds locally from your AppImage.</p>
+  <p data-path="source">Build creates local dashboard, connector and slicer images. The AppImage stays on the host.</p>
+  <pre>bash studio config
+bash studio build
+bash studio password</pre>
+  <p>Config checks Compose syntax only. Set your HTTPS password in the terminal. The connector will run as qidi-mcp when you start the services. It reads staged jobs and checks the bed. No connector port is needed.</p>
+ </div>
+ <div data-guide="Calibrate the empty bed" data-path="printer">
+  <p>Physically verify the bed is empty in both full-resolution 640 × 480 JPEGs from this printer, with the cable chain in a different position in the second. Follow docs/PRINTER.md for the supported geometry. Stop if uncertain.</p>
+  <p>Only after verification, substitute your own paths below.</p>
+  <pre>bash studio calibrate /private/empty.jpg /private/alternate.jpg --verified-empty</pre>
+  <p>Check connector/calibration for empty.jpg, chain.rgb and checksums.env. Verify machine and filament profiles against the printer and loaded spools. This check is required even without Detect Agent.</p>
+ </div>
+ <div data-guide="Enable Detect Agent" data-path="vision">
+  <p data-path="hub">The silvercolt/slice-studio-vision image is a CPU runtime without weights. The wrapper pulls it and adds the verified ONNX model locally.</p>
+  <p data-path="source">Build the CPU runtime and checksum-verified ONNX model locally. Allow access to the model download.</p>
+  <pre>bash studio vision
+docker image inspect slice-studio-vision:local --format '{{.Id}}'</pre>
+  <p>After inspection succeeds, set STUDIO_DETECTOR=slice-studio-vision:local and STUDIO_VISION=1 in .env. The LAN worker starts inference on demand. No permanent detector container or LLM is needed. Begin with alerts only.</p>
+ </div>
+ <div data-guide="Start and verify" data-path="printer">
+  <p>Stop any demo and check that the HTTPS port and qidi-mcp name are free. Start only when idle.</p>
+  <pre>bash studio up
+bash studio logs
+docker ps --filter name=qidi-mcp</pre>
+  <p>Confirm the LAN dashboard and connector are running. Sign in at your configured HTTPS address. In Monitor → Live, verify the correct camera, plate and fresh telemetry.</p>
+  <p data-path="lan">Keep STUDIO_VISION=0. Camera viewing and the connector’s bed check work independently of detection.</p>
+  <p data-path="vision">Check the pause policy under the gear → Settings. Open Monitor → Detection. Waiting while idle is normal. Verify fresh scored frames during your next supervised print.</p>
+  <p>This is a manual checklist. Finishing does not certify the printer or approve a print.</p>
+ </div>
+ <div class="guideRow"><button id="guideReset">Start over</button><button id="guideBack">Back</button><button id="guideNext">Continue</button></div>
+</dialog>
 <main class="wrap">
 <section id="studio"><div class="heading"><div><span class="label">QIDI PLUS4 &nbsp; / &nbsp; 0.4 MM NOZZLE</span><h1 id="name">Loading workspace…</h1></div><button id="latest66" class="outline">Latest staged</button><button id="upload" class="outline"><b>↑</b> Open STL / 3MF</button><input type="file" accept=".stl,.3mf" id="file" aria-label="Open STL or 3MF model" hidden></div>
 <div class="layout"><div class="scene"><div id="viewer"><canvas id="model" aria-label="Drag to orbit the 3D model"></canvas><div class="top"><span id="source" class="chip">SAMPLE MODEL</span><button id="reset" title="Reset camera">⟲ &nbsp; Reset view</button></div>
@@ -31,9 +125,9 @@ Alert Center <span id="badge78">0</span><svg class="arrow78" aria-hidden="true" 
 <div id="mstatus" role="status">Reading status…</div>
 
 <div class="menu73">
-<select id="mobile73" aria-label="Monitor view"><option>Live</option><option>History</option><option>Detection</option><option>Settings</option></select>
+<select id="mobile73" aria-label="Monitor view"><option>Live</option><option>History</option><option>Detection</option></select>
 <div class="views72" role="group" aria-label="Monitor views">
-<button type="button" aria-pressed="true" aria-controls="viewLive" data-view72="Live">Live</button><button type="button" aria-pressed="false" aria-controls="viewHistory" data-view72="History">History</button><button type="button" aria-pressed="false" aria-controls="viewDetection" data-view72="Detection">Detection</button><button type="button" aria-pressed="false" aria-controls="viewSettings" data-view72="Settings">Settings</button>
+<button type="button" aria-pressed="true" aria-controls="viewLive" data-view72="Live">Live</button><button type="button" aria-pressed="false" aria-controls="viewHistory" data-view72="History">History</button><button type="button" aria-pressed="false" aria-controls="viewDetection" data-view72="Detection">Detection</button>
 </div>
 <button type="button" class="primary" id="openApproval" aria-haspopup="dialog" aria-controls="approvalDialog">Review &amp; Approve</button>
 </div>
@@ -96,7 +190,7 @@ Alert Center <span id="badge78">0</span><svg class="arrow78" aria-hidden="true" 
 <div data-layout="camera">
 <div><div class="panel"><div class="row"><h2>Printer camera</h2><button class="simple" id="msnap">New snapshot</button></div>
 <div id="mframe"><img id="mimg" alt="Current QIDI Plus4 camera view" hidden><span id="mplaceholder">Requesting camera…</span></div>
-<div class="row"><small id="mwhen"></small><label class="auto"><input type="checkbox" id="mauto"> Refresh every 15s</label></div>
+<div class="row"><small id="mwhen"></small></div>
 <div id="plate72" hidden><div class="row"><button type="button" class="outline" id="checkPlate64">Check plate</button><small>Idle printer only</small></div><p role="status" id="plateResult64">Compare the visible plate with the empty reference. This cannot approve or start a print.</p></div></div></div></div>
 <div class="panel vision72" data-layout="vision">
 <div class="row"><h2>Defect detection</h2><small id="policy72"></small></div>
@@ -105,7 +199,7 @@ Alert Center <span id="badge78">0</span><svg class="arrow78" aria-hidden="true" 
 </div></div>
 <div id="viewHistory" hidden><div class="layout mgrid"><div class="panel"><h2>Monitor events</h2><div id="mevents"></div></div><div class="panel"><h2>Printer history</h2><p>Select a print to see times, settings and alerts.</p><small id="mhistoryat"></small><div id="mhistory"></div></div></div></div>
 <div id="viewDetection" hidden class="stack72">
-<div class="panel"><div class="row"><h2>Print defect detection</h2><button class="outline" id="vpolicy" disabled>Loading</button></div>
+<div class="panel"><div class="row"><h2>Print defect detection</h2><small id="detectionPolicy"></small></div>
 <small id="historyDetect85" hidden></small><div id="vdetail"></div>
 <details><summary>How the camera checks each layer</summary><p>The camera checks for loose strands, movement and growing tangles throughout the print. Surface lift checks cover the first five layers. Dark prints get a brighter close-up. A blocked view or poor contrast can hide defects. Repeated matching detections can request one automatic pause per job when enabled. Later motion alone prompts inspection. Reviewed examples refresh every 15 minutes. Similar clean views can add one check for ambiguous lift. A matching past tangle needs two fresh, overlapping scans with new growth. The local text model uses relevant history for advice only. It cannot operate the printer. Always inspect suspected defects in person.</p></details></div>
 <details class="panel" id="training70"><summary data-layout="toggle">Detector learning &amp; feedback</summary>
@@ -121,13 +215,6 @@ Alert Center <span id="badge78">0</span><svg class="arrow78" aria-hidden="true" 
 <p id="reply70" role="status"></p>
 <small>Label only what you can verify. Looks good counters similar false alarms. Lifting applies to layers 1–5. Learning can add sensitivity but never turn off the standard checks. Local storage keeps up to 80 pictures, 120 labeled examples and summaries for 250 prints. Labels are not printer commands.</small>
 <button class="simple" id="reload70">Refresh samples</button></details>
-</div>
-<div id="viewSettings" hidden class="stack72">
-<div class="panel"><h2>Print notifications</h2><p>Completion, failure, suspected spaghetti and automatic pauses.</p>
-<div id="emailstate"></div><div id="pushstate"></div><p id="pushhint"></p>
-<button id="enablepush" class="outline" disabled>Enable browser alerts</button>
-<p id="pushresult" role="status"></p><small id="lastdelivery"></small><p id="deliverycheck"></p><button id="localtest" class="simple" hidden>Test local banner</button></div>
-<details class="panel"><summary>How monitoring works</summary><p>Slice Studio checks the printer about every 10 seconds, even with your browser closed. It keeps 80 events and the last 10 finished jobs. This tab shows alerts when open. Camera monitoring can pause a verified active print. Delivery uses configured external channels.</p><p>Alerts include printer errors, no file progress for 5 minutes, loss of telemetry for 3 checks, enabled sensors reporting no filament, disabled or unavailable sensors for 20 seconds during active printing, and temperatures 15 °C or more off a settled target for 90 seconds. Heating and material changes can look like stalls. Inspect the printer before acting.</p></details>
 </div>
 <dialog id="approvalDialog">
 <div class="row"><h2>Review &amp; Approve</h2><button class="simple" id="closeApproval">Close</button></div>

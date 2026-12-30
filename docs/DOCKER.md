@@ -2,6 +2,8 @@
 
 Use a dedicated Linux x86-64 host with Bash, Docker Engine and Docker Compose v2.24 or newer. Run from a private checkout as its non-root owner. The wrapper uses the local Linux Docker daemon, host networking and Linux file permissions. On Windows, keep the checkout in the WSL Linux filesystem and use a Linux daemon. Run `docker version` and `docker compose version` first.
 
+For a guided installation, open **gear → Setup Wizard** or follow the [same steps in the setup guide](SETUP.md).
+
 ## Choose published images or a local build
 
 **Recommended for published releases** — use [Docker Compose with the Docker Hub images](INSTALL.md#1-docker-compose-with-prebuilt-images). The guide includes a complete `docker-compose.yml` for the standalone dashboard. For a persistent demo or LAN installation, check out the Git tag matching your release. The wrapper mounts that checkout, so use a clean tree. Read the tag number from `cat VERSION`.

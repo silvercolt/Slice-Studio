@@ -8,7 +8,9 @@ The Detect Agent is the background camera worker behind **Monitor → Detection*
 
 ### Enable camera checks
 
-Run these commands on the Linux host from the repository root after setting up the [authenticated dashboard](PRINTER.md#3-enable-the-authenticated-dashboard). Use the same account and Docker daemon as the service.
+**Docker Compose users** should follow [Enable Detect Agent](SETUP.md#enable-detect-agent) and [Start and verify](SETUP.md#start-and-verify). The wrapper builds the local model image and Compose reads your settings from `.env`.
+
+**Non-containerized dashboard** — run these commands on the Linux host from the repository root after setting up the [authenticated dashboard](PRINTER.md#3-enable-the-authenticated-dashboard). Use the same account and Docker daemon as the service.
 
 ```bash
 export STUDIO_DETECTOR=slice-studio-vision:local
@@ -19,7 +21,7 @@ export STUDIO_VISION=1
 
 The [image build](../dashboard/v61/model/Dockerfile) downloads an Obico ONNX model and checks its digest. The worker uses the local image with pulling disabled. Make sure container UID 65534 can read the mounted `dashboard/v61/stream66.py` script. The detector runs on CPU with a limit of two CPUs and 1500 MiB of memory.
 
-Set the same two variables in the environment used to launch Gunicorn and restart that service. Exports in a terminal only affect processes launched from that shell. Keep one Gunicorn worker. On the first initialization, `python initialize.py` creates `dashboard/v61/manual-only`. Check the displayed pause policy on existing installations because initialization preserves prior choices.
+Set the same two variables in the environment used to launch Gunicorn and restart that service. Exports in a terminal only affect processes launched from that shell. Keep one Gunicorn worker. On the first initialization, `python initialize.py` creates `dashboard/v61/manual-only`. Check the pause policy under **gear → Settings** in the current dashboard (Monitor → Detection in v1.0.0) on existing installations because initialization preserves prior choices.
 
 1. Open **Monitor → Live**. Confirm that the camera shows the correct printer, the plate is visible and telemetry is current.
 2. Open **Detection**. Before an active print, expect a waiting or offline state. During startup the model can warm up without scoring a frame. Once printing is confirmed, the worker takes periodic JPEG snapshots. It checks again after a roughly three-second delay, so the interval also includes processing time.

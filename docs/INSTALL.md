@@ -46,6 +46,8 @@ Press Ctrl+C to stop. Use `docker compose up` to restart the same container. **R
 
 #### Persistent workspace and printer setup
 
+Use the [step-by-step setup guide](SETUP.md) to choose the right images and verify each service.
+
 Use a separate directory and the Git tag matching the Docker Hub images. The wrapper stores data in that checkout. Start this after stopping the standalone preview.
 
 ```bash

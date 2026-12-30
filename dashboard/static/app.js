@@ -1,3 +1,4 @@
+import {openSettings} from './setup.js'
 import {createMonitorCard,legacy67,title67} from './monitor-card.js'
 import {setup} from './viewer.js?v=88'
 import {installAlerts} from './center79.js'
@@ -21,8 +22,9 @@ const alerts77=installAlerts(async(action,s)=>{
  }
  const page={workspace:'studio',jobs:'history',library:'library'}[action]
  if(page){await tab(page);window.scrollTo(0,0);return}
+ if(action==='settings')return showSettings()
  if($('monitor').hidden)await tab('monitor')
- view72(({settings:'Settings',history:'History',detection:'Detection'})[action]||'Live')
+ view72(({history:'History',detection:'Detection'})[action]||'Live')
  if(action==='retry')await updateMonitor()
  if(['review','approval','resume'].includes(action)&&isLAN){
   if(action==='resume'&&(!s?.controlId||s.mode!=='paused'||s.stale||!s.online))throw Error('Refresh Monitor to check the paused job.')
@@ -30,7 +32,7 @@ const alerts77=installAlerts(async(action,s)=>{
   return
  }
  if(['camera','snapshot'].includes(action))await snapshot()
- const id=({settings:'viewSettings',history:'viewHistory',detection:'viewDetection',temps:'mtemps',sensors:'msensors',camera:'mframe',snapshot:'mframe',plate:'checkPlate64'})[action]
+ const id=({history:'viewHistory',detection:'viewDetection',temps:'mtemps',sensors:'msensors',camera:'mframe',snapshot:'mframe',plate:'checkPlate64'})[action]
  let target=$(id||'mstatus')
  if(id==='mtemps'||id==='msensors')target=target.parentElement
  if(!target?.getClientRects().length)target=$('mstatus')
@@ -781,13 +783,19 @@ function diagnostics(j){
 
 const isLAN=location.protocol==='https:'
 let vpolicy=false,pubkey='',dev=null,checking=false
+function showSettings(){
+ openSettings()
+ status61().catch(reportError)
+}
+$('openSettings').onclick=showSettings
 async function status61(){
- if(checking||$('monitor').hidden)return
+ if(checking||($('monitor').hidden&&!$('viewSettings').open))return
  checking=true
  try{
  const [v,c]=await Promise.all([api('vision'),api('channels')])
  vpolicy=v.enabled
  $('vpolicy').textContent=v.enabled?'Auto-pause on':'Alerts only'
+ $('detectionPolicy').textContent=$('vpolicy').textContent
  $('policy72').textContent=$('vpolicy').textContent; $('vpolicy').disabled=!isLAN
  $('vcurrent').textContent=v.stale?'Camera worker stale · inspect manually':(v.status||'Starting')+' · '+mdate(v.at)
  const h=v.graph||{}
@@ -799,7 +807,7 @@ async function status61(){
  if(v.incident&&$('vphoto').hidden)$('reason71').textContent='Last detection · '+({shift:'Part movement',detail:'Close-up strands',lift:'Surface change',strand:'Loose strands'}[v.incident.kind]||'Possible defect')+' · '+mdate(v.incident.at)
  $('emailstate').innerHTML=mline('Email',c.mail?'Configured':'Not configured')
  $('pushstate').innerHTML=mline('Subscribed browsers',c.devices)
- $('lastdelivery').textContent=c.last?'Last alert · '+mdate(c.last.at)+' · '+c.last.title+' · '+c.last.mail+' · Push '+c.last.push:''
+ $('lastdelivery').textContent=c.last?'Last alert · '+mdate(c.last.at)+' · '+c.last.title+' · Email '+(c.last.mail??'unknown')+' · Push '+(c.last.push??'unknown'):''
  if(isLAN&&/^[0-9a-f]{32}$/.test(c.last?.event)){
   const link=document.createElement('a')
   link.href='/alerts/'+c.last.event
