@@ -5,7 +5,7 @@ import {createMonitorCard,legacy67,title67} from './monitor-card.js'
 import {setup} from './viewer.js?v=88'
 import {installAlerts} from './center79.js'
 const $=id=>document.getElementById(id)
-if(location.protocol==='https:')document.querySelector('footer').firstChild.textContent='Slice Studio  /  v1.3.0'
+if(location.protocol==='https:')document.querySelector('footer').firstChild.textContent='Slice Studio  /  v1.4.0'
 const candidate=location.hash.slice(1)||sessionStorage.getItem('session')||''
 const key=/^[0-9a-f]{64}$/.test(candidate)?candidate:''
 history.replaceState(null,'','/'+location.search)
@@ -395,7 +395,7 @@ async function raw66(j,follow=false,local=null){
  clean66=mountToolpath($('rawLayers66'),b)
  note();if(!follow)scrollTo(0,0)
 }
-import {createJobs} from './jobs91.js?v=1.3.0'
+import {createJobs} from './jobs91.js?v=1.4.0'
 const jobs=createJobs({$,api,key,fmt,swatch,duration,confirmAction,act,reportError,openJob66,raw66,locate66,title67,legacy67,
  review:async id=>{await tab('monitor');await openApproval66('',null,id)},
  sequence:()=>++request66,current:n=>n===request66})

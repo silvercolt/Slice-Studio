@@ -1,6 +1,6 @@
 # Compose component manager
 
-[Docker installation](DOCKER.md) · [Trust boundary](architecture/ADR.md#adr-007--accepted--local-trust-and-a-narrow-execution-boundary)
+[Backup and restore](RECOVERY.md) · [Docker installation](DOCKER.md) · [Trust boundary](architecture/ADR.md#adr-007--accepted--local-trust-and-a-narrow-execution-boundary)
 
 ## Approve the installation
 
