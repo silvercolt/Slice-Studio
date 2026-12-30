@@ -1,0 +1,21 @@
+# Codex delivery backlog
+
+Read top to bottom. Each row is an independently testable increment. The prerequisite column references a prior ID. Versions are targets, not release authorizations. See [requirements](ASR.md), [decisions](ADR.md) and [models](C4.md). P13 tracks #23, D51 tracks #18 and D52 tracks #19. Preserve the existing issues.
+
+| ID | Version | Requires | Requirement | Decision | Work | Acceptance |
+| --- | --- | --- | --- | --- | --- | --- |
+| G01 | 1.1.0 | - | ASR-08 | ADR-001 | Establish design and delivery checks | Validate the ordered backlog in hooks and CI. |
+| P11 | 1.1.0 | G01 | ASR-02 | ADR-002 | Migrate installation preferences to SQLite | Repeat initialization without data loss. Reject stale saves and unknown schemas. |
+| P12 | 1.1.0 | P11 | ASR-05 | ADR-001 | Create a dedicated Settings page | Persist preferences and return to the same workspace. Keep confirmation and notifications. |
+| P13 | 1.1.0 | P12 | ASR-03 | ADR-003 | Show service health in Settings and the header | Distinguish partial, disabled and unknown evidence. Simulate failure without a printer. |
+| P14 | 1.1.0 | P13 | ASR-08 | ADR-002 | Validate the 1.1 upgrade and recovery path | Document rollback, test the DEV deployment and verify all images without publishing. |
+| W21 | 1.2.0 | P14 | ASR-01 | ADR-001 | Add resumable first-run setup | Persist nonsecret progress. Resume after restart or skip safely. |
+| W22 | 1.2.0 | W21 | ASR-03 | ADR-003 | Verify printer and camera connectivity | Validate trusted destinations, timeouts and wrong-device handling. |
+| W23 | 1.2.0 | W22 | ASR-04 | ADR-002 | Guide visual bed calibration | Require two checked frames and operator confirmation. Keep old references on failure. |
+| M31 | 1.3.0 | W23 | ASR-06 | ADR-004 | Isolate Docker operations behind a broker | Reject arbitrary images, paths and commands. Remove direct dashboard socket access. |
+| M32 | 1.3.0 | M31 | ASR-06 | ADR-004 | Install optional components from one Compose deployment | Resolve compatible signed versions and recover from interrupted model downloads. |
+| R41 | 1.4.0 | M32 | ASR-02 | ADR-004 | Back up and restore private state | Restore a disposable installation and compare evidence, history and settings. |
+| R42 | 1.4.0 | R41 | ASR-06 | ADR-004 | Upgrade and roll back components | Block busy or unknown states. Revert a failed readiness check. |
+| D51 | 1.5.0 | R42 | ASR-07 | ADR-005 | Validate printer-specific hardware profiles | Reject unverified nozzle, filament and plate combinations. |
+| D52 | 1.5.0 | D51 | ASR-07 | ADR-005 | Isolate multiple printers | Prove concurrent jobs cannot reuse another printer’s approval or calibration. |
+| C61 | 1.6.0 | D52 | ASR-07 | ADR-005 | Expose scoped MCP and chat tools | Test read-only defaults, wrong-target denial and human approval for writes. |

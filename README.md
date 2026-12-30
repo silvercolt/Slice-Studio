@@ -44,6 +44,10 @@ The current setup supports **one QIDI Plus4 with QIDI Box**, a 0.4 mm nozzle, 1.
 | Monitor a print | [Detect Agent](docs/DETECTION.md#detect-agent) · [Optional local LLM](docs/DETECTION.md#local-llm-setup) |
 | Diagnose a problem | [Troubleshooting](docs/TROUBLESHOOTING.md) · [Security reporting](SECURITY.md) |
 
+## Architecture and development
+
+See the [architecture, decisions and sequenced backlog](docs/architecture/README.md) and [engineering conventions](AGENTS.md).
+
 ## Project health
 
 [![Unit tests](https://github.com/silvercolt/Slice-Studio/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/silvercolt/Slice-Studio/actions/workflows/tests.yml)
