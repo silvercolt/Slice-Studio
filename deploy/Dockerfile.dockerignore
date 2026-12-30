@@ -5,6 +5,7 @@
 !slice
 !slicer_runtime.py
 !box42.py
+!dashboard/setup_checks.py
 !dashboard/setup_state.py
 !dashboard/preferences.py
 !dashboard/health.py
@@ -34,6 +35,7 @@
 !dashboard/static/monitor.css
 !dashboard/static/pathreview66.js
 !dashboard/static/setup.css
+!dashboard/static/calibration.js
 !dashboard/static/settings.js
 !dashboard/static/setup.js
 !dashboard/static/style.css

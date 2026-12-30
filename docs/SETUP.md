@@ -87,11 +87,25 @@ bash studio hub password
 
 ## Calibrate the empty bed
 
-Physically confirm a clear bed. Use two distinct 640 × 480 JPEGs from the same fixed camera with consistent lighting and different cable-chain positions. Follow the [calibration requirements](PRINTER.md#4-optional-verified-upload-and-print-approval). Stop if the geometry differs or either photo is uncertain. Only after inspection, replace the sample paths and run
+Use **gear → Setup Wizard** and select a printer path. Already have validated references? Continue without importing anything. The wizard cannot move the printer or approve a print.
+
+1. Configure the printer and camera origins on the host. Restart the persistent demo with `bash studio hub demo` after editing `.env`, or use the configured LAN dashboard. The disposable preview has no configured printer. A demo only contacts these origins when you request a check. Use a trusted host and a private network.
+2. Enter the expected Klipper host name from the intended machine’s Moonraker `/printer/info` response (`result.hostname`). Choose **Check printer**. The server uses the configured origin, requires a ready state and compares the name ignoring case. It rejects redirects and applies a five-second socket timeout to each request. Browser checks time out after twelve seconds. A hostname match alone does not establish camera identity. Stop if the machine, geometry or view differs.
+3. Physically inspect the empty plate. Use **Capture first** and **Capture second**, or choose two private JPEGs offline. Live capture repeats the printer identity check before each camera request. Verify the same fixed camera, lighting and framing with a distinct cable-chain pose in the alternate view. Follow the [physical requirements](PRINTER.md#4-optional-verified-upload-and-print-approval). Each image must be 640 × 480, high contrast and no more than 4 MiB. The wizard checks change in the chain region. It cannot certify that a bed is empty.
+4. Inspect both previews and confirm in person. **Download verified pair** saves `slice-calibration.json` with both images on this device. It contains private camera data. Keep it outside Git and shared folders. Closing the wizard, leaving the step or changing the hostname clears the previews and confirmation. Progress saves no images, hostname or approvals.
+5. Transfer the pair privately to the print host. While idle, install the first references with the matching checkout and connector image. The offline importer validates the images again before installing the complete reference directory. It refuses existing references. A failed check leaves the old directory in place.
+
+```bash
+bash studio hub calibrate /private/slice-calibration.json --verified-empty
+```
+
+If using a source build, omit `hub`. For the original two-file workflow, use the following command instead after the same inspection.
 
 ```bash
 bash studio hub calibrate /private/empty.jpg /private/alternate.jpg --verified-empty
 ```
+
+If a check fails, verify both configured origins, host reachability and the physical printer. Retake both frames if either preview is wrong. Use the existing installation until you can revalidate privately. Reverting to 1.1 leaves the active reference format unchanged.
 
 Check for `empty.jpg`, `chain.rgb` and `checksums.env` under `connector/calibration/`. Verify the machine profile and all four slot profiles against the printer and loaded spools.
 

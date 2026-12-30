@@ -33,7 +33,7 @@ This preview runs `silvercolt/slice-studio:1.2.0` on loopback and keeps sample d
 
 Open **gear → Settings** for [preferences, service health and upgrade instructions](docs/SETTINGS.md).
 
-Open **gear → Setup Wizard** in the dashboard or follow the [guided Docker setup](docs/SETUP.md) to configure the printer connector and optional Detect Agent. The v1.0.0 image uses the written guide only.
+Use the [resumable setup and visual calibration guide](docs/SETUP.md#calibrate-the-empty-bed) for printer checks and first-time references. Open **gear → Setup Wizard** in the dashboard or follow the [guided Docker setup](docs/SETUP.md) to configure the printer connector and optional Detect Agent. The v1.0.0 image uses the written guide only.
 
 The current setup supports **one QIDI Plus4 with QIDI Box**, a 0.4 mm nozzle, 1.75 mm filament and a textured PEI plate. Supply QIDI Studio separately for slicing. Codex, Fusion and printer connections require their own setup.
 
