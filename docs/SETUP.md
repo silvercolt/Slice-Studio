@@ -1,0 +1,126 @@
+# Guided Docker setup
+
+[Slice Studio](../README.md) / [Installation options](INSTALL.md)
+
+Open **Setup** in the dashboard header or follow this page from a terminal. The wizard is a manual checklist. It shows commands for your choices and remembers your place while the page stays open. It cannot inspect your host, save credentials, or authorize a print. **The v1.0.0 dashboard predates the wizard.** Use this page with its matching release checkout, or build the current source for the interactive guide.
+
+## Choose your installation
+
+| Path | What runs | Steps |
+| --- | --- | --- |
+| [Disposable preview](INSTALL.md#1-docker-compose-with-prebuilt-images) | Dashboard only, no checkout | Use the standalone Compose file and stop there |
+| Persistent demo | Dashboard only, files in your checkout | Check the host, then explore the demo |
+| Private printer | LAN dashboard and connector, slicer on demand | Follow the printer steps and skip Detect Agent |
+| Private printer with Detect Agent | Same services plus on-demand inference | Follow all printer steps |
+
+**Which image goes where?** The repository's `studio` script runs Compose with the required paths, user IDs and profiles. Do not append extra services to the standalone preview file.
+
+| Docker Hub repository | How the wrapper uses it |
+| --- | --- |
+| [silvercolt/slice-studio](https://hub.docker.com/r/silvercolt/slice-studio) | Runs the demo or the authenticated LAN dashboard. The LAN dashboard hosts the Detect Agent worker. |
+| [silvercolt/slice-studio-connector](https://hub.docker.com/r/silvercolt/slice-studio-connector) | Runs as `qidi-mcp` alongside the LAN dashboard. The dashboard calls it through Docker exec. No published port, browser URL or separate chat connection is required. |
+| [silvercolt/slice-studio-vision](https://hub.docker.com/r/silvercolt/slice-studio-vision) | Supplies the CPU runtime. The vision build adds verified model weights locally. The worker starts inference when needed. |
+
+The QIDI slicer is a separate private image built from your licensed AppImage. For chat integration, see the [Codex workflow](WORKFLOW.md).
+
+## Check the host
+
+Use a dedicated Linux x86-64 host with Git, Bash, Docker Engine and Compose v2.24 or newer. Run as the non-root checkout owner with access to the local Docker daemon.
+
+```bash
+uname -m
+docker version
+docker compose version
+```
+
+**Docker Hub (recommended for releases)** — use a fresh checkout of a [published tag](https://github.com/silvercolt/Slice-Studio/releases) with matching images. For example, to install the original release, run
+
+```bash
+git clone --branch v1.0.0 https://github.com/silvercolt/Slice-Studio.git
+cd Slice-Studio
+cat VERSION
+```
+
+**Development build** — start in the root of your trusted development checkout and replace every `bash studio hub` below with `bash studio`. For example, run `bash studio demo` to try the wizard. A development checkout can still say 1.0.0 in VERSION. Rebuild the dashboard and connector together to include the updated bridge and dependencies.
+
+## Explore the demo
+
+```bash
+bash studio hub demo
+```
+
+Open the entire temporary URL on the same host. Rotate the twist cup in Workspace and inspect Filaments. Stop with Ctrl+C. Data remains in the checkout. **Demo users can stop here.** This mode has no Docker socket or printer access.
+
+## Configure the private host
+
+The LAN dashboard receives the Docker socket and can control the host. Keep it on a trusted private network. Never run unreviewed code on this host. For an upgrade, back up data and follow [maintenance instructions](DOCKER.md#maintain-and-verify) while idle. The following commands assume a new installation.
+
+Place the verified QIDI Studio 2.7.2.73 Linux AppImage at `build/studio.AppImage`. See [vendor prerequisites](PRINTER.md#1-add-the-slicing-engine).
+
+```bash
+cp -n .env.example .env
+sudo install -d -m 0700 -o "$(id -u)" -g "$(id -g)" /var/opt/qidi-mcp/staging
+```
+
+Edit the private `.env` on the host. Shell exports override this file.
+
+| Setting | What to supply |
+| --- | --- |
+| `STUDIO_HOST`, `STUDIO_NETWORK` | LAN bind address and port, and a narrow trusted client CIDR |
+| `STUDIO_USER`, `STUDIO_CERT`, `STUDIO_KEY` | Login name and readable absolute paths to the matching certificate chain and private key |
+| `MOONRAKER_URL`, `CAMERA_BASE` | Printer API and camera origins including scheme and port, reachable from the host **and** connector. Inside the connector, 127.0.0.1 refers to itself. |
+| `STUDIO_VISION` | Leave at `0` until the local detector image is ready |
+
+## Prepare the connector
+
+```bash
+bash studio hub config
+bash studio hub build
+bash studio hub password
+```
+
+`config` checks Compose syntax. `build` pulls the dashboard and connector, initializes storage and builds the private slicer. Set the HTTPS password interactively. The connector starts later with `up`. It reads the staging directory read-only and uses its own empty-bed calibration independently of Detect Agent.
+
+## Calibrate the empty bed
+
+Physically confirm a clear bed. Use two distinct 640 × 480 JPEGs from the same fixed camera with consistent lighting and different cable-chain positions. Follow the [calibration requirements](PRINTER.md#4-optional-verified-upload-and-print-approval). Stop if the geometry differs or either photo is uncertain. Only after inspection, replace the sample paths and run
+
+```bash
+bash studio hub calibrate /private/empty.jpg /private/alternate.jpg --verified-empty
+```
+
+Check for `empty.jpg`, `chain.rgb` and `checksums.env` under `connector/calibration/`. Verify the machine profile and all four slot profiles against the printer and loaded spools.
+
+## Enable Detect Agent
+
+**Optional.** For camera viewing alone, leave `STUDIO_VISION=0` and skip to [Start and verify](#start-and-verify).
+
+```bash
+bash studio hub vision
+docker image inspect slice-studio-vision:local --format '{{.Id}}'
+```
+
+The build needs network access to download and verify the Obico ONNX weights. After inspection returns an image ID, set these values in `.env` before starting or recreating the LAN service.
+
+```dotenv
+STUDIO_DETECTOR=slice-studio-vision:local
+STUDIO_VISION=1
+```
+
+Do not point the worker at the bare Hub runtime. It uses a local image with pulling disabled. Allow two CPUs and 1500 MiB for inference. [Local LLM review](DETECTION.md#local-llm-setup) is optional and separate.
+
+## Start and verify
+
+Stop the demo, check that the HTTPS port and container name `qidi-mcp` are free and confirm the printer is idle.
+
+```bash
+bash studio hub up
+bash studio hub logs
+docker ps --filter name=qidi-mcp
+bash studio hub slice --slots
+```
+
+1. Confirm the LAN service and connector are running. If startup fails, check calibration files, TLS paths, socket access and staging permissions. Keep logs private.
+2. Sign in at your configured HTTPS address. In **Monitor → Live**, verify fresh telemetry, the correct camera and a visible plate. If unreachable, check both origins from the host and the Docker network.
+3. With detection enabled, check **Monitor → Detection** and begin with alerts only. Waiting while idle is expected. During your next supervised print, verify fresh scored frames after warm-up. If absent, check the local image name, the LAN service environment and [camera checks](DETECTION.md#enable-camera-checks).
+4. Keep [transfer and print approvals](WORKFLOW.md) separate. No test print is required. To stop services when idle, use `bash studio hub down`. This does not stop the printer.

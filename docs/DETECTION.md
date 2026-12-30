@@ -8,7 +8,9 @@ The Detect Agent is the background camera worker behind **Monitor → Detection*
 
 ### Enable camera checks
 
-Run these commands on the Linux host from the repository root after setting up the [authenticated dashboard](PRINTER.md#3-enable-the-authenticated-dashboard). Use the same account and Docker daemon as the service.
+**Docker Compose users** should follow [Enable Detect Agent](SETUP.md#enable-detect-agent) and [Start and verify](SETUP.md#start-and-verify). The wrapper builds the local model image and Compose reads your settings from `.env`.
+
+**Non-containerized dashboard** — run these commands on the Linux host from the repository root after setting up the [authenticated dashboard](PRINTER.md#3-enable-the-authenticated-dashboard). Use the same account and Docker daemon as the service.
 
 ```bash
 export STUDIO_DETECTOR=slice-studio-vision:local

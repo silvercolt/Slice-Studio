@@ -1,4 +1,4 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Plus4 · Slice Studio</title><link rel="stylesheet" href="/static/style.css"><link rel="icon" href="/static/icon.svg"><link rel="stylesheet" href="/static/layout.css"><link rel="stylesheet" href="/static/center79.css"><link rel="stylesheet" href="/static/jobs91.css?v=1.0.0"><link rel="stylesheet" href="/static/monitor.css"></head>
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Plus4 · Slice Studio</title><link rel="stylesheet" href="/static/style.css"><link rel="icon" href="/static/icon.svg"><link rel="stylesheet" href="/static/layout.css"><link rel="stylesheet" href="/static/center79.css"><link rel="stylesheet" href="/static/jobs91.css?v=1.0.0"><link rel="stylesheet" href="/static/monitor.css"><link rel="stylesheet" href="/static/setup.css"></head>
 <body>
 <div id="rail77"><div id="toast77" role="region" aria-label="Alert Center" data-open="false">
 <button type="button" id="fold77" aria-expanded="false" aria-controls="card77">
@@ -12,7 +12,82 @@ Alert Center <span id="badge78">0</span><svg class="arrow78" aria-hidden="true" 
  <div class="row77 actions77"><button type="button" id="action77"></button><button type="button" id="ack77">Acknowledge</button></div>
 </div></div></div>
 <header><div class="wrap bar"><strong class="brand"><svg width="34" height="34" viewBox="0 0 36 36" fill="#ff6032"><path d="M18 1 35 10 18 19 1 10Z M1 15 18 24 35 15V20L18 29 1 20Z M1 24 18 33 35 24V27L18 36 1 27Z"/></svg>Slice Studio</strong>
-<nav><button data-tab="studio" class="active">Workspace</button><button data-tab="library">Filaments</button><button data-tab="history">Jobs</button><button data-tab="monitor">Monitor</button></nav><div class="host"><i></i> Slice Studio</div></div></header>
+<nav><button data-tab="studio" class="active">Workspace</button><button data-tab="library">Filaments</button><button data-tab="history">Jobs</button><button data-tab="monitor">Monitor</button></nav><button type="button" id="openGuide" aria-haspopup="dialog">Setup</button><div class="host"><i></i> Slice Studio</div></div></header>
+<dialog id="setupGuide" aria-labelledby="guideHeading">
+ <div class="guideRow"><strong>Slice Studio / Setup</strong><button id="guideClose" aria-label="Close setup">✕</button></div>
+ <progress id="guideProgress" aria-label="Setup progress"></progress>
+ <div id="guidePosition"></div>
+ <h2 id="guideHeading" tabindex="-1"></h2>
+ <div data-guide="Choose your installation">
+  <p>Follow along in a terminal on the Docker host. This guide shows commands only. It never reads credentials, changes settings or sends printer commands.</p>
+  <fieldset><legend>What do you want to use?</legend>
+   <label><input type="radio" name="target" value="demo" checked> Persistent demo · Dashboard only</label>
+   <label><input type="radio" name="target" value="lan"> Private printer · Dashboard and connector</label>
+   <label><input type="radio" name="target" value="vision"> Private printer with Detect Agent</label>
+  </fieldset>
+  <fieldset><legend>Where will the images come from?</legend>
+   <label><input type="radio" name="images" value="hub" checked> Docker Hub · Matching published release</label>
+   <label><input type="radio" name="images" value="source"> Local build · Development checkout</label>
+  </fieldset>
+  <p>Use a local build for unreleased changes, including this wizard on branches newer than v1.0.0. For a disposable demo, see docs/INSTALL.md.</p>
+ </div>
+ <div data-guide="Check the host">
+  <p>Use a private Linux x86-64 host with Bash, Git, Docker Engine and Compose v2.24+. Run as the non-root checkout owner with access to the local Docker daemon.</p>
+  <pre>uname -m
+docker version
+docker compose version</pre>
+  <div data-path="hub"><p>In a fresh directory, select a published tag that has all required images. Replace vX.Y.Z with the tag, for example v1.0.0. Keep that checkout and its images together.</p>
+   <pre>git clone --branch vX.Y.Z https://github.com/silvercolt/Slice-Studio.git
+cd Slice-Studio
+cat VERSION</pre></div>
+  <p data-path="source">Open the root of your trusted development checkout containing studio and compose.yaml. Build all components from that revision.</p>
+  <p data-path="printer">The LAN dashboard receives the Docker socket and can control the host. Keep it private. Back up existing data and wait for an idle printer before changes.</p>
+ </div>
+ <div data-guide="Explore the demo" data-path="demo">
+  <p>From the checkout root, start the dashboard. Open the full temporary URL on the same host.</p>
+  <pre>bash studio demo</pre>
+  <p>Rotate the twist cup in Workspace and check Filaments. Ctrl+C stops the demo. Data stays in this checkout. No printer, Docker socket, connector or detector is attached.</p>
+ </div>
+ <div data-guide="Configure the private host" data-path="printer">
+  <p>Supply a verified QIDI Studio 2.7.2.73 Linux AppImage at build/studio.AppImage. For a new installation, prepare private storage.</p>
+  <pre>cp -n .env.example .env
+sudo install -d -m 0700 -o "$(id -u)" -g "$(id -g)" /var/opt/qidi-mcp/staging</pre>
+  <p>Edit .env on the host. Set STUDIO_HOST (LAN address and port), STUDIO_NETWORK (trusted CIDR), STUDIO_USER and absolute STUDIO_CERT and STUDIO_KEY paths matching the HTTPS address.</p>
+  <p>Set MOONRAKER_URL and CAMERA_BASE to printer and camera origins reachable from both the host and connector. Container loopback points to itself. Leave STUDIO_VISION=0 for now.</p>
+ </div>
+ <div data-guide="Prepare the connector" data-path="printer">
+  <p data-path="hub">Build pulls silvercolt/slice-studio and silvercolt/slice-studio-connector at the version in VERSION. The private slicer builds locally from your AppImage.</p>
+  <p data-path="source">Build creates local dashboard, connector and slicer images. The AppImage stays on the host.</p>
+  <pre>bash studio config
+bash studio build
+bash studio password</pre>
+  <p>Config checks Compose syntax only. Set your HTTPS password in the terminal. The connector will run as qidi-mcp when you start the services. It reads staged jobs and checks the bed. No connector port is needed.</p>
+ </div>
+ <div data-guide="Calibrate the empty bed" data-path="printer">
+  <p>Physically verify the bed is empty in both full-resolution 640 × 480 JPEGs from this printer, with the cable chain in a different position in the second. Follow docs/PRINTER.md for the supported geometry. Stop if uncertain.</p>
+  <p>Only after verification, substitute your own paths below.</p>
+  <pre>bash studio calibrate /private/empty.jpg /private/alternate.jpg --verified-empty</pre>
+  <p>Check connector/calibration for empty.jpg, chain.rgb and checksums.env. Verify machine and filament profiles against the printer and loaded spools. This check is required even without Detect Agent.</p>
+ </div>
+ <div data-guide="Enable Detect Agent" data-path="vision">
+  <p data-path="hub">The silvercolt/slice-studio-vision image is a CPU runtime without weights. The wrapper pulls it and adds the verified ONNX model locally.</p>
+  <p data-path="source">Build the CPU runtime and checksum-verified ONNX model locally. Allow access to the model download.</p>
+  <pre>bash studio vision
+docker image inspect slice-studio-vision:local --format '{{.Id}}'</pre>
+  <p>After inspection succeeds, set STUDIO_DETECTOR=slice-studio-vision:local and STUDIO_VISION=1 in .env. The LAN worker starts inference on demand. No permanent detector container or LLM is needed. Begin with alerts only.</p>
+ </div>
+ <div data-guide="Start and verify" data-path="printer">
+  <p>Stop any demo and check that the HTTPS port and qidi-mcp name are free. Start only when idle.</p>
+  <pre>bash studio up
+bash studio logs
+docker ps --filter name=qidi-mcp</pre>
+  <p>Confirm the LAN dashboard and connector are running. Sign in at your configured HTTPS address. In Monitor → Live, verify the correct camera, plate and fresh telemetry.</p>
+  <p data-path="lan">Keep STUDIO_VISION=0. Camera viewing and the connector’s bed check work independently of detection.</p>
+  <p data-path="vision">In Monitor → Detection, check the pause policy. Waiting while idle is normal. Verify fresh scored frames during your next supervised print.</p>
+  <p>This is a manual checklist. Finishing does not certify the printer or approve a print.</p>
+ </div>
+ <div class="guideRow"><button id="guideReset">Start over</button><button id="guideBack">Back</button><button id="guideNext">Continue</button></div>
+</dialog>
 <main class="wrap">
 <section id="studio"><div class="heading"><div><span class="label">QIDI PLUS4 &nbsp; / &nbsp; 0.4 MM NOZZLE</span><h1 id="name">Loading workspace…</h1></div><button id="latest66" class="outline">Latest staged</button><button id="upload" class="outline"><b>↑</b> Open STL / 3MF</button><input type="file" accept=".stl,.3mf" id="file" aria-label="Open STL or 3MF model" hidden></div>
 <div class="layout"><div class="scene"><div id="viewer"><canvas id="model" aria-label="Drag to orbit the 3D model"></canvas><div class="top"><span id="source" class="chip">SAMPLE MODEL</span><button id="reset" title="Reset camera">⟲ &nbsp; Reset view</button></div>
