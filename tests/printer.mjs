@@ -26,7 +26,10 @@ export async function fixture(page){
  const monitor={online:true,mode:'idle',good:at,history:[past],historyAt:at,events:[event],sensors:[{label:'Feed',status:'Ready'}],temps:[{label:'Nozzle',value:200,target:210}]}
  const vision={status:'Inspect',threshold:.8,streak:2,needed:2,at,enabled:false,graph:{state:'Current',runs:1,examples:[2]},incident:{kind:'lift',at,reason:'Lift',region:[0,0,1,1]}}
  const session='1'.repeat(64),posts=[],gets=[],unexpected=[]
- const state={latest:null,jobs:[j],monitor,vision,rows:[j],past:[past],reject:{},csrf:'test nonce'}
+ const state={
+  preferences:{label:'Plus4',refresh:0,revision:1,baseline:'Alerts only'},
+  health:{mode:'LAN',printer:'Online',connector:'Running',slicer:'Installed',profile:'Present',detector:'Disabled'},
+  latest:null,jobs:[j],monitor,vision,rows:[j],past:[past],reject:{},csrf:'test nonce'}
  const routes={
   box,monitor,vision,channels:{devices:2,mail:true,key:'AAE',last:{event:id,at,title:'Inspection',photo:true}},
   ['review-job/'+id]:{job:j},
@@ -63,6 +66,11 @@ export async function fixture(page){
   }else gets.push(key)
   if(state.reject[key])return r.fulfill({status:400,json:{error:state.reject[key]}})
   const reply=json=>r.fulfill({json})
+  if(key==='preferences'){
+   if(post)state.preferences={...state.preferences,...req.postDataJSON(),revision:state.preferences.revision+1}
+   return reply(state.preferences)
+  }
+  if(key==='health')return reply(state.health)
   if(key==='csrf')return reply({token:state.csrf})
   if(key==='staged/latest')return reply({job:state.latest})
   if(key==='staged-review')return reply({rows:state.rows})

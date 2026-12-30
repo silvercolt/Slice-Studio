@@ -1,9 +1,10 @@
-import {openSettings} from './setup.js'
+import {closeMenu} from './setup.js'
+import {installSettings} from './settings.js'
 import {createMonitorCard,legacy67,title67} from './monitor-card.js'
 import {setup} from './viewer.js?v=88'
 import {installAlerts} from './center79.js'
 const $=id=>document.getElementById(id)
-if(location.protocol==='https:')document.querySelector('footer').firstChild.textContent='Slice Studio  /  v1.0.0'
+if(location.protocol==='https:')document.querySelector('footer').firstChild.textContent='Slice Studio  /  v1.1.0'
 const candidate=location.hash.slice(1)||sessionStorage.getItem('session')||''
 const key=/^[0-9a-f]{64}$/.test(candidate)?candidate:''
 history.replaceState(null,'','/'+location.search)
@@ -48,7 +49,7 @@ function act(fn){return async e=>{try{note();await fn(e)}catch(err){reportError(
 // Only accept known relative routes. Reject dot segments, backslashes, encoded
 // separators and other input that a browser could normalize into a different API.
 const routes=new Set([
- 'box','jobs','past66','save','slice','stage','assign','print-control','vision','monitor',
+ 'health','preferences','box','jobs','past66','save','slice','stage','assign','print-control','vision','monitor',
  'detection-feedback','staged/latest','staged-review','learning','channels',
  'channels/manual','channels/automatic','channels/subscribe','channels/unsubscribe',
  'multi88/import','multi88/reslice','multi88/stage','approval/paused','approval/list',
@@ -84,6 +85,7 @@ async function csrfHeader(){
 async function api(path,body,headers={}){
  const url=endpoint(path)
  const request={headers:{'X-Session':key,...headers}}
+ if(path==='health'||path==='preferences')request.signal=AbortSignal.timeout(8000)
  if(body){request.headers['X-CSRFToken']=await csrfHeader();request.method='POST';if(body instanceof ArrayBuffer)request.body=body;else{request.body=JSON.stringify(body);request.headers['Content-Type']='application/json'}}
  const response=await fetch(url,{...request,redirect:'error'})
  if(!response.ok)throw Error((await response.json().catch(()=>({}))).error||'Server unavailable. Check the launcher.')
@@ -391,7 +393,7 @@ async function raw66(j,follow=false,local=null){
  clean66=mountToolpath($('rawLayers66'),b)
  note();if(!follow)scrollTo(0,0)
 }
-import {createJobs} from './jobs91.js?v=1.0.0'
+import {createJobs} from './jobs91.js?v=1.1.0'
 const jobs=createJobs({$,api,key,fmt,swatch,duration,confirmAction,act,reportError,openJob66,raw66,locate66,title67,legacy67,
  review:async id=>{await tab('monitor');await openApproval66('',null,id)},
  sequence:()=>++request66,current:n=>n===request66})
@@ -754,15 +756,15 @@ async function snapshot(){
  objectURL=URL.createObjectURL(await r.blob())
  img.src=objectURL;await img.decode()
  $('mplaceholder').hidden=true;img.hidden=false;$('mwhen').textContent=new Date().toLocaleTimeString()
+  settings.frame(true)
   alerts77.condition('snapshot',null)
- }catch{$('mimg').hidden=true;$('mplaceholder').hidden=false;$('mplaceholder').textContent='Camera unavailable';$('mwhen').textContent='No current image';alerts77.condition('snapshot','Camera snapshot unavailable. Inspect the Plus4 in person.',1,'snapshot')}
+ }catch{settings.frame(false);$('mimg').hidden=true;$('mplaceholder').hidden=false;$('mplaceholder').textContent='Camera unavailable';$('mwhen').textContent='No current image';alerts77.condition('snapshot','Camera snapshot unavailable. Inspect the Plus4 in person.',1,'snapshot')}
  finally{sBusy=false}
 }
 $('mrefresh').onclick=()=>{updateMonitor().catch(reportError);snapshot().catch(reportError)}
 $('msnap').onclick=snapshot
-$('mauto').onchange=()=>{if($('mauto').checked)snapshot().catch(reportError)}
+const settings=installSettings(api,()=>snapshot().catch(reportError),reportError)
 setInterval(()=>{if(!document.hidden)updateMonitor().catch(reportError)},10000)
-setInterval(()=>{if($('mauto').checked)snapshot().catch(reportError)},15000)
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){updateMonitor().catch(reportError);snapshot().catch(reportError)}})
 updateMonitor().catch(reportError)
 
@@ -783,13 +785,26 @@ function diagnostics(j){
 
 const isLAN=location.protocol==='https:'
 let vpolicy=false,pubkey='',dev=null,checking=false
-function showSettings(){
- openSettings()
+let previousTab='studio'
+async function showSettings(health=false){
+ closeMenu()
+ const current=document.querySelector('main > section:not([hidden])')
+ if(current && current.id!=='viewSettings')previousTab=current.id
+ await tab('viewSettings')
  status61().catch(reportError)
+ settings.refreshHealth().catch(reportError)
+ const heading=$(health?'healthHeading':'preferencesTitle')
+ heading.focus()
+ heading.scrollIntoView({block:'center'})
 }
-$('openSettings').onclick=showSettings
+$('openSettings').onclick=act(()=>showSettings())
+$('healthButton').onclick=act(()=>showSettings(true))
+$('closeSettings').onclick=act(async()=>{
+ await tab(previousTab)
+ document.querySelector('#preferences summary').focus()
+})
 async function status61(){
- if(checking||($('monitor').hidden&&!$('viewSettings').open))return
+ if(checking||($('monitor').hidden&&$('viewSettings').hidden))return
  checking=true
  try{
  const [v,c]=await Promise.all([api('vision'),api('channels')])

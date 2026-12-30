@@ -2,6 +2,8 @@
 
 [← Slice Studio](../README.md)
 
+See [Settings, migration and recovery](SETTINGS.md) for shared preferences and service health.
+
 ## Dependencies
 
 | Component | Required for | Installation |

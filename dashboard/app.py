@@ -304,6 +304,11 @@ multi88.install(app, job, summary, guard)
 import v6monitor
 
 v6monitor.install(app)
+import preferences
+import health
+
+preferences.install(app, lambda: ROOT)
+health.install(app, lambda: ROOT, v6monitor.snapshot)
 from v61 import vision
 
 vision.routes(app)
