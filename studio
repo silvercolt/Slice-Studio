@@ -6,13 +6,22 @@ export STUDIO_ROOT="$(pwd -P)" STUDIO_UID="$(id -u)" STUDIO_GID="$(id -g)"
 export SOCKET_GID="$(stat -c %g /var/run/docker.sock 2>/dev/null || echo 65534)"
 compose=(docker compose -f compose.yaml)
 hub=0
+unset STUDIO_PROOF STUDIO_OFFICIAL
 if [[ ${1:-} == hub ]]; then
   shift
   hub=1
   version=$(<VERSION)
-  export STUDIO_DASHBOARD_IMAGE="silvercolt/slice-studio:$version"
-  export STUDIO_CONNECTOR_IMAGE="silvercolt/slice-studio-connector:$version"
-  vision_runtime="silvercolt/slice-studio-vision:$version"
+  if [[ ${1:-demo} != down && ${1:-demo} != logs && ${1:-demo} != config ]]; then
+    : "${STUDIO_EVIDENCE:?Set STUDIO_EVIDENCE to the official release evidence directory}"
+    commit=${STUDIO_COMMIT:-$(git rev-parse HEAD)}
+    inventory=$(python3 deploy/provenance.py verify "$commit")
+    read -r STUDIO_PROOF STUDIO_DASHBOARD_IMAGE STUDIO_CONNECTOR_IMAGE vision_runtime <<< "$inventory"
+    export STUDIO_PROOF STUDIO_DASHBOARD_IMAGE STUDIO_CONNECTOR_IMAGE
+    export STUDIO_OFFICIAL=dashboard,connector
+  else
+    export STUDIO_DASHBOARD_IMAGE="silvercolt/slice-studio:$version"
+    export STUDIO_CONNECTOR_IMAGE="silvercolt/slice-studio-connector:$version"
+  fi
 else
   export STUDIO_DASHBOARD_IMAGE=slice-studio-dashboard:local
   export STUDIO_CONNECTOR_IMAGE=slice-studio-connector:local
@@ -22,9 +31,7 @@ if [[ "$STUDIO_UID" == 0 ]]; then
   exit 1
 fi
 setup() {
-  if ((hub)); then
-    "${compose[@]}" pull local
-  else
+  if ((!hub)); then
     "${compose[@]}" build local
   fi
   "${compose[@]}" run --rm -T local python initialize.py
@@ -50,7 +57,6 @@ case "${1:-demo}" in
     fi
     "${compose[@]}" run --rm -T local python prepare.py
     if ((hub)); then
-      "${compose[@]}" pull connector
       "${compose[@]}" build slicer
     else
       "${compose[@]}" build slicer connector
@@ -58,7 +64,6 @@ case "${1:-demo}" in
     ;;
   vision)
     if ((hub)); then
-      docker pull "$vision_runtime"
       target=$("${compose[@]}" --profile images config --images vision)
       # Apply the same local model download and checksum step as a source build.
       {
@@ -95,8 +100,8 @@ case "${1:-demo}" in
     detector=$("${compose[@]}" --profile images config --images vision)
     if [[ ${2:-} == --components ]]; then
       if ((hub)); then
-        docker pull "$vision_runtime"
         detector="$vision_runtime"
+        export STUDIO_OFFICIAL=dashboard,connector,vision
       else
         detector=slice-studio-vision:runtime
         docker build --target runtime -t "$detector" dashboard/v61/model

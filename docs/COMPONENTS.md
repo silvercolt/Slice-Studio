@@ -2,6 +2,14 @@
 
 [Backup and restore](RECOVERY.md) · [Docker installation](DOCKER.md) · [Trust boundary](architecture/ADR.md#adr-007--accepted--local-trust-and-a-narrow-execution-boundary)
 
+## Verify official artifacts
+
+From 1.4, the Hub wrapper requires host Python 3.11+, a trusted Git checkout of the exact release and GitHub CLI with attestation verification. Follow [installation](INSTALL.md) to download the evidence and keep STUDIO_EVIDENCE exported. The direct Compose demo alone does not verify publisher identity.
+
+The protected main workflow signs the versioned Linux amd64 inventory after validating the images. The wrapper verifies the GitHub issuer, hosted runner, main workflow, source commit and signed inventory before pulling any images. It pulls by registry digest and compares every platform and configuration ID. The operator catalog records the inventory hash and official roles. A private slicer, local AI bundle or locally layered legacy detector remains locally approved. Source mode uses its own explicit operator trust. Never switch modes to bypass failed verification.
+
+For offline recovery keep the signed inventory and bundle, independently trusted GitHub CLI root file, matching tagged checkout and digest-addressed cached images. While idle select the previous verified checkout and matching private manager backup. Export STUDIO_TRUSTED_ROOT pointing to the trusted root file and STUDIO_EVIDENCE to the previous bundle. The wrapper verifies cached images without pulling. A wrong version, branch build, invalid identity, absent digest or missing bundle blocks startup. Never set STUDIO_COMMIT from an unverified inventory. It is an override for independently pinned source archives only. Keep down and logs accessible during verification failures.
+
 ## Approve the installation
 
 Use a trusted release checkout on a private Linux Docker host. Complete the [printer preparation](SETUP.md) first. Stop while idle for a migration. Keep the previous images and back up private state. Review the source and local image IDs before granting trust. Verify published image digests against release assets. The operator is responsible for the private slicer and any local images.
