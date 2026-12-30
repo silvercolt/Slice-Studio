@@ -117,7 +117,9 @@ export function installSettings(api, snapshot, reportError) {
   })
   reload.onclick = () => sync()
   byId('checkServices').onclick = refreshHealth
-  const observe = () => refreshHealth().catch(reportError)
+  function observe() {
+    refreshHealth().catch(reportError)
+  }
   sync().catch(reportError)
   observe()
   setInterval(observe, 30000)
