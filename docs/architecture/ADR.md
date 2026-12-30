@@ -41,3 +41,11 @@ Accepted decisions govern new work. Proposed decisions require validation before
 **Decision.** Scope profiles, calibration, queue, approval tokens and adapter permissions by machine before concurrency. Make chat read-only by default. Require separate authorization for writes and human confirmation for hardware actions.
 
 **Consequences.** Migrate existing records to a verified default device before enabling another. Block ambiguous or stale requests. Keep single-device mode as rollback until round-trip migration tests pass. Covers ASR-04, 07.
+
+## ADR-006 · Accepted · Resumable setup without device authority
+
+**Context.** A browser can close between steps. Persisting live frames, credentials or approvals alongside progress could incorrectly carry a decision to a different camera or deployment.
+
+**Decision.** W21 adds a single revisioned setup row to schema 1. Store only route, image source, step and lifecycle state. Keep existing preferences intact. W22 probes only server-configured origins on request with redirects disabled, time and response limits and operator identity checks. W23 previews full-resolution frames in browser memory. Export a private pair only after explicit review. The offline connector validates both files again and creates initial references only. The browser never changes active calibration.
+
+**Trade-offs.** A separate host handoff is required until the restricted broker exists. Reject automatic reference replacement and browser-supplied URLs. Progress is installation-wide. Operators must recheck live evidence after a restart. An older 1.1 dashboard ignores the additive table. Preserve the prior checkout and calibration directory for rollback. Covers ASR-01 through ASR-05.

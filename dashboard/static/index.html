@@ -1,4 +1,4 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Plus4 · Slice Studio</title><link rel="stylesheet" href="/static/style.css"><link rel="icon" href="/static/icon.svg"><link rel="stylesheet" href="/static/layout.css"><link rel="stylesheet" href="/static/center79.css"><link rel="stylesheet" href="/static/jobs91.css?v=1.1.0"><link rel="stylesheet" href="/static/monitor.css"><link rel="stylesheet" href="/static/setup.css"></head>
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Plus4 · Slice Studio</title><link rel="stylesheet" href="/static/style.css"><link rel="icon" href="/static/icon.svg"><link rel="stylesheet" href="/static/layout.css"><link rel="stylesheet" href="/static/center79.css"><link rel="stylesheet" href="/static/jobs91.css?v=1.2.0"><link rel="stylesheet" href="/static/monitor.css"><link rel="stylesheet" href="/static/setup.css"></head>
 <body>
 <div id="rail77"><div id="toast77" role="region" aria-label="Alert Center" data-open="false">
 <button type="button" id="fold77" aria-expanded="false" aria-controls="card77">
@@ -24,10 +24,10 @@ Alert Center <span id="badge78">0</span><svg class="arrow78" aria-hidden="true" 
 <dialog id="setupGuide" aria-labelledby="guideHeading">
  <div class="guideRow"><strong>Slice Studio / Setup</strong><button id="guideClose" aria-label="Close setup">✕</button></div>
  <progress id="guideProgress" aria-label="Setup progress"></progress>
- <div id="guidePosition"></div>
+ <div class="guideRow"><div id="guidePosition"></div><small id="guideMessage" role="status"></small></div>
  <h2 id="guideHeading" tabindex="-1">Choose your installation</h2>
  <div data-guide="Choose your installation">
-  <p>Follow along in a terminal on the Docker host. This guide shows commands only. It never reads credentials, changes settings or sends printer commands.</p>
+  <p>Choose a path. Continue saves your progress for everyone on this installation. Host commands stay manual. No setup step starts a print.</p>
   <fieldset><legend>What do you want to use?</legend>
    <label><input type="radio" name="target" value="demo" checked> Persistent demo · Dashboard only</label>
    <label><input type="radio" name="target" value="lan"> Private printer · Dashboard and connector</label>
@@ -97,6 +97,10 @@ docker ps --filter name=qidi-mcp</pre>
  <div class="guideRow"><button id="guideReset">Start over</button><button id="guideBack">Back</button><button id="guideNext">Continue</button></div>
 </dialog>
 <main class="wrap">
+<div id="setupPrompt" hidden>
+ <div><strong>Set up Slice Studio</strong><small>Pick your installation and save your place. You can return from the gear menu.</small></div>
+ <button id="skipGuide">Skip for now</button><button id="resumeGuide">Start setup</button>
+</div>
 <section id="viewSettings" hidden aria-labelledby="preferencesTitle">
 <div class="row"><h1 id="preferencesTitle" tabindex="-1">Settings</h1><button type="button" id="closeSettings" class="outline">← Back</button></div>
 <div class="settingsGrid">
@@ -272,11 +276,11 @@ docker ps --filter name=qidi-mcp</pre>
 </div></div></dialog>
 </section>
 
-<footer>Slice Studio &nbsp; / &nbsp; v1.1.0 <span>QIDI Studio &nbsp; 02.07.02.73</span></footer></main><dialog id="picker88"><form method="dialog"><h2>Multicolor PLA</h2><p>Match each tool to its physical Box slot. Uses the Plus4 0.08 mm fine profile and a 60 °C textured PEI bed. Imported machine settings and G-code are ignored.</p><div id="colors88"></div><div class="actions"><button value="cancel" class="outline" autofocus>Cancel</button><button value="slice" class="primary">Slice in color</button></div></form></dialog>
+<footer>Slice Studio &nbsp; / &nbsp; v1.2.0 <span>QIDI Studio &nbsp; 02.07.02.73</span></footer></main><dialog id="picker88"><form method="dialog"><h2>Multicolor PLA</h2><p>Match each tool to its physical Box slot. Uses the Plus4 0.08 mm fine profile and a 60 °C textured PEI bed. Imported machine settings and G-code are ignored.</p><div id="colors88"></div><div class="actions"><button value="cancel" class="outline" autofocus>Cancel</button><button value="slice" class="primary">Slice in color</button></div></form></dialog>
 <dialog id="edit"><form id="form"><div class="row"><h2>New filament profile</h2><button class="simple" type="button" id="close">Close</button></div>
 <label>Brand<input name="brand" required maxlength="55" placeholder="AMOEN"></label><label>Product<input name="product" required maxlength="55" placeholder="Color-changing PLA"></label>
 <label>Base material<select name="material" id="mat"><option>PLA</option><option>PETG</option></select></label>
 <label>Dashboard swatch<select id="colors" name="color"></select></label><div class="pair"><label>Nozzle °C<input type="number" name="nozzle" required></label><label>Bed °C<input type="number" name="bed" required></label></div><p id="limits"></p><p id="formError" role="alert"></p><button class="primary">Save local profile</button></form></dialog>
 <dialog id="run65" aria-labelledby="runTitle65"><div class="row"><h2 id="runTitle65">Print details</h2><button class="outline" type="button" id="close65">Close</button></div><div id="runBody65" role="status"></div></dialog>
 <dialog id="confirm"><h2 id="question">Confirm action</h2><p id="details"></p><div class="pair"><button class="outline" id="no">Cancel</button><button class="primary" id="yes">Confirm</button></div></dialog>
-<script type="module" src="/static/app.js?v=1.1.0"></script></body></html>
+<script type="module" src="/static/app.js?v=1.2.0"></script></body></html>

@@ -1,10 +1,10 @@
-import {closeMenu} from './setup.js'
+import {closeMenu,installGuide} from './setup.js'
 import {installSettings} from './settings.js'
 import {createMonitorCard,legacy67,title67} from './monitor-card.js'
 import {setup} from './viewer.js?v=88'
 import {installAlerts} from './center79.js'
 const $=id=>document.getElementById(id)
-if(location.protocol==='https:')document.querySelector('footer').firstChild.textContent='Slice Studio  /  v1.1.0'
+if(location.protocol==='https:')document.querySelector('footer').firstChild.textContent='Slice Studio  /  v1.2.0'
 const candidate=location.hash.slice(1)||sessionStorage.getItem('session')||''
 const key=/^[0-9a-f]{64}$/.test(candidate)?candidate:''
 history.replaceState(null,'','/'+location.search)
@@ -49,7 +49,7 @@ function act(fn){return async e=>{try{note();await fn(e)}catch(err){reportError(
 // Only accept known relative routes. Reject dot segments, backslashes, encoded
 // separators and other input that a browser could normalize into a different API.
 const routes=new Set([
- 'health','preferences','box','jobs','past66','save','slice','stage','assign','print-control','vision','monitor',
+ 'health','preferences','setup','box','jobs','past66','save','slice','stage','assign','print-control','vision','monitor',
  'detection-feedback','staged/latest','staged-review','learning','channels',
  'channels/manual','channels/automatic','channels/subscribe','channels/unsubscribe',
  'multi88/import','multi88/reslice','multi88/stage','approval/paused','approval/list',
@@ -85,7 +85,7 @@ async function csrfHeader(){
 async function api(path,body,headers={}){
  const url=endpoint(path)
  const request={headers:{'X-Session':key,...headers}}
- if(path==='health'||path==='preferences')request.signal=AbortSignal.timeout(8000)
+ if(path==='health'||path==='preferences'||path==='setup')request.signal=AbortSignal.timeout(8000)
  if(body){request.headers['X-CSRFToken']=await csrfHeader();request.method='POST';if(body instanceof ArrayBuffer)request.body=body;else{request.body=JSON.stringify(body);request.headers['Content-Type']='application/json'}}
  const response=await fetch(url,{...request,redirect:'error'})
  if(!response.ok)throw Error((await response.json().catch(()=>({}))).error||'Server unavailable. Check the launcher.')
@@ -393,7 +393,7 @@ async function raw66(j,follow=false,local=null){
  clean66=mountToolpath($('rawLayers66'),b)
  note();if(!follow)scrollTo(0,0)
 }
-import {createJobs} from './jobs91.js?v=1.1.0'
+import {createJobs} from './jobs91.js?v=1.2.0'
 const jobs=createJobs({$,api,key,fmt,swatch,duration,confirmAction,act,reportError,openJob66,raw66,locate66,title67,legacy67,
  review:async id=>{await tab('monitor');await openApproval66('',null,id)},
  sequence:()=>++request66,current:n=>n===request66})
@@ -763,6 +763,7 @@ async function snapshot(){
 }
 $('mrefresh').onclick=()=>{updateMonitor().catch(reportError);snapshot().catch(reportError)}
 $('msnap').onclick=snapshot
+installGuide(api).catch(reportError)
 const settings=installSettings(api,()=>snapshot().catch(reportError),reportError)
 setInterval(()=>{if(!document.hidden)updateMonitor().catch(reportError)},10000)
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){updateMonitor().catch(reportError);snapshot().catch(reportError)}})

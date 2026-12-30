@@ -27,6 +27,7 @@ export async function fixture(page){
  const vision={status:'Inspect',threshold:.8,streak:2,needed:2,at,enabled:false,graph:{state:'Current',runs:1,examples:[2]},incident:{kind:'lift',at,reason:'Lift',region:[0,0,1,1]}}
  const session='1'.repeat(64),posts=[],gets=[],unexpected=[]
  const state={
+  setup:{target:'demo',images:'hub',step:0,revision:1,state:'finished'},
   preferences:{label:'Plus4',refresh:0,revision:1,baseline:'Alerts only'},
   health:{mode:'LAN',printer:'Online',connector:'Running',slicer:'Installed',profile:'Present',detector:'Disabled'},
   latest:null,jobs:[j],monitor,vision,rows:[j],past:[past],reject:{},csrf:'test nonce'}
@@ -66,6 +67,10 @@ export async function fixture(page){
   }else gets.push(key)
   if(state.reject[key])return r.fulfill({status:400,json:{error:state.reject[key]}})
   const reply=json=>r.fulfill({json})
+  if(key==='setup'){
+    if(post)state.setup={...req.postDataJSON(),revision:state.setup.revision+1}
+    return reply(state.setup)
+  }
   if(key==='preferences'){
    if(post)state.preferences={...state.preferences,...req.postDataJSON(),revision:state.preferences.revision+1}
    return reply(state.preferences)

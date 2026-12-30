@@ -2,7 +2,7 @@
 
 import json
 import sqlite3
-from contextlib import closing
+from contextlib import closing, contextmanager
 from pathlib import Path
 
 from flask import abort, jsonify, request
@@ -59,7 +59,8 @@ def initialize(db, root):
     db.execute("PRAGMA user_version = 1")
 
 
-def store(root: Path, update=None):
+@contextmanager
+def transaction(root: Path):
     path = root / "dashboard" / "monitor" / "preferences.sqlite3"
     if path.is_symlink() or path.parent.is_symlink():
         raise sqlite3.DatabaseError(UNAVAILABLE)
@@ -67,6 +68,11 @@ def store(root: Path, update=None):
         db.row_factory = sqlite3.Row
         db.execute("BEGIN IMMEDIATE")
         initialize(db, root)
+        yield db
+
+
+def store(root: Path, update=None):
+    with transaction(root) as db:
         if update is not None:
             changed = db.execute(
                 "UPDATE preferences SET label=?, refresh=?, revision=revision+1 WHERE revision=?",
