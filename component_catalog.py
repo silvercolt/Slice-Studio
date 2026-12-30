@@ -23,7 +23,9 @@ def check(doc):
         raise ValueError("Unexpected component set")
     resolved = {role: content_id(role, images[role]) for role in ROLES}
     advisor = doc.get("advisor", "")
-    if not re.fullmatch("[a-f0-9]{64}|", advisor):
+    if advisor != "" and (
+        not isinstance(advisor, str) or not re.fullmatch("[a-f0-9]{64}", advisor)
+    ):
         raise ValueError("Invalid engine fingerprint")
     resolved["advisor"] = advisor
     return resolved

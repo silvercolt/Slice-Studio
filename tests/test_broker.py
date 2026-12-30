@@ -37,6 +37,11 @@ def test_catalog_rejects_changes(approved, tmp_path):
     with pytest.raises(InvalidSignature):
         catalog.verified(trust)
     doc = json.loads(data)
+    for valid in ("", "ab" * 32):
+        assert catalog.check(dict(doc, advisor=valid))["advisor"] == valid
+    for invalid in (None, False, [], "A" * 64, "g" * 64, "a" * 63, "a" * 65):
+        with pytest.raises(ValueError, match="engine fingerprint"):
+            catalog.check(dict(doc, advisor=invalid))
     with pytest.raises(ValueError):
         catalog.check(dict(doc, version="0.0.0"))
     with pytest.raises(ValueError):
