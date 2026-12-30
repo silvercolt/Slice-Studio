@@ -9,7 +9,7 @@ from urllib.parse import urlsplit
 
 import studio_config as config
 
-D = Path(__file__).resolve().parent
+D = config.vision_state(Path(__file__).resolve().parent)
 PUB = D / "public.txt"
 KEY = D / "vapid.pem"
 
@@ -95,7 +95,7 @@ def deliver(sub, title, body, event=None):
 
 if __name__ == "__main__":
     os.umask(0o077)
-    sys.path.insert(0, str(D / "pushdeps"))
+    sys.path.insert(0, str(Path(__file__).with_name("pushdeps")))
     if "--init" in sys.argv:
         init()
     else:

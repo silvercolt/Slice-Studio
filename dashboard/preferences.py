@@ -4,6 +4,7 @@ import json
 import sqlite3
 from contextlib import closing, contextmanager
 from pathlib import Path
+import studio_config as config
 
 from flask import abort, jsonify, request
 
@@ -49,7 +50,7 @@ def initialize(db, root):
         id INTEGER PRIMARY KEY CHECK(id=1), revision INTEGER NOT NULL,
         label TEXT NOT NULL, refresh INTEGER NOT NULL, baseline TEXT NOT NULL)"""
     )
-    legacy = root / "dashboard" / "v61"
+    legacy = config.vision_state(root / "dashboard" / "v61")
     baseline = "No prior policy detected"
     if (legacy / "manual-only").is_file():
         baseline = "Alerts only"

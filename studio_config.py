@@ -1,5 +1,6 @@
 """Site-specific values are read at startup. Defaults stay on loopback."""
 
+from pathlib import Path
 import os
 import re
 from urllib.parse import urlsplit
@@ -28,3 +29,7 @@ def endpoint(key, port):
 
 PRINTER = endpoint("MOONRAKER_URL", 7125)
 CAMERA = endpoint("CAMERA_BASE", 10088)
+
+
+def vision_state(legacy):
+    return Path("/state/vision") if os.getenv("STUDIO_PACKAGED") == "1" else legacy

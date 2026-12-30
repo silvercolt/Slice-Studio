@@ -36,6 +36,7 @@ VISION = (
     "outbox",
     "vision.json",
     "checks69.jsonl",
+    "checks69.previous",
     "incident.jpg",
     "smtp.secret",
     "vapid.pem",
@@ -58,7 +59,7 @@ def files(path):
         raise ValueError("Unsupported state entry")
 
 
-def selections(root, connector, staging, manager):
+def selections(root, connector, staging, manager, private):
     for name in STATE:
         path = root / name
         if name.startswith("connector/"):
@@ -66,9 +67,13 @@ def selections(root, connector, staging, manager):
         if name == "staging":
             path = staging
         yield name, path
-    vision = root / "dashboard/v61"
+    yield "multi88.3mf", (private / "template" if private else root) / "multi88.3mf"
+    vision = private / "vision" if private else root / "dashboard/v61"
     for name in VISION:
-        yield "dashboard/v61/" + name, vision / name
+        yield (
+            "dashboard/v61/" + name,
+            (root / "dashboard/v61" if name == "smtp.secret" else vision) / name,
+        )
     for flag in vision.glob("pause-*"):
         yield "dashboard/v61/" + flag.name, flag
     if manager:
@@ -91,9 +96,9 @@ def inventory(data):
     return {p.relative_to(data).as_posix(): checksum(p) for p in files(data)}
 
 
-def copy_state(root, dest, connector, staging, manager):
+def copy_state(root, dest, connector, staging, manager, private):
     result = {}
-    for name, path in selections(root, connector, staging, manager):
+    for name, path in selections(root, connector, staging, manager, private):
         if not os.path.lexists(path):
             continue
         if path.resolve() != path:
@@ -123,16 +128,21 @@ def check_destination(target, sources):
         raise ValueError("Choose an unused destination outside the source")
 
 
-def snapshot(root, target, *, connector=None, staging=None, manager=None):
+def snapshot(root, target, *, connector=None, staging=None, manager=None, private=None):
     connector = connector or root / "connector"
     staging = staging or root / "staging"
-    check_destination(target, [root, connector, staging, manager or root])
+    default = root.with_name(root.name + ".state")
+    if private is None and default.exists():
+        private = default
+    if private and not (private / "vision").is_dir():
+        raise ValueError("Missing migrated vision state")
+    check_destination(target, [root, connector, staging, manager or root, private or root])
     with tempfile.TemporaryDirectory(dir=target.parent) as temp:
         bundle = Path(temp) / "snapshot"
         data = bundle / "data"
         data.mkdir(mode=0o700, parents=True)
         bundle.chmod(0o700)
-        items = copy_state(root, data, connector, staging, manager)
+        items = copy_state(root, data, connector, staging, manager, private)
         if inventory(data) != items:
             raise ValueError("Copy changed")
         manifest = bundle / "manifest.json"
@@ -167,7 +177,7 @@ def main():
     parser.add_argument("source", type=Path)
     parser.add_argument("destination", type=Path)
     parser.add_argument("--digest")
-    for flag in ("connector", "staging", "manager"):
+    for flag in ("connector", "staging", "manager", "private"):
         parser.add_argument("--" + flag, type=Path)
     parser.add_argument("--stopped", action="store_true", required=True)
     args = parser.parse_args()
@@ -178,7 +188,7 @@ def main():
         locations = {
             k: v.resolve()
             for k, v in vars(args).items()
-            if k in {"connector", "staging", "manager"} and v
+            if k in {"connector", "staging", "manager", "private"} and v
         }
         print(snapshot(args.source.resolve(), dest, **locations))
     else:

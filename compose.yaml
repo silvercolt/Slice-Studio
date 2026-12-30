@@ -51,6 +51,7 @@ services:
   lan:
     <<: *dashboard
     profiles: [printer]
+    working_dir: /opt/slice-studio
     network_mode: host
     depends_on:
       broker:
@@ -65,9 +66,22 @@ services:
       STUDIO_DETECTOR: ${STUDIO_DETECTOR:-slice-studio-vision:local}
       MOONRAKER_URL: ${MOONRAKER_URL:-http://127.0.0.1:7125}
       CAMERA_BASE: ${CAMERA_BASE:-http://127.0.0.1:10088}
-      PYTHONPATH: ${STUDIO_ROOT}
+      PYTHONPATH: /opt/slice-studio
+      STUDIO_PACKAGED: "1"
+      PYTHONNOUSERSITE: "1"
     volumes:
-      - "${STUDIO_ROOT}:${STUDIO_ROOT}"
+      - "${STUDIO_ROOT}/jobs:/opt/slice-studio/jobs"
+      - "${STUDIO_ROOT}/profiles:/opt/slice-studio/profiles:ro"
+      - "${STUDIO_ROOT}/slots:/opt/slice-studio/slots"
+      - "${STUDIO_ROOT}/bases:/opt/slice-studio/bases:ro"
+      - "${STUDIO_ROOT}/library:/opt/slice-studio/library"
+      - "${STUDIO_ROOT}/deleted91:/opt/slice-studio/deleted91"
+      - "${STUDIO_ROOT}/previews91:/opt/slice-studio/previews91"
+      - "${STUDIO_ROOT}/dashboard/monitor:/opt/slice-studio/dashboard/monitor"
+      - "${STUDIO_ROOT}/dashboard/v63/events:/opt/slice-studio/dashboard/v63/events"
+      - "${STUDIO_ROOT}/dashboard/lan/login.hash:/opt/slice-studio/dashboard/lan/login.hash:ro"
+      - "${STUDIO_PRIVATE:-${STUDIO_ROOT}.state}/vision:/state/vision"
+      - "${STUDIO_PRIVATE:-${STUDIO_ROOT}.state}/template:/state/template:ro"
       - "${STUDIO_MANAGER:-${STUDIO_ROOT}.manager}/ipc:/run/slice-broker:ro"
       - /var/opt/qidi-mcp/staging:/var/opt/qidi-mcp/staging
       - type: bind

@@ -10,6 +10,7 @@ import tempfile
 import time
 import uuid
 from pathlib import Path
+import studio_config as config
 from urllib.parse import quote
 
 import learning70
@@ -234,7 +235,8 @@ class JobRoutes:
     def frame91(self, token):
         token = identity(self.history_row(token))
         return send_file(
-            self.root / "dashboard/v61/runs91" / (token + ".jpg"), mimetype="image/jpeg"
+            config.vision_state(self.root / "dashboard/v61") / "runs91" / (token + ".jpg"),
+            mimetype="image/jpeg",
         )
 
     def thumb91(self, key):
