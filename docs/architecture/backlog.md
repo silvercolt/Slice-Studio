@@ -15,7 +15,11 @@ Read top to bottom. Each row is an independently testable increment. The prerequ
 | M31 | 1.3.0 | W23 | ASR-06 | ADR-004 | Isolate Docker operations behind a broker | Reject arbitrary images, paths and commands. Remove direct dashboard socket access. |
 | M32 | 1.3.0 | M31 | ASR-06 | ADR-004 | Install optional components from one Compose deployment | Resolve compatible signed versions and recover from interrupted model downloads. |
 | R41 | 1.4.0 | M32 | ASR-02 | ADR-004 | Back up and restore private state | Restore a disposable installation and compare evidence, history and settings. |
-| R42 | 1.4.0 | R41 | ASR-06 | ADR-004 | Upgrade and roll back components | Block busy or unknown states. Revert a failed readiness check. |
+| H41 | 1.4.0 | R41 | ASR-09 | ADR-008 | [#49](https://github.com/silvercolt/Slice-Studio/issues/49) Verify publisher-signed release manifests | Reject substitution and replay before local signing. Rehearse offline rollback. |
+| H42 | 1.4.0 | H41 | ASR-10 | ADR-009 | [#50](https://github.com/silvercolt/Slice-Studio/issues/50) Separate immutable application files from writable state | Deny code writes under the runtime UID. Restore after interrupted migration. |
+| H43 | 1.4.0 | H42 | ASR-11 | ADR-010 | [#51](https://github.com/silvercolt/Slice-Studio/issues/51) Isolate broker execution on a dedicated engine | Prove host isolation and real worker compatibility. Fail closed on engine loss. |
+| H44 | 1.4.0 | H43 | ASR-12 | ADR-011 | [#52](https://github.com/silvercolt/Slice-Studio/issues/52) Report continuous component health and gate upgrades | Detect stalled observations within three intervals and one refresh. Check recovery and idle states. |
+| R42 | 1.4.0 | H44 | ASR-06 | ADR-004 | Upgrade and roll back components | Verify the complete set and fresh readiness. Block changes on busy or unknown states. Rehearse recovery while idle. |
 | D51 | 1.5.0 | R42 | ASR-07 | ADR-005 | Validate printer-specific hardware profiles | Reject unverified nozzle, filament and plate combinations. |
 | D52 | 1.5.0 | D51 | ASR-07 | ADR-005 | Isolate multiple printers | Prove concurrent jobs cannot reuse another printer’s approval or calibration. |
 | C61 | 1.6.0 | D52 | ASR-07 | ADR-005 | Expose scoped MCP and chat tools | Test read-only defaults, wrong-target denial and human approval for writes. |

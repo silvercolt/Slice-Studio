@@ -59,3 +59,39 @@ Accepted decisions govern new work. Proposed decisions require validation before
 The operator is the trust authority for a private installation, including the proprietary local slicer. Pin the locally reviewed images by content ID in a version-specific Ed25519 catalog. Keep signing material outside the checkout and outside both running services. This is a local approval, not publisher provenance. No browser keys or user-selected image names. Verify the signature, version and component set before use. Model bytes require an independent SHA-256 check. Separate acquisition from activation and deny installs on busy or unknown equipment. Audit actions without recording inputs, credentials, prompts or job data.
 
 **Consequences.** The broker remains a privileged trusted component. Protect the Linux host, signing directory and operator account. The manual native operator workflow remains host-managed. A new image requires renewed local trust. Keep the previous immutable image and version-specific catalog for manual recovery. Stop while idle and restore matching deployment files and images. No automatic update, removal or hardware control is added. Validate denied requests, altered catalogs, interrupted downloads, container mounts and real DEV connectivity before promotion.
+
+## ADR-008 · Accepted · Verify the publisher before local approval
+
+**Problem.** ADR-007 establishes operator consent. A substituted tag could still be signed locally. A checksum beside an unsigned download shares the same distribution boundary.
+
+**Decision.** The protected main release job signs a versioned manifest using a short-lived workflow identity. Pin the trusted issuer, repository, release workflow and main ref independently of the downloaded files. Bind the release version, source commit, platform, roles, registry manifest digests, image configuration digests and model hashes. Publish the signed bundle only after the eight checks and image validation. Branch builds retain dev- tags and cannot satisfy official policy.
+
+The host verifier checks the signature and bundled evidence, schema, exact release and selected platform before trusting metadata. Fetch by digest and compare the local content IDs with the signed configurations. Record the manifest digest and provenance per role in the local catalog. Reject mixed versions, unknown roles and silent downgrades. Proprietary slicers, private models and source builds retain a clearly labeled local path with separate operator approval. Never silently convert a failed official verification into a local approval.
+
+**Cost and recovery.** Maintain pinned trust roots, rotation tests and offline evidence. Stage the complete set before atomic replacement. Keep the previous approved set and bundle for deliberate, audited recovery while idle. Test tampering, identity mismatch and replay using fixtures before a nonpublishing rehearsal.
+
+## ADR-009 · Accepted · Keep executable files outside mutable state
+
+**Problem.** A writable checkout lets the web process alter code later executed by an operator. Making only the container root read-only leaves writable bind mounts exposed.
+
+**Decision.** Run packaged code from a read-only image with no checkout mount. Inventory every read and write. Keep host launchers, Compose files, environment, keys and backups outside runtime data. Give each service only the named state directories it needs. Separate jobs, preferences, policy, calibration, evidence and transient scratch. Disable import and execution from writable paths, including presets and job directories. Keep credentials read-only and service-specific.
+
+**Cost and recovery.** After R41, quiesce writers while idle, snapshot files and SQLite consistently, migrate a copy, check ownership, schema and content, then switch mounts as a unit. Preserve the original until validation succeeds. On interruption discard the incomplete migration and restore the matched code and data snapshot. Test fresh setup, existing jobs, approvals, refused writes and restart. Reconcile any intervening writes before restoring a previous snapshot.
+
+## ADR-010 · Accepted · Use a dedicated execution account and engine
+
+**Problem.** The broker currently controls the host daemon. A command allowlist reduces caller authority but leaves a compromised broker with host-wide privileges.
+
+**Decision.** Run a dedicated rootless engine under a separate unprivileged account. Its host permissions cover only approved inputs, scoped work areas and its own runtime. Exclude host Docker group membership, operator home, signer, unrelated services and deployment files. Keep the fixed Unix protocol and validated file copies. Expose the private engine endpoint only to the broker at runtime. Pin the endpoint and deny host socket fallback. Run the connector and workers in this domain. Preserve network isolation for computation and restrict connector access to the configured printer.
+
+**Cost and recovery.** Preflight user namespaces, UID mapping, cgroup limits, storage and connector reachability. Exercise real slicing and model loading on DEV. If unsupported, report unavailable and retain read-only diagnostics. Stop while idle and restore the prior installation from R41 only through a deliberate host operation. Never run competing connectors. Residual risk includes misuse of the dedicated account and its readable data.
+
+## ADR-011 · Accepted · Use fresh work evidence for readiness
+
+**Problem.** An installed model and a running process can coexist with stalled inference. Launching a new inference on every health request wastes resources and distorts the result.
+
+**Decision.** Extend ADR-003 with a bounded in-memory record per service. Track expected activity, revision, instance generation, job identity when relevant, last successful completion, interval and a fixed reason code. Use monotonic receipt times and discard prior generations after restart. During active monitoring require completed observations, not just heartbeats. Expire after three missed expected intervals. For idle workers use a bounded local startup or self-test result tied to this instance. Display idle separately from observed processing. Disabled optional services do not block readiness.
+
+Settings shows the affected component, age and recovery action. The header summarizes the worst required or enabled state. Missing evidence starts unknown. A hard failure degrades immediately. Fresh matching evidence clears stale state. Keep frames, prompts, private paths and credentials out of diagnostics. Health reads never change printer policy or trigger recovery.
+
+**Cost and recovery.** Test delayed, stalled, disabled and restarted workers with a fake clock. R42 uses the same evidence for candidate promotion, plus a separate idle check. On timeout keep the previous version or restore it only after confirmed idle. Unknown printer state blocks disruptive recovery. Preserve basic diagnostics if the collector fails.
