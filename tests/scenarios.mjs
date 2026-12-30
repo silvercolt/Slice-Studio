@@ -409,7 +409,10 @@ async function setupGuide({go,page,click,text,posts}){
  await menu.click()
  await click('.brand')
  assert.equal(await page.isVisible('#openSettings'),false)
- const next=()=>click('#guideNext')
+ const next=async()=>{
+  await click('#guideNext')
+  await page.waitForSelector('#guideNext:enabled',{state:'attached'})
+ }
  const visible=()=>page.locator('#setupGuide').innerText()
  await click('#preferences summary')
  await click('#openGuide')
