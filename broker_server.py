@@ -1,5 +1,6 @@
 """Host-privileged adapter. No public listener, arbitrary arguments or caller-selected paths."""
 
+from contextlib import contextmanager
 import json
 import logging
 import os
@@ -13,14 +14,28 @@ from pathlib import Path
 import broker_jobs
 import broker_workers
 import component_catalog
+import component_install
 from broker_client import ENDPOINT
 
 WORK = Path(os.environ.get("BROKER_WORK", "/work"))
 JOBS = Path("/jobs")
 TRUST = Path("/trusted")
-OPERATIONS = {"connector", "slicer", "bridge", "detector", "advisor", "slice", "assembly", "status"}
+OPERATIONS = {
+    "components",
+    "install-vision",
+    "install-advisor",
+    "connector",
+    "slicer",
+    "bridge",
+    "detector",
+    "advisor",
+    "slice",
+    "assembly",
+    "status",
+}
 ACCESS = threading.BoundedSemaphore(8)
 LIFECYCLE = threading.Lock()
+INSTALLER = component_install.Installer(WORK, LIFECYCLE)
 
 
 def parse(line):
@@ -57,6 +72,16 @@ def connector(images):
     return identifier
 
 
+@contextmanager
+def exclusive():
+    if not LIFECYCLE.acquire(blocking=False):
+        raise ValueError("Broker busy")
+    try:
+        yield
+    finally:
+        LIFECYCLE.release()
+
+
 def bridge(images, raw):
     data = json.loads(raw)
     if (
@@ -66,6 +91,13 @@ def bridge(images, raw):
         not in {"list", "plate", "paused", "review", "approve", "approve-start", "send66"}
     ):
         raise ValueError("Invalid bridge operation")
+    if data["op"] in {"list", "plate", "paused", "review"}:
+        return execute_bridge(images, raw)
+    with exclusive():
+        return execute_bridge(images, raw)
+
+
+def execute_bridge(images, raw):
     return subprocess.run(
         ["docker", "exec", "-i", connector(images), "python", "/app/bridge.py"],
         input=raw,
@@ -94,9 +126,13 @@ def one_shot(action, arg, images, source):
                 break
             raw.extend(chunk)
         return bridge(images, bytes(raw))
+    if action in {"components", "install-vision", "install-advisor"}:
+        if action.startswith("install-"):
+            INSTALLER.start(action[8:], images)
+        return json.dumps(INSTALLER.status(images)).encode()
     if action == "status":
         return json.dumps({"version": component_catalog.VERSION}).encode()
-    with LIFECYCLE:
+    with exclusive():
         return broker_jobs.run_job(action, arg, JOBS, WORK, images["slicer"])
 
 
@@ -104,7 +140,7 @@ def dispatch(channel, source, action, arg, images):
     if action in {"detector", "advisor"}:
         if images["vision"] == "disabled":
             raise ValueError("Vision was not approved")
-        cmd = broker_workers.worker(action, images["vision"], WORK)
+        cmd = broker_workers.worker(action, images["vision"], WORK, INSTALLER.model(images, action))
         channel.settimeout(None)
         subprocess.run(cmd, stdin=channel, stdout=channel, check=True, timeout=86400)
         return
@@ -134,7 +170,7 @@ class Handler(socketserver.BaseRequestHandler):
 def serve():
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(message)s")
     os.umask(0o077)
-    component_catalog.verified(TRUST)
+    INSTALLER.restore(component_catalog.verified(TRUST))
     for item in ("stream66.py", "model/detect.py"):
         dest = WORK / Path(item).name
         shutil.copyfile(Path("dashboard/v61") / item, dest)

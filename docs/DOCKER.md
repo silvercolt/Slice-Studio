@@ -1,5 +1,7 @@
 # Run Slice Studio with Docker
 
+For Compose, follow [Settings → Components](COMPONENTS.md#install-optional-components-from-settings) to install Detect Agent and optional local AI review. The manual detector build is the host-managed alternative.
+
 Use a dedicated Linux x86-64 host with Bash, Docker Engine and Docker Compose v2.24 or newer. Run from a private checkout as its non-root owner. The wrapper uses the local Linux Docker daemon, host networking and Linux file permissions. On Windows, keep the checkout in the WSL Linux filesystem and use a Linux daemon. Run `docker version` and `docker compose version` first.
 
 For a guided installation, open **gear → Setup Wizard** or follow the [same steps in the setup guide](SETUP.md).

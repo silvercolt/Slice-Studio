@@ -19,7 +19,11 @@ for ref in "$@"; do
   printf 'Approving %s %s\n' "$ref" "$id"
   ids+=("$id")
 done
+extra=()
+if [[ ${APPROVE_ADVISOR:-0} == 1 ]]; then
+  extra=(-e APPROVE_ADVISOR=1 -v /var/opt/slice-studio/engine:/var/opt/slice-studio/engine:ro)
+fi
 docker run --rm --pull=never --network=none --read-only --cap-drop=ALL \
   --security-opt=no-new-privileges --user "$(id -u):$(id -g)" \
   -v "$home/keys:/keys" -v "$home/trusted:/trusted" \
-  "${ids[0]}" python component_catalog.py "${ids[@]}"
+  "${extra[@]}" "${ids[0]}" python component_catalog.py "${ids[@]}"

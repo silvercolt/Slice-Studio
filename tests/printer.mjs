@@ -29,6 +29,7 @@ export async function fixture(page){
  const state={
   setup:{target:'demo',images:'hub',step:0,revision:1,state:'finished'},
   preferences:{label:'Plus4',refresh:0,revision:1,baseline:'Alerts only'},
+  components:{version:'1.3.0',vision:'available',advisor:'pending'},
   health:{mode:'LAN',printer:'Online',connector:'Running',slicer:'Installed',profile:'Present',detector:'Disabled'},
   latest:null,jobs:[j],monitor,vision,rows:[j],past:[past],reject:{},csrf:'test nonce'}
  const routes={
@@ -79,6 +80,14 @@ export async function fixture(page){
   if(key==='preferences'){
    if(post)state.preferences={...state.preferences,...req.postDataJSON(),revision:state.preferences.revision+1}
    return reply(state.preferences)
+  }
+  if(key==='components'){
+   if(post){
+    const {component}=req.postDataJSON()
+    state.components[component]='installed'
+    if(component==='vision')state.components.advisor='available'
+   }
+   return reply(state.components)
   }
   if(key==='health')return reply(state.health)
   if(key==='csrf')return reply({token:state.csrf})

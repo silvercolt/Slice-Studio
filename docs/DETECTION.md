@@ -1,5 +1,7 @@
 # Camera monitoring and local AI
 
+For Compose, follow [Settings → Components](COMPONENTS.md#install-optional-components-from-settings) to install Detect Agent and optional local AI review. The manual detector build is the host-managed alternative.
+
 [← Slice Studio](../README.md)
 
 ## Detect Agent

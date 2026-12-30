@@ -29,10 +29,13 @@ services:
     working_dir: /opt/slice-studio
     group_add: ["${SOCKET_GID:-65534}"]
     environment:
+      STUDIO_VISION: ${STUDIO_VISION:-0}
+      MOONRAKER_URL: ${MOONRAKER_URL:-http://127.0.0.1:7125}
       BROKER_WORK: "${STUDIO_MANAGER:-${STUDIO_ROOT}.manager}/work"
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
       - "${STUDIO_ROOT}/jobs:/jobs"
+      - /var/opt/slice-studio/engine:/var/opt/slice-studio/engine:ro
       - "${STUDIO_MANAGER:-${STUDIO_ROOT}.manager}/trusted:/trusted:ro"
       - "${STUDIO_MANAGER:-${STUDIO_ROOT}.manager}/ipc:/run/slice-broker"
       - "${STUDIO_MANAGER:-${STUDIO_ROOT}.manager}/work:${STUDIO_MANAGER:-${STUDIO_ROOT}.manager}/work"

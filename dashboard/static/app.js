@@ -1,4 +1,5 @@
 import {closeMenu,installGuide} from './setup.js'
+import {componentPanel} from './components.js'
 import {installSettings} from './settings.js'
 import {createMonitorCard,legacy67,title67} from './monitor-card.js'
 import {setup} from './viewer.js?v=88'
@@ -49,7 +50,7 @@ function act(fn){return async e=>{try{note();await fn(e)}catch(err){reportError(
 // Only accept known relative routes. Reject dot segments, backslashes, encoded
 // separators and other input that a browser could normalize into a different API.
 const routes=new Set([
- 'health','preferences','setup','setup/check','box','jobs','past66','save','slice','stage','assign','print-control','vision','monitor',
+ 'components','health','preferences','setup','setup/check','box','jobs','past66','save','slice','stage','assign','print-control','vision','monitor',
  'detection-feedback','staged/latest','staged-review','learning','channels',
  'channels/manual','channels/automatic','channels/subscribe','channels/unsubscribe',
  'multi88/import','multi88/reslice','multi88/stage','approval/paused','approval/list',
@@ -85,7 +86,7 @@ async function csrfHeader(){
 async function api(path,body,headers={}){
  const url=endpoint(path)
  const request={headers:{'X-Session':key,...headers}}
- if(path==='health'||path==='preferences'||path==='setup')request.signal=AbortSignal.timeout(8000)
+ if(path==='components'||path==='health'||path==='preferences'||path==='setup')request.signal=AbortSignal.timeout(8000)
  if(path==='setup/check')request.signal=AbortSignal.timeout(12000)
  if(body){request.headers['X-CSRFToken']=await csrfHeader();request.method='POST';if(body instanceof ArrayBuffer)request.body=body;else{request.body=JSON.stringify(body);request.headers['Content-Type']='application/json'}}
  const response=await fetch(url,{...request,redirect:'error'})
@@ -788,6 +789,7 @@ function diagnostics(j){
 const isLAN=location.protocol==='https:'
 let vpolicy=false,pubkey='',dev=null,checking=false
 let previousTab='studio'
+const refreshComponents=componentPanel(api,confirmAction)
 async function showSettings(health=false){
  closeMenu()
  const current=document.querySelector('main > section:not([hidden])')
@@ -795,6 +797,7 @@ async function showSettings(health=false){
  await tab('viewSettings')
  status61().catch(reportError)
  settings.refreshHealth().catch(reportError)
+ refreshComponents().catch(reportError)
  const heading=$(health?'healthHeading':'preferencesTitle')
  heading.focus()
  heading.scrollIntoView({block:'center'})

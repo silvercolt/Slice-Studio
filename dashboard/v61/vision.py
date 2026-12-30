@@ -314,7 +314,13 @@ _reviewer83 = None
 
 
 def query83(prompt):
-    if not Path("/var/opt/slice-studio/engine/llama-cli").is_file():
+    marker = Path("/run/slice-broker/vision.ready")
+    engine = (
+        marker.with_name("advisor.ready")
+        if marker.exists()
+        else Path("/var/opt/slice-studio/engine/llama-cli")
+    )
+    if not engine.is_file():
         raise RuntimeError("Optional language model unavailable")
     global _reviewer83
     import select

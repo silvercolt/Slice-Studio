@@ -37,6 +37,11 @@ def test_catalog_rejects_changes(approved, tmp_path):
     with pytest.raises(InvalidSignature):
         catalog.verified(trust)
     doc = json.loads(data)
+    for valid in ("", "ab" * 32):
+        assert catalog.check(dict(doc, advisor=valid))["advisor"] == valid
+    for invalid in (None, False, [], "A" * 64, "g" * 64, "a" * 63, "a" * 65):
+        with pytest.raises(ValueError, match="engine fingerprint"):
+            catalog.check(dict(doc, advisor=invalid))
     with pytest.raises(ValueError):
         catalog.check(dict(doc, version="0.0.0"))
     with pytest.raises(ValueError):
@@ -64,6 +69,7 @@ def test_forbidden(value):
 def test_broker_round_trip(approved, tmp_path, monkeypatch):
     endpoint = str(tmp_path / "control")
     monkeypatch.setattr(client, "ENDPOINT", endpoint)
+    monkeypatch.setattr(server.INSTALLER, "manual", True)
     monkeypatch.setenv("STUDIO_BROKER", "1")
     assert client.command("slice", ["docker"], tmp_path / "abc")[-2:] == ["slice", "abc"]
     assert (
@@ -163,6 +169,7 @@ def test_broker_stream(monkeypatch, approved, tmp_path):
 
     endpoint = str(tmp_path / "broker")
     monkeypatch.setattr(client, "ENDPOINT", endpoint)
+    monkeypatch.setattr(server.INSTALLER, "manual", True)
     monkeypatch.setattr(
         workers, "worker", lambda *args: [sys.executable, "-uc", "print(input().upper())"]
     )
