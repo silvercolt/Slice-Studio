@@ -98,3 +98,5 @@ def application(environ, start_response):
 studio.v6monitor.start()
 if os.environ.get("STUDIO_VISION") == "1":
     studio.vision.start()
+elif os.environ.get("STUDIO_BROKER") == "1":
+    studio.components.watch(studio.vision.start)

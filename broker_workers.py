@@ -54,7 +54,7 @@ def worker(action, image, work, model=None, name="qidi-vision-worker"):
         "--memory=1100m",
         "--pids-limit=32",
         "-v",
-        f"{ENGINE}:/engine:ro",
+        f"{work / 'advisor' if model else ENGINE}:/engine:ro",
         "-e",
         "LD_LIBRARY_PATH=/engine",
         image,

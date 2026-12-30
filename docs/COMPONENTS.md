@@ -23,3 +23,22 @@ The default state directory is a private sibling of the checkout with `.manager`
 The broker alone receives the Docker socket in the Compose deployment. Treat it as host-privileged. It exposes no network port. It uses the packaged version and fixed operations for connector calls, health, slicing, detection and optional advice. Slicing copies regular inputs into private scratch space and returns validated filenames for existing job verification. Calibration and print approvals stay separate. The native operator workflow remains host-managed.
 
 If startup fails, check the service logs and operator ownership. An incompatible or modified catalog fails closed. Restore the matching trusted release or inspect images again and repeat the trust step. A connector rebuilt under the same tag still needs fresh approval. Never bypass the broker by mounting the daemon on the dashboard. When reverting, stop the services while idle and restore the matching checkout, images, state and approvals. Versions before 1.3 gave Compose LAN direct daemon access. Consider that exposure before rollback.
+
+## Install optional components from Settings
+
+Use the private HTTPS dashboard with the printer idle and alerts only selected. Keep `STUDIO_VISION=0` in `.env` for managed installation. For an existing installation stop the stack while idle and back up the private checkout and manager directory first. Run these commands after preparing the dashboard, connector and slicer. Omit `hub` in source mode.
+
+```bash
+bash studio hub trust --components
+bash studio hub up
+```
+
+The first command pulls the matching CPU runtime (or builds the runtime stage locally) before signing. Review the release and local image IDs on the trusted host. The dashboard cannot choose an image, model URL, host path or command.
+
+1. Open **Settings → Components** and confirm **Install** under **Detect Agent**. The broker checks printer telemetry, retrieves the pinned ONNX weights over HTTPS, verifies SHA-256, loads them in a network-isolated worker and checks the printer again. Normal print monitoring starts on activation. Automatic pause remains a separate explicit choice.
+2. For **Local AI review**, supply a compatible Linux CPU `llama-cli`, `qwen.gguf` and required real `lib*.so*` files in `/var/opt/slice-studio/engine` before approval. Review licensing and origin yourself. Use `bash studio hub trust --components --advisor` in place of the trust command above. Only these regular files are allowed. The broker verifies a private copy against the signed fingerprint and runs a one-token smoke test with a 1100 MiB limit. Install this component after Detect Agent. No LLM weights or external AI API keys are supplied.
+3. **Installed** indicates verification and activation. Check Monitor during a supervised print to confirm actual camera observations. The optional local model provides advice only.
+
+Use **Refresh** after reconnecting. **Retry** resumes partial downloads where the server supports byte ranges. A server that ignores ranges triggers a fresh download. Corrupt data is discarded. Leave disk space for the download and a separate engine copy. Wait for idle telemetry if blocked. Inspect broker logs for failures. Existing installations with `STUDIO_VISION=1` remain host-managed and must use the original detector build and plain trust command. Native and demo installations cannot install through Settings.
+
+Stop Compose before changing approved images or files. Re-approve from a trusted checkout. For a different local engine retire the previous private `work/advisor` copy and `ipc/advisor.ready` marker while stopped, then reinstall. To roll back, restore the previous checkout, images and matching private manager backup while idle. Automated upgrade and rollback are outside 1.3.0.

@@ -64,6 +64,7 @@ def test_forbidden(value):
 def test_broker_round_trip(approved, tmp_path, monkeypatch):
     endpoint = str(tmp_path / "control")
     monkeypatch.setattr(client, "ENDPOINT", endpoint)
+    monkeypatch.setattr(server.INSTALLER, "manual", True)
     monkeypatch.setenv("STUDIO_BROKER", "1")
     assert client.command("slice", ["docker"], tmp_path / "abc")[-2:] == ["slice", "abc"]
     assert (
@@ -163,6 +164,7 @@ def test_broker_stream(monkeypatch, approved, tmp_path):
 
     endpoint = str(tmp_path / "broker")
     monkeypatch.setattr(client, "ENDPOINT", endpoint)
+    monkeypatch.setattr(server.INSTALLER, "manual", True)
     monkeypatch.setattr(
         workers, "worker", lambda *args: [sys.executable, "-uc", "print(input().upper())"]
     )

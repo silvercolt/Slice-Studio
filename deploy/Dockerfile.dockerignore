@@ -2,6 +2,9 @@
 !deploy/requirements.lock
 !LICENSE
 !VERSION
+!advisor_bundle.py
+!component_install.py
+!dashboard/components.py
 !broker_client.py
 !broker_jobs.py
 !broker_server.py
@@ -41,6 +44,7 @@
 !dashboard/static/pathreview66.js
 !dashboard/static/setup.css
 !dashboard/static/calibration.js
+!dashboard/static/components.js
 !dashboard/static/settings.js
 !dashboard/static/setup.js
 !dashboard/static/style.css

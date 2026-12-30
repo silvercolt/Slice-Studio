@@ -86,8 +86,24 @@ case "${1:-demo}" in
       "${mounts[@]}" "$STUDIO_CONNECTOR_IMAGE" python connector/calibrate.py --verified-empty "${flags[@]}"
     ;;
   trust)
+    export APPROVE_ADVISOR=0
+    case "$*" in
+      trust|"trust --components") ;;
+      "trust --components --advisor") export APPROVE_ADVISOR=1 ;;
+      *) echo "Use trust [--components [--advisor]]" >&2; exit 2 ;;
+    esac
     detector=$("${compose[@]}" --profile images config --images vision)
-    if ! docker image inspect "$detector" >/dev/null 2>&1; then detector=disabled; fi
+    if [[ ${2:-} == --components ]]; then
+      if ((hub)); then
+        docker pull "$vision_runtime"
+        detector="$vision_runtime"
+      else
+        detector=slice-studio-vision:runtime
+        docker build --target runtime -t "$detector" dashboard/v61/model
+      fi
+    elif ! docker image inspect "$detector" >/dev/null 2>&1; then
+      detector=disabled
+    fi
     exec bash deploy/approve.sh "$STUDIO_DASHBOARD_IMAGE" "$STUDIO_CONNECTOR_IMAGE" slice-studio-qidi:2.7.2.73 "$detector"
     ;;
   up)

@@ -62,3 +62,8 @@
 .frameGrid canvas{display:block;position:static;cursor:default;width:100%;height:auto;background:#17222f;border-radius:10px;margin-top:6px}
 #frameReview [role=status]:not(:empty){color:#22384c;background:#ecf3fa;border-radius:8px;padding:10px}
 @media(max-width:540px){.frameGrid{grid-template-columns:minmax(0,1fr)}}
+
+.componentItem{border-top:1px solid #8192ad55;margin-top:16px;padding-top:16px}
+.componentItem small{display:block;line-height:1.5}
+.componentItem [data-active=true]{color:var(--accent,currentColor)}
+.componentItem button{margin-top:12px}

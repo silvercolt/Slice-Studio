@@ -1,5 +1,7 @@
 # Guided Docker setup
 
+For Compose, follow [Settings → Components](COMPONENTS.md#install-optional-components-from-settings) to install Detect Agent and optional local AI review. The manual detector build is the host-managed alternative.
+
 [Slice Studio](../README.md) / [Installation options](INSTALL.md)
 
 Open **gear → Setup Wizard** in the dashboard header or follow this page from a terminal. Choose **Start setup** on the first visit. **Continue** and **Back** save the selected path, image source and step on this installation. Close the guide and use **Resume setup** after restarting. **Skip for now** hides the prompt without clearing progress. Reopen from the gear and choose **Start over** to reset the guide only. **Finish** dismisses the prompt. Host commands remain manual.

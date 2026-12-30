@@ -102,6 +102,8 @@ bash studio password</pre>
   <p>Check connector/calibration for empty.jpg, chain.rgb and checksums.env. Verify machine and filament profiles against the printer and loaded spools. This check is required even without Detect Agent.</p>
  </div>
  <div data-guide="Enable Detect Agent" data-path="vision">
+  <p>For managed installation, keep STUDIO_VISION=0. While idle, stop Compose and run bash studio hub trust --components, then bash studio hub up. Omit hub for source builds. Open Settings → Components to install Detect Agent.</p>
+  <strong>Alternative host-managed setup</strong>
   <p data-path="hub">The silvercolt/slice-studio-vision image is a CPU runtime without weights. The wrapper pulls it and adds the verified ONNX model locally.</p>
   <p data-path="source">Build the CPU runtime and checksum-verified ONNX model locally. Allow access to the model download.</p>
   <pre>bash studio vision
@@ -140,6 +142,16 @@ docker ps --filter name=qidi-mcp</pre>
 <select id="cadence"><option value="15">15 seconds</option><option value="30">30 seconds</option><option value="60">60 seconds</option></select>
 <div class="row"><button class="primary" id="savePreferences" disabled>Save preferences</button><button class="simple" id="reloadPreferences" disabled>Reload</button></div>
 <p role="status" id="preferenceResult"></p></div>
+<div class="panel" id="componentPanel">
+<div class="row"><h2>Components</h2><button class="simple" id="refreshComponents">Refresh</button></div>
+<small id="componentResult" role="status"></small>
+<div class="componentItem"><div class="row"><strong>Detect Agent</strong><small id="visionStatus">Checking</small></div>
+<p>Inspect camera frames during active prints using the local CPU model.</p><small id="visionHint"></small>
+<button class="outline" id="visionInstall" hidden>Install</button></div>
+<div class="componentItem"><div class="row"><strong>Local AI review</strong><small id="advisorStatus">Checking</small></div>
+<p>Explain observations with host-supplied model files. Requires Detect Agent.</p><small id="advisorHint"></small>
+<button class="outline" id="advisorInstall" hidden>Install</button></div>
+</div>
 <div class="panel"><h2>Detection</h2><small id="baseline"></small>
 <div class="row"><strong>Detection policy</strong><button class="outline" id="vpolicy" disabled>Loading</button></div>
 <p>Choose alerts only or allow repeated detections to pause a print. Changes require confirmation on the HTTPS dashboard.</p></div>

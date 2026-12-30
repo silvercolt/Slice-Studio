@@ -579,4 +579,28 @@ async function calibration({go,page,state,click,text,posts}){
  assert.ok(await page.isDisabled('#emptyVerified'))
  assert.ok(posts.every(p=>p.key==='setup/check'))
 }
-export const checks=[calibration,resumeSetup,settingsPage,setupGuide,detection,referenceChange,toolMapping,requestBoundaries,historyLink,notifications,alerts,workspace,library,history,rawLayers,colors,approval,badReceipt,paused,monitorControls]
+async function components({page,go,click,text,state,last,posts}){
+ await go()
+ await click('#healthButton')
+ await text('#visionStatus','Ready to install')
+ await text('#advisorStatus','Install Detect Agent first')
+ assert.equal(await page.isVisible('#advisorInstall'),false)
+ await click('#visionInstall')
+ await click('#no')
+ assert.deepEqual(posts,[])
+ state.components.vision='blocked'
+ await click('#refreshComponents')
+ await text('#visionStatus','Printer busy')
+ await text('#visionInstall','Retry')
+ for(const component of ['vision','advisor']){
+   await click('#'+component+'Install')
+   await click('#yes')
+   await text('#'+component+'Status','Installed')
+   assert.deepEqual(last('components'),{component,confirm:true})
+ }
+ state.reject.components='Manager unavailable'
+ await click('#refreshComponents')
+ await text('#componentResult','Manager unavailable')
+}
+
+export const checks=[components,calibration,resumeSetup,settingsPage,setupGuide,detection,referenceChange,toolMapping,requestBoundaries,historyLink,notifications,alerts,workspace,library,history,rawLayers,colors,approval,badReceipt,paused,monitorControls]

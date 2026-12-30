@@ -1,5 +1,6 @@
 """Offline operator approval and read-only verification of immutable images."""
 
+import advisor_bundle
 import base64
 import json
 import os
@@ -20,7 +21,12 @@ def check(doc):
     images = doc["images"]
     if set(images) != set(ROLES):
         raise ValueError("Unexpected component set")
-    return {role: content_id(role, images[role]) for role in ROLES}
+    resolved = {role: content_id(role, images[role]) for role in ROLES}
+    advisor = doc.get("advisor", "")
+    if not re.fullmatch("[a-f0-9]{64}|", advisor):
+        raise ValueError("Invalid engine fingerprint")
+    resolved["advisor"] = advisor
+    return resolved
 
 
 def content_id(role, value):
@@ -34,6 +40,8 @@ def content_id(role, value):
 
 def approve(ids, keys, trusted):
     doc = dict(version=VERSION, model=MODEL, images=dict(zip(ROLES, ids, strict=True)))
+    if os.getenv("APPROVE_ADVISOR") == "1":
+        doc["advisor"] = advisor_bundle.fingerprint(advisor_bundle.SOURCE)
     check(doc)
     path = keys / "signer"
     if not path.exists():
