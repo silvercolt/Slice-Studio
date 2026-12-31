@@ -17,6 +17,7 @@ if [[ ${1:-} == hub ]]; then
     inventory=$(python3 deploy/provenance.py verify "$commit")
     read -r STUDIO_PROOF STUDIO_DASHBOARD_IMAGE STUDIO_CONNECTOR_IMAGE vision_runtime <<< "$inventory"
     export STUDIO_PROOF STUDIO_DASHBOARD_IMAGE STUDIO_CONNECTOR_IMAGE
+    export STUDIO_REVISION="$commit"
     export STUDIO_OFFICIAL=dashboard,connector
   else
     export STUDIO_DASHBOARD_IMAGE="silvercolt/slice-studio:$version"
@@ -111,6 +112,11 @@ case "${1:-demo}" in
     fi
     import_workers "$STUDIO_CONNECTOR_IMAGE" slice-studio-qidi:2.7.2.73 "$detector"
     exec bash deploy/approve.sh "$STUDIO_DASHBOARD_IMAGE" "$STUDIO_CONNECTOR_IMAGE" slice-studio-qidi:2.7.2.73 "$detector"
+    ;;
+  verify)
+    require_engine
+    [[ $hub == 1 ]]
+    python3 -m tools.verify_slot
     ;;
   up)
     [[ -s "${STUDIO_MANAGER:-$STUDIO_ROOT.manager}/trusted/catalog.json" ]] || {

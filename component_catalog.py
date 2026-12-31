@@ -28,6 +28,7 @@ def check(doc):
     ):
         raise ValueError("Invalid engine fingerprint")
     resolved["advisor"] = advisor
+    resolved["publisher"] = doc.get("publisher", {})
     return resolved
 
 
