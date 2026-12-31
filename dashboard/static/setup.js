@@ -79,7 +79,7 @@ function activateCore() {
     const name = find('#expectedPrinter')
     if (!name.value) name.value = name.defaultValue
   }
-  if (active === steps[7]) verifyReady()
+  if (active === steps[7]) void verifyReady()
 }
 
 function printerPath() {

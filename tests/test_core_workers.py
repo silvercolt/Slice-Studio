@@ -32,6 +32,7 @@ def test_rootless_boot(monkeypatch):
     with pytest.raises(ValueError):
         core.start({})
     monkeypatch.setenv("STUDIO_EXECUTION", "/var/opt/slice-execution/" + device)
+    monkeypatch.setenv("BROKER_WORK", "/var/opt/slice-execution/" + device + "/work")
     pin = "sha256:" + "5" * 64
     core.start({"connector": pin})
     ((cmd, opts),) = calls

@@ -19,6 +19,8 @@ def start(images):
     root = Path(os.environ["STUDIO_EXECUTION"])
     if root != Path("/var/opt/slice-execution") / device:
         raise ValueError("Invalid Core execution root")
+    if os.environ["BROKER_WORK"] != str(root / "work"):
+        raise ValueError("Wrong exchange path")
     env = {
         "PATH": os.environ["PATH"],
         "HOME": "/tmp",
