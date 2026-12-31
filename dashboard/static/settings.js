@@ -60,7 +60,7 @@ function installHardware(api) {
     node.append(title, label, save, note)
     save.onclick = () => {
       const selected = model.options[select.selectedIndex]
-      sync({profile:selected.profile, digest:selected.digest, revision:model.revision})
+      return sync({profile:selected.profile, digest:selected.digest, revision:model.revision})
     }
     select.onchange = () => { save.disabled = select.selectedIndex < 0 }
     return {select, save, note}
@@ -83,7 +83,7 @@ function installHardware(api) {
       for (const panel of panels) panel.note.textContent = error.message+' Reload before saving.'
     }
   }
-  sync()
+  void sync()
 }
 
 export function installSettings(api, snapshot, reportError) {
