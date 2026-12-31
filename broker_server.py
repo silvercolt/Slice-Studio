@@ -75,9 +75,13 @@ def connector(images):
 
 @contextmanager
 def exclusive():
+    if Path(ENDPOINT).with_name("maintenance").exists():
+        raise ValueError("Maintenance")
     if not LIFECYCLE.acquire(blocking=False):
         raise ValueError("Broker busy")
     try:
+        if Path(ENDPOINT).with_name("maintenance").exists():
+            raise ValueError("Maintenance")
         yield
     finally:
         LIFECYCLE.release()
@@ -129,10 +133,14 @@ def one_shot(action, arg, images, source):
         return bridge(images, bytes(raw))
     if action in {"components", "install-vision", "install-advisor"}:
         if action.startswith("install-"):
+            if Path(ENDPOINT).with_name("maintenance").exists():
+                raise ValueError("Maintenance")
             INSTALLER.start(action[8:], images)
         return json.dumps(INSTALLER.status(images)).encode()
     if action == "status":
-        return json.dumps({"version": component_catalog.VERSION}).encode()
+        return json.dumps(
+            {"version": component_catalog.VERSION, "busy": LIFECYCLE.locked()}
+        ).encode()
     with exclusive():
         return broker_jobs.run_job(action, arg, JOBS, WORK, images["slicer"])
 

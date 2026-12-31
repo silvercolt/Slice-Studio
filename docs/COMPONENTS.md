@@ -30,7 +30,7 @@ The default state directory is a private sibling of the checkout with `.manager`
 
 ## Inspect and troubleshoot
 
-The broker alone receives the Docker socket in the Compose deployment. Treat it as host-privileged. It exposes no network port. It uses the packaged version and fixed operations for connector calls, health, slicing, detection and optional advice. Slicing copies regular inputs into private scratch space and returns validated filenames for existing job verification. Calibration and print approvals stay separate. The native operator workflow remains host-managed.
+The broker alone receives the [dedicated rootless Docker socket](EXECUTION.md) in the Compose deployment. Treat it as privileged within that account. It exposes no network port. It uses the packaged version and fixed operations for connector calls, health, slicing, detection and optional advice. Slicing copies regular inputs into private scratch space and returns validated filenames for existing job verification. Calibration and print approvals stay separate. The native operator workflow remains host-managed.
 
 If startup fails, check the service logs and operator ownership. An incompatible or modified catalog fails closed. Restore the matching trusted release or inspect images again and repeat the trust step. A connector rebuilt under the same tag still needs fresh approval. Never bypass the broker by mounting the daemon on the dashboard. When reverting, stop the services while idle and restore the matching checkout, images, state and approvals. Versions before 1.3 gave Compose LAN direct daemon access. Consider that exposure before rollback.
 

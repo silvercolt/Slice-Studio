@@ -26,3 +26,6 @@ Store the offline signer, deployment environment, TLS material, external credent
 With all writers stopped, take and rehearse a backup before the first 1.4 LAN startup. The wrapper stages vision data and the optional multicolor template in a private sibling named after the checkout plus `.state`. Set STUDIO_PRIVATE in the operator environment for another absolute location outside the checkout. Supply the same path to backup with `--private` after migration. The migration verifies each copy and switches directories only after completion. A repeat preserves newer state. Never mount an old backup as live data.
 
 The packaged LAN process uses immutable application files and separate data mounts. Existing jobs, settings, evidence and profiles retain their host paths. Host initialization and build commands retain operator permissions. Keep the original checkout and credential mounts private. For rollback while idle, reconcile newer data from the private directory with a verified restore in a clean checkout before starting the old version. Do not reuse stale auto-pause policy. SMTP credentials remain a separate read-only mount. Rotate push keys while stopped and explicitly provision the new pair in the private vision directory.
+
+
+For subsequent compatible releases, see [controlled upgrades](UPGRADES.md).

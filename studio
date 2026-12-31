@@ -17,6 +17,7 @@ if [[ ${1:-} == hub ]]; then
     inventory=$(python3 deploy/provenance.py verify "$commit")
     read -r STUDIO_PROOF STUDIO_DASHBOARD_IMAGE STUDIO_CONNECTOR_IMAGE vision_runtime <<< "$inventory"
     export STUDIO_PROOF STUDIO_DASHBOARD_IMAGE STUDIO_CONNECTOR_IMAGE
+    export STUDIO_REVISION="$commit"
     export STUDIO_OFFICIAL=dashboard,connector
   else
     export STUDIO_DASHBOARD_IMAGE="silvercolt/slice-studio:$version"
@@ -112,6 +113,11 @@ case "${1:-demo}" in
     import_workers "$STUDIO_CONNECTOR_IMAGE" slice-studio-qidi:2.7.2.73 "$detector"
     exec bash deploy/approve.sh "$STUDIO_DASHBOARD_IMAGE" "$STUDIO_CONNECTOR_IMAGE" slice-studio-qidi:2.7.2.73 "$detector"
     ;;
+  verify)
+    require_engine
+    [[ $hub == 1 ]]
+    python3 -m tools.verify_slot
+    ;;
   up)
     [[ -s "${STUDIO_MANAGER:-$STUDIO_ROOT.manager}/trusted/catalog.json" ]] || {
       echo "Approve the reviewed local images with the trust command first." >&2
@@ -137,7 +143,28 @@ case "${1:-demo}" in
     ;;
   slice)
     shift
-    exec "${compose[@]}" exec -T lan python slice "$@"
+    args=()
+    model=
+    while (($#)); do
+      case "$1" in
+        --stl|--stl=*)
+          [[ -z $model ]] || exit 2
+          if [[ $1 == --stl ]]; then shift; model=${1:?Missing STL path}; else model=${1#*=}; fi
+          [[ -f $model && ! -L $model && ${model,,} == *.stl ]] || exit 2
+          ;;
+        *) args+=("$1") ;;
+      esac
+      shift
+    done
+    if [[ -n $model ]]; then
+      exec "${compose[@]}" exec -T lan sh -ec '
+        dir=$(mktemp -d)
+        trap "rm -f -- $dir/input.stl; rmdir -- $dir" EXIT
+        head -c 134217729 > "$dir/input.stl"
+        python slice --stl "$dir/input.stl" "$@"
+      ' studio "--model-name=${model##*/}" "${args[@]}" < "$model"
+    fi
+    exec "${compose[@]}" exec -T lan python slice "${args[@]}"
     ;;
   down)
     "${compose[@]}" --profile printer down
