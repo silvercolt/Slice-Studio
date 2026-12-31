@@ -36,15 +36,4 @@ for image in "${images[@]}"; do
 done
 cat image-digests.txt >> "$GITHUB_STEP_SUMMARY"
 if [[ "$SOURCE_BRANCH" != main ]]; then exit 0; fi
-{
-  echo "Validated commit $GITHUB_SHA"
-  echo
-  echo '### Docker Hub images'
-  echo '~~~'
-  cat image-digests.txt
-  echo '~~~'
-  echo '### Passing checks'
-  cat checks.md
-} > release-notes.md
-gh release create "$tag" --target "$GITHUB_SHA" --title "Slice Studio $tag" \
-  --notes-file release-notes.md compose.prebuilt.yaml image-digests.txt checks.md
+python3 deploy/provenance.py generate "$REVISION"

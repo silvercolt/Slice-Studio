@@ -26,4 +26,4 @@ fi
 docker run --rm --pull=never --network=none --read-only --cap-drop=ALL \
   --security-opt=no-new-privileges --user "$(id -u):$(id -g)" \
   -v "$home/keys:/keys" -v "$home/trusted:/trusted" \
-  "${extra[@]}" "${ids[0]}" python component_catalog.py "${ids[@]}"
+  -e STUDIO_PROOF -e STUDIO_OFFICIAL "${extra[@]}" "${ids[0]}" python component_catalog.py "${ids[@]}"

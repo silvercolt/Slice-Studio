@@ -5,6 +5,10 @@ on:
   pull_request:
     branches: [main]
   workflow_dispatch:
+# Preserve analysis order through issue triage when merges arrive together.
+concurrency:
+  group: sonar-${{ github.ref == 'refs/heads/main' && 'main' || github.run_id }}
+  cancel-in-progress: false
 permissions:
   contents: read
 jobs:

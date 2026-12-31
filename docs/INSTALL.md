@@ -55,6 +55,9 @@ Use a separate directory and the Git tag matching the Docker Hub images. The wra
 ```bash
 git clone --branch v1.4.0 https://github.com/silvercolt/Slice-Studio.git
 cd Slice-Studio
+export STUDIO_EVIDENCE="$HOME/.local/share/slice-studio/$(cat VERSION)"
+mkdir -p "$STUDIO_EVIDENCE"
+gh release download "v$(cat VERSION)" --repo silvercolt/Slice-Studio --dir "$STUDIO_EVIDENCE" --pattern release.json --pattern release.sigstore.json
 bash studio hub demo
 ```
 

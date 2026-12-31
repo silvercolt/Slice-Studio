@@ -44,6 +44,11 @@ def approve(ids, keys, trusted):
     doc = dict(version=VERSION, model=MODEL, images=dict(zip(ROLES, ids, strict=True)))
     if os.getenv("APPROVE_ADVISOR") == "1":
         doc["advisor"] = advisor_bundle.fingerprint(advisor_bundle.SOURCE)
+    proof = os.getenv("STUDIO_PROOF", "")
+    if proof:
+        if not re.fullmatch("[0-9a-f]{64}", proof):
+            raise ValueError("Invalid publisher receipt")
+        doc["publisher"] = dict(manifest=proof, roles=os.environ["STUDIO_OFFICIAL"].split(","))
     check(doc)
     path = keys / "signer"
     if not path.exists():

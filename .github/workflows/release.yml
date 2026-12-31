@@ -100,6 +100,8 @@ jobs:
     permissions:
       actions: read
       contents: write
+      id-token: write
+      attestations: write
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
@@ -128,6 +130,20 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: bash deploy/publish.sh publish
+      - name: Attest official release inventory
+        if: inputs.source_branch == 'main'
+        id: evidence
+        uses: actions/attest-build-provenance@977bb373ede98d70efdf65b84cb5f73e068dcc2a
+        with:
+          subject-path: release.json
+      - name: Attach verified inventory to the official release
+        if: inputs.source_branch == 'main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BUNDLE: ${{ steps.evidence.outputs.bundle-path }}
+        run: |
+          cp "$BUNDLE" release.sigstore.json
+          bash deploy/finish.sh
       - name: Sign out
         if: always()
         run: docker logout
