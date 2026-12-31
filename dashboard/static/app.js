@@ -925,21 +925,53 @@ $('vproof').onclick=act(async()=>{
  }
 })
 
-let refreshedWorker=false
+let workerCheck
+async function checkWorker(reg){
+ try{
+  await reg.update()
+  return ''
+ }catch{
+  return 'Browser notification update unavailable. Check the connection and site certificate.'
+ }
+}
+
+async function notificationCount(reg){
+ try{
+  const visible=await reg.getNotifications()
+  return visible.length+' active notifications.'
+ }catch{
+  return 'Notification count unavailable.'
+ }
+}
+
+async function pushReceipt(){
+ try{
+  const saved=await caches.match('/last-push-status')
+  if(!saved)return 'Waiting for a new push receipt.'
+  const last=await saved.json()
+  return last.text+' · '+mdate(last.at/1000)
+ }catch{
+  return 'Last push receipt unavailable.'
+ }
+}
+
 async function deviceStatus(){
  if(!isLAN||!('serviceWorker'in navigator)||!('Notification'in window))return
  const label=$('deliverycheck')
+ $('localtest').hidden=true
  try{
   const reg=await navigator.serviceWorker.getRegistration('/')
-  if(!reg||!await reg.pushManager.getSubscription()){label.textContent='No subscription on this browser.';alerts77.condition('browser-checks',null);return}
-  if(!refreshedWorker){refreshedWorker=true;await reg.update()}
-  const saved=await caches.match('/last-push-status')
-  const visible=await reg.getNotifications()
-  const last=saved?await saved.json():null
-  label.textContent='Permission '+Notification.permission+' · '+visible.length+' active notifications. '+(last?last.text+' · '+mdate(last.at/1000):'Waiting for a new push receipt.')
+  if(!reg||!await reg.pushManager.getSubscription()){
+   label.textContent='No subscription on this browser.'
+   return
+  }
   $('localtest').hidden=Notification.permission!=='granted'
-  alerts77.condition('browser-checks',null)
- }catch(e){label.textContent='Browser checks unavailable · '+e.name;alerts77.condition('browser-checks',label.textContent,1,'settings')}
+  workerCheck??=checkWorker(reg)
+  const details=await Promise.all([notificationCount(reg),pushReceipt(),workerCheck])
+  label.textContent=['Permission '+Notification.permission,...details].filter(Boolean).join(' · ')
+ }catch{
+  label.textContent='Cannot verify this browser’s subscription. Check site permissions and test notification delivery.'
+ }
 }
 $('localtest').onclick=async()=>{
  try{

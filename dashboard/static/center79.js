@@ -25,7 +25,12 @@ export function installAlerts(go){
  function read(){
   try{
    const s=JSON.parse(localStorage.getItem(key))
-   if(Array.isArray(s?.queue)&&s.live&&Array.isArray(s.finished))return s
+   if(Array.isArray(s?.queue)&&s.live&&Array.isArray(s.finished)){
+    // Older clients queued browser diagnostics on reload. Keep all printer receipts.
+    s.queue=s.queue.filter(item=>item.id!=='browser-checks')
+    delete s.live['browser-checks']
+    return s
+   }
   }catch{}
   return {queue:[],live:{},finished:[],first:true}
  }
