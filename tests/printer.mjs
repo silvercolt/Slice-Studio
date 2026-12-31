@@ -72,8 +72,9 @@ export async function fixture(page){
   if(key==='setup/check'){
     const {action,expected}=req.postDataJSON()
     if(expected!=='Plus4')return r.fulfill({status:409,json:{error:'Wrong printer'}})
-    return reply(action==='printer'?{verified:true}:{frame:state.snapshot})
+    return reply(action==='printer'?{verified:true,managed:state.direct}:{frame:state.snapshot,proof:state.direct?'captured':undefined})
   }
+  if(key==='setup/calibrate')return reply({installed:true})
   if(key==='setup'){
     if(post)state.setup={...req.postDataJSON(),revision:state.setup.revision+1}
     return reply(state.setup)

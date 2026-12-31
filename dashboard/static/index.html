@@ -97,11 +97,18 @@ bash studio password</pre>
    <p id="frameMessage" role="status">No frames selected.</p>
    <label><input type="checkbox" id="emptyVerified" disabled>I inspected this printer in person. Both frames show its empty plate with different cable-chain positions.</label>
    <button type="button" class="primary" id="downloadPair" disabled>Download verified pair</button>
+   <div id="directPair" hidden>
+    <h3>3 · Install first references</h3>
+    <p>Use both live captures within five minutes. Confirm the camera belongs to this printer. The printer must be idle. This cannot overwrite an existing calibration.</p>
+    <button type="button" class="primary" id="installPair" disabled>Install first references</button>
+   </div>
+   <div id="manualPair">
    <h3>3 · Install on the host</h3>
    <p>Keep the download private. Transfer it to the host and replace the example path below. Run only for initial calibration while idle. Existing references are preserved.</p>
    <pre>bash studio calibrate /private/slice-calibration.json --verified-empty</pre>
+   </div>
   </div>
-  <p>Check connector/calibration for empty.jpg, chain.rgb and checksums.env. Verify machine and filament profiles against the printer and loaded spools. This check is required even without Detect Agent.</p>
+  <p id="manualCheck">Check connector/calibration for empty.jpg, chain.rgb and checksums.env. Verify machine and filament profiles against the printer and loaded spools. This check is required even without Detect Agent.</p>
  </div>
  <div data-guide="Enable Detect Agent" data-path="vision">
   <p>For managed installation, keep STUDIO_VISION=0. While idle, stop Compose and run bash studio hub trust --components, then bash studio hub up. Omit hub for source builds. Open Settings → Components to install Detect Agent.</p>

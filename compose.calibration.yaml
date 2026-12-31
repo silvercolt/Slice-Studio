@@ -1,0 +1,36 @@
+# Opt in alongside compose.execution.yaml for the first verified live camera pair.
+x-pair-env: &pair-env
+  STUDIO_MANAGED_CALIBRATION: "1"
+  STUDIO_PRINTER_ID: "${STUDIO_PRINTER_ID:?Choose the printer first}"
+  STUDIO_BINDING_REVISION: "${STUDIO_BINDING_REVISION:?Missing printer revision}"
+  STUDIO_PRINTER_HOSTNAME: "${STUDIO_PRINTER_HOSTNAME:?Set expected device hostname}"
+  MOONRAKER_URL: "${MOONRAKER_URL:?Set printer origin}"
+  CAMERA_BASE: "${CAMERA_BASE:?Set camera origin}"
+
+services:
+  connector:
+    env_file: !reset []
+    environment: *pair-env
+    command:
+      - sh
+      - -ec
+      - until python /app/managed.py ready >/dev/null; do sleep 3; done; exec python /app/server.py
+    volumes: !override
+      - "${STUDIO_STAGING:-/var/opt/qidi-mcp/staging}:/staging:ro"
+      - "${STUDIO_EXECUTION:?Set the printer workspace}/references:/app/references:ro"
+      - "${STUDIO_EXECUTION}/plate74:/app/plate74"
+
+  calibration:
+    image: "${STUDIO_EXECUTION_IMAGE:?Use the verified studio wrapper}"
+    pull_policy: never
+    user: "0:0"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 256m
+    pids_limit: 32
+    environment: *pair-env
+    volumes:
+      - "${STUDIO_EXECUTION}/pair:/app/pair:ro"
+      - "${STUDIO_EXECUTION}/references:/app/references"
+    command: ["python", "/app/managed.py", "receive"]

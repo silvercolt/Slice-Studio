@@ -89,6 +89,16 @@ bash studio hub password
 
 ## Calibrate the empty bed
 
+### First calibration from the managed wizard
+
+For an opt-in managed connector, open its **HTTPS** Setup Wizard and choose **Check printer**. Use **Capture first** and **Capture second** on the verified printer, then inspect the physical plate and both previews. Tick the inspection checkbox and choose **Install first references** within five minutes. Keep the printer idle. Check **Settings → System health** for the connector before continuing.
+
+This path accepts only live captures from the configured camera on the same host as Moonraker. It rejects local uploads, a changed printer registration, an unexpected hostname and old captures. Matching hosts cannot prove which camera a proxy serves. Verify the view in person. A separate receiver checks printer identity, idle state, dimensions, contrast and cable-chain movement before installing the first pair atomically. It then exits. A timeout may mean that installation already succeeded. Check the connector before repeating the review. Leave existing calibrations intact and use a supervised recovery procedure if references are damaged.
+
+On a dedicated Linux host, the managed deployment layers `compose.calibration.yaml` over `compose.execution.yaml` using Compose 2.24.4 or newer. Only the approved receiver can create the initial reference set. The connector reads it through a read-only mount. The dashboard passes reviewed frames over a temporary private socket. No Docker socket or calibration directory is mounted on the dashboard. Back up the entire printer-specific `references/calibration` directory, including its binding and checksums. A different printer ID, registration revision or camera origin requires a separate verified calibration. Keep each printer’s reference directory private.
+
+### Manual calibration and offline export
+
 Use **gear → Setup Wizard** and select a printer path. Already have validated references? Continue without importing anything. The wizard cannot move the printer or approve a print.
 
 1. Configure the printer and camera origins on the host. Restart the persistent demo with `bash studio hub demo` after editing `.env`, or use the configured LAN dashboard. The disposable preview has no configured printer. A demo only contacts these origins when you request a check. Use a trusted host and a private network.

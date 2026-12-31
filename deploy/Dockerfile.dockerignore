@@ -18,6 +18,8 @@
 !slice
 !slicer_runtime.py
 !box42.py
+!reference_scope.py
+!dashboard/first_references.py
 !dashboard/setup_checks.py
 !dashboard/setup_state.py
 !dashboard/preferences.py

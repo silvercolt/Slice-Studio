@@ -542,12 +542,7 @@ async function resumeSetup({go,page,state,click,text,posts}){
  await text('#guideMessage','Changed in another session')
  assert.ok(posts.every(p=>p.key==='setup'))
 }
-async function calibration({go,page,state,click,text,posts}){
- state.setup={revision:1,target:'lan',images:'source',state:'active',step:4}
- await go()
- await click('#resumeGuide')
- await page.setViewportSize({width:390,height:800})
- const jpeg=async(reverse=false)=>page.evaluate(flip=>{
+const pairFrame=async(page,reverse=false)=>page.evaluate(flip=>{
   const canvas=document.createElement('canvas')
   canvas.width=640
   canvas.height=480
@@ -556,9 +551,14 @@ async function calibration({go,page,state,click,text,posts}){
   ctx.fillRect(flip?320:0,0,320,480)
   return canvas.toDataURL('image/jpeg').split(',')[1]
  },reverse)
- state.snapshot=await jpeg()
+async function calibration({go,page,state,click,text,posts}){
+ state.setup={revision:1,target:'lan',images:'source',state:'active',step:4}
+ await go()
+ await click('#resumeGuide')
+ await page.setViewportSize({width:390,height:800})
+ state.snapshot=await pairFrame(page)
  const first=state.snapshot
- const second=await jpeg(true)
+ const second=await pairFrame(page,true)
  const file=buffer=>({name:'plate.jpg',mimeType:'image/jpeg',buffer:Buffer.from(buffer,'base64')})
  await page.fill('#expectedPrinter','Other')
  await click('#verifyPrinter')
@@ -599,6 +599,40 @@ async function calibration({go,page,state,click,text,posts}){
  await click('#openGuide')
  assert.ok(await page.isDisabled('#emptyVerified'))
  assert.ok(posts.every(p=>p.key==='setup/check'))
+}
+async function initialReferences({go,page,state,click,text,last}) {
+ state.setup={revision:1,target:'lan',images:'source',state:'active',step:4}
+ state.direct=true
+ await go()
+ await click('#resumeGuide')
+ await page.fill('#expectedPrinter','Plus4')
+ const capture=async()=>{
+   await click('#verifyPrinter')
+   await text('#printerMatch','Hostname matched')
+   assert.ok(await page.isHidden('#manualPair'))
+   assert.ok(await page.isHidden('#downloadPair'))
+   for(const key of ['empty','alternate']){
+    state.snapshot=await pairFrame(page,key==='alternate')
+    await click('#'+key+'Capture')
+    await text('#frameMessage',key==='empty'?'Frame checked':'Two views checked')
+   }
+   assert.ok(await page.isDisabled('#installPair'))
+   await page.check('#emptyVerified')
+ }
+ await capture()
+ state.reject['setup/calibrate']='Printer busy'
+ await click('#installPair')
+ await text('#frameMessage','Printer busy')
+ assert.ok(await page.isDisabled('#installPair'))
+ delete state.reject['setup/calibrate']
+ await capture()
+ await click('#installPair')
+ await text('#frameMessage','First references installed')
+ const data=last('setup/calibrate')
+ assert.equal(data.confirmed,true)
+ assert.equal(data.expected,'Plus4')
+ assert.equal(data.empty.proof,'captured')
+ assert.ok(await page.isDisabled('#installPair'))
 }
 async function components({page,go,click,text,state,last,posts}){
  await go()
@@ -652,4 +686,4 @@ async function fleetOverview({page,go,tab,click,text,routes,state}) {
  assert.equal(await page.locator('#fleetCards article').count(),0)
 }
 
-export const checks=[fleetOverview,components,calibration,resumeSetup,settingsPage,setupGuide,detection,referenceChange,toolMapping,requestBoundaries,historyLink,notifications,alerts,workspace,library,history,rawLayers,colors,approval,badReceipt,paused,monitorControls]
+export const checks=[initialReferences,fleetOverview,components,calibration,resumeSetup,settingsPage,setupGuide,detection,referenceChange,toolMapping,requestBoundaries,historyLink,notifications,alerts,workspace,library,history,rawLayers,colors,approval,badReceipt,paused,monitorControls]

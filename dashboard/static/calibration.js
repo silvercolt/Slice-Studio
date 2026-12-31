@@ -1,4 +1,4 @@
-// Frames stay in this browser until the operator requests a local download.
+// Operator reviews both views before local export or authenticated first installation.
 const el = id => document.getElementById(id)
 const keys = ['empty', 'alternate']
 const pixels = 640 * 480
@@ -46,9 +46,16 @@ export function installCalibration(api, download) {
   const message = el('frameMessage')
   const match = el('printerMatch')
   const save = el('downloadPair')
+  const install = el('installPair')
   const frames = new Map()
   let generation = 0
   let verified = false
+
+  function managed(enabled) {
+    el('directPair').hidden = !enabled
+    for (const id of ['manualPair', 'manualCheck', 'downloadPair']) el(id).hidden = enabled
+    for (const key of keys) el(key+'File').disabled = enabled
+  }
 
   function clear(key) {
     frames.delete(key)
@@ -56,6 +63,7 @@ export function installCalibration(api, download) {
     confirm.checked = false
     confirm.disabled = true
     save.disabled = true
+    install.disabled = true
   }
 
   function reset() {
@@ -76,7 +84,7 @@ export function installCalibration(api, download) {
       return 'The chain region looks unchanged. Retake the alternate view.'
     }
     confirm.disabled = false
-    return 'Two views checked. Verify the printer and both images before downloading.'
+    return 'Two views checked. Verify the printer and both images before continuing.'
   }
 
   async function review(key, file) {
@@ -84,11 +92,11 @@ export function installCalibration(api, download) {
     clear(key)
     message.textContent = 'Checking frame…'
     try {
-      const raw = file ? await localFrame(file) : await cameraFrame()
+      const {raw, proof} = file ? {raw:await localFrame(file)} : await cameraFrame()
       const bitmap = await decode(raw)
       try {
         if (token !== generation) return
-        frames.set(key, {area:inspect(el(key+'Preview'), bitmap), raw})
+        frames.set(key, {area:inspect(el(key+'Preview'), bitmap), raw, proof})
         message.textContent = report()
       } finally {
         bitmap.close()
@@ -108,7 +116,7 @@ export function installCalibration(api, download) {
   async function cameraFrame() {
     if (!verified) throw Error('Check the printer first.')
     const result = await api('setup/check', {action:'camera', expected:name.value})
-    return Uint8Array.from(atob(result.frame), char => char.codePointAt(0))
+    return {raw:Uint8Array.from(atob(result.frame), char => char.codePointAt(0)), proof:result.proof}
   }
 
   el('verifyPrinter').onclick = async () => {
@@ -116,8 +124,9 @@ export function installCalibration(api, download) {
     const token = generation
     match.textContent = 'Checking printer…'
     try {
-      await api('setup/check', {action:'printer', expected:name.value})
+      const result = await api('setup/check', {action:'printer', expected:name.value})
       if (generation !== token) return
+      managed(result.managed === true)
       verified = true
       match.textContent = 'Hostname matched. Capture a frame to check the camera.'
       for (const key of keys) el(key+'Capture').disabled = false
@@ -133,7 +142,37 @@ export function installCalibration(api, download) {
       if (file) return review(key, file)
     }
   }
-  confirm.onchange = () => { save.disabled = !confirm.checked }
+  confirm.onchange = () => {
+    save.disabled = !confirm.checked
+    install.disabled = !confirm.checked || !verified || !keys.every(key => frames.get(key)?.proof)
+  }
+
+  function receipt(key) {
+    const {raw, proof} = frames.get(key)
+    return {frame:encode(raw), proof}
+  }
+
+  install.onclick = async () => {
+    if (confirm.disabled || !confirm.checked || install.disabled || !verified) return
+    const token = generation
+    install.disabled = true
+    confirm.checked = false
+    confirm.disabled = true
+    message.textContent = 'Confirming printer identity, idle state and both images…'
+    try {
+      const result = await api('setup/calibrate', {
+        confirmed:true, expected:name.value.trim(), empty:receipt('empty'), alternate:receipt('alternate')
+      })
+      if (generation !== token) return
+      if (!result.installed) throw Error('Check the connector before retrying.')
+      reset()
+      message.textContent = 'First references installed. Verify connector readiness in Settings.'
+    } catch (error) {
+      if (generation !== token) return
+      reset()
+      message.textContent = error.message
+    }
+  }
   save.onclick = () => {
     if (confirm.disabled || !confirm.checked) return
     const pair = {confirmed:true, empty:encode(frames.get('empty').raw), alternate:encode(frames.get('alternate').raw)}

@@ -42,7 +42,10 @@ def decode(raw):
 
 
 def verified_pair():
-    data = json.loads(regular(Path("frames/pair.json"), 12000000))
+    return decode_pair(json.loads(regular(Path("frames/pair.json"), 12000000)))
+
+
+def decode_pair(data):
     if (
         not isinstance(data, dict)
         or set(data) != {"empty", "alternate", "confirmed"}
@@ -58,8 +61,7 @@ def verified_pair():
     return first, second, b
 
 
-def publish(raw, chain):
-    folder = Path("connector/calibration")
+def publish(raw, chain, *, folder=Path("connector/calibration"), binding=None):
     if folder.parent.is_symlink():
         raise ValueError("Use the local connector directory")
     if folder.exists() or folder.is_symlink():
@@ -76,6 +78,8 @@ def publish(raw, chain):
             + hashlib.sha256(chain).hexdigest()
             + "\n"
         )
+        if binding is not None:
+            (staged / "binding").write_text(binding)
         staged.rename(folder)
 
 

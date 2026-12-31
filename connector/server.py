@@ -537,8 +537,19 @@ from urllib.parse import quote as v3b_quote
 from PIL import Image as PlateImage
 from PIL import ImageChops, ImageFilter, ImageStat
 
-V3C_REF = Path("/app/empty.jpg")
-V3C_SHA = os.environ["V3C_SHA"]
+if os.getenv("STUDIO_MANAGED_CALIBRATION") == "1":
+    if __package__:
+        from . import managed
+    else:
+        import managed
+    reference_folder, V3C_SHA, V64_SHA = managed.references()
+else:
+    reference_folder = Path("/app")
+    V3C_SHA = os.environ["V3C_SHA"]
+    V64_SHA = os.environ["V64_SHA"]
+
+V3C_REF = reference_folder / "empty.jpg"
+V64_CHAIN = reference_folder / "chain.rgb"
 
 
 def v3c_decode(raw):
@@ -554,8 +565,6 @@ def v3c_decode(raw):
 
 
 V64_RECT = (360, 0, 576, 80)
-V64_SHA = os.environ["V64_SHA"]
-V64_CHAIN = Path("/app/chain.rgb")
 
 
 def v64_refs(ref):

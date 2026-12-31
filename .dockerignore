@@ -3,6 +3,9 @@
 !guard89.py
 !connector/
 connector/*
+!reference_scope.py
+!connector/calibrate.py
+!connector/managed.py
 !connector/server.py
 !connector/printer_queries.py
 !connector/requirements.txt
