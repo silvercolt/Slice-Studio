@@ -13,6 +13,7 @@ import tempfile
 import time
 import uuid
 import zipfile
+import os
 from pathlib import Path
 
 from defusedxml import ElementTree as ET
@@ -22,7 +23,9 @@ import box42
 import slicer_runtime
 
 ROOT = Path(__file__).resolve().parents[1]
-TEMPLATE = ROOT / "multi88.3mf"
+TEMPLATE = (
+    Path("/state/template") if os.getenv("STUDIO_PACKAGED") == "1" else ROOT
+) / "multi88.3mf"
 CONFIG = "Metadata/project_settings.config"
 META = "Metadata/model_settings.config"
 MODEL = "3D/3dmodel.model"

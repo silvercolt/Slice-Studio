@@ -13,7 +13,7 @@ import studio_config as config
 
 from . import mailer, push
 
-D = Path(__file__).resolve().parent
+D = config.vision_state(Path(__file__).resolve().parent)
 OUT = D / "outbox"
 SUB = D / "devices"
 for p in (OUT, SUB):
@@ -104,7 +104,7 @@ def messages(prev, s, now):
 
 def sendpush(sub, title, body, event=None):
     return subprocess.run(
-        ["/usr/bin/python3", str(D / "push.py")],
+        ["/usr/bin/python3", str(Path(__file__).with_name("push.py"))],
         input=json.dumps([sub, "Plus4 · " + title, body, event]),
         text=True,
         timeout=20,
@@ -187,7 +187,7 @@ def routes(app):
 
     @app.get("/push-worker.js")
     def service_worker():
-        return send_file(D / "sw.js", mimetype="application/javascript")
+        return send_file(Path(__file__).with_name("sw.js"), mimetype="application/javascript")
 
     @app.get("/api/channels")
     def channels():

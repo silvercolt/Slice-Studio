@@ -616,7 +616,7 @@ def console_pause_reason(stamp):
 
 def camera_pause_reason(token, stamp):
     try:
-        with (DIR.parent / "v61/checks69.jsonl").open("rb") as f:
+        with (config.vision_state(DIR.parent / "v61") / "checks69.jsonl").open("rb") as f:
             f.seek(max(0, os.fstat(f.fileno()).st_size - 65536))
             for line in reversed(f.readlines()):
                 row = json.loads(line)

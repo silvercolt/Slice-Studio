@@ -86,7 +86,9 @@ def details(job, s, lan):
     ]
     for raw in keys:
         file = (
-            rich.D.parent / "v61" / "outbox" / (hashlib.sha256(raw.encode()).hexdigest() + ".done")
+            config.vision_state(rich.D.parent / "v61")
+            / "outbox"
+            / (hashlib.sha256(raw.encode()).hexdigest() + ".done")
         )
         try:
             old = json.loads(file.read_text())

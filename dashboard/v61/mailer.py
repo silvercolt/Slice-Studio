@@ -9,7 +9,7 @@ from pathlib import Path
 
 import studio_config as config
 
-DIR = Path(__file__).resolve().parent
+DIR = config.vision_state(Path(__file__).resolve().parent)
 ACCOUNT = config.EMAIL
 URL = "https://" + config.HOST + "/?monitor"
 

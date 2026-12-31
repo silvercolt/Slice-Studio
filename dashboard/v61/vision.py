@@ -17,7 +17,7 @@ import studio_config as config
 
 from . import notify as n
 
-DIR = Path(__file__).resolve().parent
+DIR = config.vision_state(Path(__file__).resolve().parent)
 import control69
 import learning70
 

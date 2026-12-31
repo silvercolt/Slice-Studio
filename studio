@@ -122,6 +122,7 @@ case "${1:-demo}" in
     [[ -S /var/run/docker.sock && -w /var/opt/qidi-mcp/staging ]] || {
       echo "Check the Docker socket and staging directory. See docs/DOCKER.md." >&2; exit 1;
     }
+    python3 -m tools.layout "$STUDIO_ROOT" "${STUDIO_PRIVATE:-$STUDIO_ROOT.state}"
     mkdir -p -m 0700 connector/plate74
     exec "${compose[@]}" up -d --no-build connector broker lan
     ;;

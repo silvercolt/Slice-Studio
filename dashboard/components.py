@@ -6,6 +6,7 @@ import subprocess
 import threading
 import time
 from pathlib import Path
+import studio_config as config
 
 from flask import abort, jsonify, request
 
@@ -44,7 +45,7 @@ def install(app):
             return jsonify(call("install-advisor")), 202
         if data["component"] != "vision":
             abort(400, "Unknown component.")
-        if not (Path(__file__).parent / "v61/manual-only").is_file():
+        if not (config.vision_state(Path(__file__).parent / "v61") / "manual-only").is_file():
             abort(409, "Select alerts only before enabling managed detection.")
         return jsonify(call("install-vision")), 202
 

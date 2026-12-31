@@ -6,6 +6,7 @@ import os
 import subprocess
 import time
 from pathlib import Path
+import studio_config as config
 
 from flask import jsonify, request
 
@@ -57,7 +58,7 @@ def capabilities(root: Path, state, lan):
         "printer": "Online" if online else "Check telemetry",
         "connector": inspect_local("connector"),
         "slicer": "Native · unverified" if native else inspect_local("slicer"),
-        "detector": detector(root / "dashboard" / "v61" / "vision.json"),
+        "detector": detector(config.vision_state(root / "dashboard" / "v61") / "vision.json"),
         "profile": "Present" if (root / "profiles" / "machine.json").is_file() else "Missing",
     }
 
