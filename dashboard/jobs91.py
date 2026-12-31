@@ -14,6 +14,7 @@ import studio_config as config
 from urllib.parse import quote
 
 import learning70
+import printer_copy
 import multi88
 import hardware
 from dashboard import identity as devices
@@ -145,6 +146,47 @@ def verified_source(jobs, jid, info, name):
     return jid
 
 
+def local_copies(jobs, p, expected):
+    if (
+        p.parent != jobs
+        or jobs.is_symlink()
+        or p.is_symlink()
+        or not re.fullmatch("[0-9a-f]{32}", p.name)
+        or not p.is_dir()
+        or review.STAGE.is_symlink()
+        or not shutil.rmtree.avoids_symlink_attacks
+    ):
+        abort(409, "Cannot safely remove this job.")
+    files = []
+    for f in review.STAGE.glob("*.gcode"):
+        if not review.is_gcode(f.name) or source_job(f.name) != p.name:
+            continue
+        if not review.usable(f) or review.digest(f) != expected:
+            abort(409, "Staged copy changed. Check files before deleting.")
+        files.append(f)
+    return files
+
+
+def remove_local(root, key, files, job=None):
+    folder = root / "deleted91"
+    folder.mkdir(exist_ok=True)
+    if folder.is_symlink():
+        abort(409, "Invalid history directory.")
+    # Keep an empty marker for printer history, never a copy of the payload.
+    marker = folder / record_key(key)
+    with marker.open("xb"):
+        pass
+    try:
+        for f in files:
+            f.unlink()
+        if job is not None:
+            shutil.rmtree(job)
+    except OSError:
+        marker.unlink()
+        raise
+    return jsonify(deleted=True)
+
+
 class JobRoutes:
     """Job history, evidence and mutations with a cache scoped to one dashboard."""
 
@@ -157,6 +199,7 @@ class JobRoutes:
         self.original = original
         self.jobs = root / "jobs"
         self.cache = {}
+        self.copies = printer_copy.Reviews()
 
     def library(self):
         rows = []
@@ -276,34 +319,61 @@ class JobRoutes:
         return abort(404)
 
     def change91(self, key, action):
-        if action not in ("restage", "delete") or not re.fullmatch(
-            r"[a-f0-9]{32}|s?[a-f0-9]{64}", key
-        ):
-            abort(404)
         key = record_key(key)
-        a = request.get_json()
-        if not isinstance(a, dict) or a.get("confirmed") is not True:
+        if action not in ("restage", "delete", "review-delete"):
+            abort(404)
+        data = request.get_json()
+        if not isinstance(data, dict) or data.get("confirmed") is not True:
             abort(400)
         with exclusive(self.guard, "Another operation is running."), hardware.lock(self.root):
             try:
                 log, _ = review.history()
-                if len(key) == 32:
-                    p, j = self.checked_source(key, a.get("hash"), log)
-                    if action == "restage":
-                        return self.restage(p, j, key)
-                elif action == "restage":
-                    abort(409, "Reimport the model to create a verified slice.")
-                elif key.startswith("s"):
-                    if not any(review.tag(f) == key for f in review.stagefiles()):
-                        abort(404)
-                elif self.history_row(key)["status"] == "in_progress":
-                    abort(409, "Print in progress.")
-                folder = self.root / "deleted91"
-                folder.mkdir(exist_ok=True)
-                (folder / key).touch()
-                return jsonify(deleted=True)
-            except (ValueError, KeyError) as exc:
-                return abort(409, str(exc)[:180])
+                return self.apply_change(key, action, data, log)
+            except (ValueError, KeyError, OSError, TypeError):
+                return abort(
+                    409,
+                    "Could not confirm removal or staging. Refresh Jobs and check files before retrying.",
+                )
+
+    def apply_change(self, key, action, data, log):
+        if action == "delete" and data.get("removeLocal") is not True:
+            abort(409, "Reload Jobs to confirm permanent deletion.")
+        if len(key) == 32:
+            p, j = self.checked_source(key, data.get("hash"), log)
+            if action == "restage":
+                return self.restage(p, j, key)
+            if action == "review-delete":
+                return self.copies.preview(p, j)
+            files = local_copies(self.jobs, p, read(p / "receipt66.json").get("sha256", j["hash"]))
+            if data.get("printer") is not None:
+                self.copies.remove(p, j, data["printer"])
+            return remove_local(self.root, key, files, p)
+        if action != "delete" or data.get("printer") is not None:
+            abort(409, "Reimport the model to create a verified slice.")
+        if key.startswith("s"):
+            return self.remove_raw(key, data.get("hash"), log)
+        if self.history_row(key)["status"] == "in_progress":
+            abort(409, "Print in progress.")
+        return remove_local(self.root, key, [])
+
+    def remove_raw(self, key, expected, log):
+        f = next((f for f in review.stagefiles() if review.tag(f) == key), None)
+        if not f:
+            abort(404)
+        if (
+            review.STAGE.is_symlink()
+            or review.digest(f) != expected
+            or any(
+                x["status"] == "in_progress" and x["filename"].removeprefix(".cache/") == f.name
+                for x in log
+            )
+        ):
+            abort(409, "Staged file changed or in use.")
+        jid = source_job(f.name)
+        if jid and (self.jobs / jid).exists():
+            abort(409, "Remove the verified source job instead.")
+        f.unlink()
+        return jsonify(deleted=True)
 
     def restage(self, p, j, key):
         device = devices.printer_id(self.root)
@@ -366,7 +436,7 @@ class JobRoutes:
         for x in log:
             if (
                 x["status"] == "in_progress"
-                and (tracking67.info(x["filename"]) or {}).get("job") == key
+                and source_job(x["filename"].removeprefix(".cache/")) == key
             ):
                 abort(409, "Print in progress.")
         return p, j

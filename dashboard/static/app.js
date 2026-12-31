@@ -67,7 +67,7 @@ function endpoint(path){
     !/^file\/[a-f0-9]{32}\/(?:output\.gcode|input\.stl)$/.test(route)&&
     !/^staged\/[a-f0-9]{32}(?:\/(?:map-tools|upload))?$/.test(route)&&
     !/^review-job\/[a-f0-9]{32}$/.test(route)&&
-    !/^jobs91\/(?:run\/[a-f0-9]{64}|(?:[a-f0-9]{32}|s?[a-f0-9]{64})\/(?:restage|delete))$/.test(route)&&
+    !/^jobs91\/(?:run\/[a-f0-9]{64}|(?:[a-f0-9]{32}|s?[a-f0-9]{64})\/(?:restage|delete|review-delete))$/.test(route)&&
     !/^learning\/[0-9]{1,19}(?:\/photo)?$/.test(route)&&
     !/^multi88\/[a-f0-9]{32}\/project$/.test(route)&&
     !/^run\/[a-fA-F0-9]{1,16}$/.test(route))throw Error('Unexpected dashboard route.')
@@ -141,8 +141,10 @@ async function api(path,body,headers={}){
  if(!response.ok)throw Error((await response.json().catch(()=>({}))).error||'Server unavailable. Check the launcher.')
  return path.startsWith('file/')?response.arrayBuffer():response.json()
 }
-function confirmAction(q,d){
- $('question').textContent=q;$('details').textContent=d;$('confirm').showModal()
+function confirmAction(q,d,option){
+ $('question').textContent=q;$('details').textContent=d
+ if(option)$('details').append(option)
+ $('confirm').showModal()
  return new Promise(resolve=>{
  const done=val=>{$('confirm').close();resolve(val)}
  $('yes').onclick=()=>done(true);$('no').onclick=$('confirm').oncancel=()=>done(false)

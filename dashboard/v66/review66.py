@@ -17,6 +17,7 @@ from pathlib import Path
 from urllib.parse import quote
 
 import multi88
+from werkzeug.exceptions import BadRequest
 from flask import abort, jsonify, request, send_file
 from v62 import local
 
@@ -203,7 +204,9 @@ class ReviewRoutes:
             except Exception:
                 logging.debug("No matching source for the staged item")
         t = f.stat().st_mtime
-        return dict(id=tag(f), raw=tag(f), staged=True, name=f.name, at=t, stageAt=t)
+        return dict(
+            id=tag(f), raw=tag(f), hash=digest(f), staged=True, name=f.name, at=t, stageAt=t
+        )
 
     def specific66(self, jid):
         return jsonify(job=self.describe(self.job(jid), stagefiles()))
@@ -267,7 +270,7 @@ class ReviewRoutes:
                 j = self.describe(self.job(marker.parent.name), [])
                 if j.get("multi") and (j.get("stageAt") or 0) > cutoff:
                     return jsonify(job=j)
-            except (KeyError, ValueError, OSError):
+            except (BadRequest, KeyError, ValueError, OSError):
                 continue
         return jsonify(job=latest)
 
@@ -285,7 +288,7 @@ class ReviewRoutes:
                         continue
                     j["raw"] = "j" + j["id"]
                 items.append(j)
-            except (OSError, ValueError, KeyError, TypeError, IndexError):
+            except (BadRequest, OSError, ValueError, KeyError, TypeError, IndexError):
                 continue
         seen = {j["id"] for j in items if j.get("staged")}
         for f in fs:
