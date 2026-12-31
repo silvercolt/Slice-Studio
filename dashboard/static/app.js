@@ -403,6 +403,8 @@ async function latest66(forced=false){
  const v=version
  const {job:j}=await api('staged/latest')
  if(v!==version||working||(!forced&&!auto66&&!job))return
+ // A view-only toolpath must never replace an editable workspace during polling.
+ if(j?.raw&&!forced)return
  const stamp=j?.stageAt||0
  if(!forced&&!auto66&&stamp<=seenStage88)return
  seenStage88=Math.max(seenStage88,stamp)
@@ -445,11 +447,18 @@ async function raw66(j,follow=false,local=null){
  }
  if(token!==request66||working||version!==v)return
  if(!follow)await tab('studio')
- clear66();version++;model=job=null;auto66=follow;showing66=j.id||j.raw
+ const previous=model&&{...model,job,source:$('source').textContent}
+ clear66();version++;model=job=null;auto66=false;showing66=j.id||j.raw
  original66.hidden=true;original66.style.display='none'
  $('name').textContent=j.name
  panel66.hidden=false
- panel66.innerHTML='<h2>Retained G-code</h2><p>View only. No matching original STL was retained. Printer history is matched by filename and file size.</p><div id="rawLayers66"></div>'
+ panel66.innerHTML='<h2>Retained G-code</h2><p>View only. No matching original STL was retained. Printer history is matched by filename and file size.</p><button id="backToSlice" class="outline">Back to slicing</button><div id="rawLayers66"></div>'
+ $('backToSlice').onclick=act(async()=>{
+  if(previous)return show(previous.buf,previous.name,previous.source,previous.job)
+  const before=version
+  const sample=await workspaceRead('/static/twist.stl',{},'the sample model').then(r=>r.arrayBuffer())
+  if(before===version)show(sample,'Twist cup.stl','Sample model')
+ })
  if(local){panel66.querySelector('h2').textContent='Local G-code · print #'+j.printed;panel66.querySelector('p').textContent='View only. This local copy stays in your browser. The original print checksum is unavailable.'}
  const host=$('toolmodel66');host.hidden=false
  try{model66=mountToolmodel(host,b)}catch{host.textContent='3D view unavailable. See layers below.'}
