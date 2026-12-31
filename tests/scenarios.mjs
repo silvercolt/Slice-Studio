@@ -542,12 +542,7 @@ async function resumeSetup({go,page,state,click,text,posts}){
  await text('#guideMessage','Changed in another session')
  assert.ok(posts.every(p=>p.key==='setup'))
 }
-async function calibration({go,page,state,click,text,posts}){
- state.setup={revision:1,target:'lan',images:'source',state:'active',step:4}
- await go()
- await click('#resumeGuide')
- await page.setViewportSize({width:390,height:800})
- const jpeg=async(reverse=false)=>page.evaluate(flip=>{
+const pairFrame=async(page,reverse=false)=>page.evaluate(flip=>{
   const canvas=document.createElement('canvas')
   canvas.width=640
   canvas.height=480
@@ -556,9 +551,14 @@ async function calibration({go,page,state,click,text,posts}){
   ctx.fillRect(flip?320:0,0,320,480)
   return canvas.toDataURL('image/jpeg').split(',')[1]
  },reverse)
- state.snapshot=await jpeg()
+async function calibration({go,page,state,click,text,posts}){
+ state.setup={revision:1,target:'lan',images:'source',state:'active',step:4}
+ await go()
+ await click('#resumeGuide')
+ await page.setViewportSize({width:390,height:800})
+ state.snapshot=await pairFrame(page)
  const first=state.snapshot
- const second=await jpeg(true)
+ const second=await pairFrame(page,true)
  const file=buffer=>({name:'plate.jpg',mimeType:'image/jpeg',buffer:Buffer.from(buffer,'base64')})
  await page.fill('#expectedPrinter','Other')
  await click('#verifyPrinter')
@@ -600,6 +600,40 @@ async function calibration({go,page,state,click,text,posts}){
  assert.ok(await page.isDisabled('#emptyVerified'))
  assert.ok(posts.every(p=>p.key==='setup/check'))
 }
+async function initialReferences({go,page,state,click,text,last}) {
+ state.setup={revision:1,target:'lan',images:'source',state:'active',step:4}
+ state.direct=true
+ await go()
+ await click('#resumeGuide')
+ await page.fill('#expectedPrinter','Plus4')
+ const capture=async()=>{
+   await click('#verifyPrinter')
+   await text('#printerMatch','Hostname matched')
+   assert.ok(await page.isHidden('#manualPair'))
+   assert.ok(await page.isHidden('#downloadPair'))
+   for(const key of ['empty','alternate']){
+    state.snapshot=await pairFrame(page,key==='alternate')
+    await click('#'+key+'Capture')
+    await text('#frameMessage',key==='empty'?'Frame checked':'Two views checked')
+   }
+   assert.ok(await page.isDisabled('#installPair'))
+   await page.check('#emptyVerified')
+ }
+ await capture()
+ state.reject['setup/calibrate']='Printer busy'
+ await click('#installPair')
+ await text('#frameMessage','Printer busy')
+ assert.ok(await page.isDisabled('#installPair'))
+ delete state.reject['setup/calibrate']
+ await capture()
+ await click('#installPair')
+ await text('#frameMessage','First references installed')
+ const data=last('setup/calibrate')
+ assert.equal(data.confirmed,true)
+ assert.equal(data.expected,'Plus4')
+ assert.equal(data.empty.proof,'captured')
+ assert.ok(await page.isDisabled('#installPair'))
+}
 async function components({page,go,click,text,state,last,posts}){
  await go()
  await click('#healthButton')
@@ -624,4 +658,76 @@ async function components({page,go,click,text,state,last,posts}){
  await text('#componentResult','Manager unavailable')
 }
 
-export const checks=[components,calibration,resumeSetup,settingsPage,setupGuide,detection,referenceChange,toolMapping,requestBoundaries,historyLink,notifications,alerts,workspace,library,history,rawLayers,colors,approval,badReceipt,paused,monitorControls]
+async function fleetOverview({page,go,tab,click,text,routes,state}) {
+ const a={id:'a',label:'Bench A',mode:'printing',job:'111111111111',name:'<em>test</em>.gcode',progress:23.8,detector:'Reporting',age:3,alerts:1}
+ const b={id:'b',label:'Bench B',mode:'offline',age:1,alerts:0,detector:'Unknown'}
+ routes['fleet/status']={current:'a',printers:[a,b]}
+ await go()
+ await tab('monitor')
+ await text('#fleetCards [data-current=true]',a.name)
+ assert.equal(await page.locator('#fleetCards em').count(),0)
+ assert.equal(await page.locator('#fleetCards progress').getAttribute('value'),'23.8')
+ await text('#fleetGuide','1 of 2')
+ await text('#fleetHealth','1 of 2')
+ await text('#fleetCards','offline')
+ Object.assign(a,{mode:'paused',job:''})
+ b.mode='unavailable'
+ await click('#mrefresh')
+ await text('#fleetCards','Waiting for verified job')
+ await text('#fleetCards','No fresh data')
+ Object.assign(a,{job:'222222222222',progress:null})
+ b.mode='disabled'
+ await click('#mrefresh')
+ await text('#fleetCards','Job 222222222222')
+ assert.equal(await page.locator('#fleetCards progress').count(),0)
+ state.reject['fleet/status']='offline'
+ await click('#mrefresh')
+ await text('#fleetCards','overview unavailable')
+ assert.equal(await page.locator('#fleetCards article').count(),0)
+}
+
+async function coreGuide({go,page,state,click,text,last}) {
+ state.core=true
+ state.direct=true
+ state.setup.state='new'
+ await go()
+ await click('#resumeGuide')
+ const next=()=>click('#guideNext')
+ await text('#guideHeading','Set up this printer')
+ await page.check('[value=vision]')
+ await next()
+ await text('#guideHeading','Confirm the intended printer')
+ await next()
+ const device = page.locator('#setupGuide [data-printer-settings]')
+ await device.getByText('Test printer and camera').click()
+ await device.locator('input[type=checkbox]').first().check()
+ await device.locator('input[type=checkbox]').last().check()
+ await device.getByText('Add printer').click()
+ await text('#setupGuide','Printer enabled')
+ await next()
+ await text('#guideHeading','Match the installed hardware')
+ await next()
+ await text('#guideHeading','Calibrate the empty bed')
+ assert.equal(await page.inputValue('#expectedPrinter'),'Plus4')
+ assert.equal(await page.locator('#setupGuide pre:visible').count(),0)
+ await next()
+ await text('#visionStatus','Ready to install')
+ await click('#visionInstall')
+ await click('#yes')
+ await text('#visionStatus','Installed')
+ await next()
+ await text('#coreResult','Not ready yet')
+ await next()
+ await text('#coreResult','Not ready yet')
+ state.health.ready=true
+ state.health.detector='Idle'
+ await next()
+ await page.locator('#setupGuide').waitFor({state:'hidden'})
+ assert.equal(last('setup').state,'finished')
+ await click('#healthButton')
+ await click('#settingsGuide')
+ await text('#guideHeading','Set up this printer')
+ await click('#guideClose')
+}
+
+export const checks=[coreGuide,initialReferences,fleetOverview,components,calibration,resumeSetup,settingsPage,setupGuide,detection,referenceChange,toolMapping,requestBoundaries,historyLink,notifications,alerts,workspace,library,history,rawLayers,colors,approval,badReceipt,paused,monitorControls]

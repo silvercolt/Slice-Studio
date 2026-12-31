@@ -115,7 +115,12 @@ def registry(root):
             rows.append(state(item))
         except (KeyError, TypeError, ValueError, OSError):
             rows.append(dict(item, enabled=False, version=0, unavailable=True))
-    return dict(current=device, printers=rows, managed=True)
+    return dict(
+        current=device,
+        printers=rows,
+        managed=True,
+        core=os.getenv("STUDIO_MANAGED_CALIBRATION") == "1",
+    )
 
 
 def local(data):
@@ -182,6 +187,7 @@ def install(app, root):
             "/api/fleet",
             "/api/setup",
             "/api/setup/check",
+            "/api/setup/calibrate",
             "/api/preferences",
             "/api/hardware",
         }:

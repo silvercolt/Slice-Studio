@@ -126,3 +126,14 @@ button.cancel-operation{color:#ffad9c;background:#511f1d;border-color:#ac5248}
 .alert-page{margin:2rem auto;max-width:640px;padding:1rem;font:16px/1.5 system-ui;color:#183344}
 .alert-page img{width:100%}
 .alert-page p{white-space:pre-line;overflow-wrap:anywhere}
+
+#fleetOverview { margin: 12px 0 20px }
+#fleetCards { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,235px),1fr)); gap:10px; margin-top:10px }
+#fleetCards article { border:1px solid #d6e1eb; background:#fff; border-radius:12px; padding:14px; overflow-wrap:anywhere; display:grid; align-content:start; gap:6px }
+#fleetCards article[data-current=true] { border-color:#377f90; background:#f2fafb }
+#fleetCards h3 { display:flex; align-items:baseline; justify-content:space-between; gap:8px; margin:0; font-size:16px }
+#fleetCards h3 span { font-size:12px; color:#116074 }
+#fleetCards strong { text-transform:capitalize; color:#314762 }
+#fleetCards .needsAttention { color:#9a430c }
+#fleetCards small { display:block; color:#50677b; margin:2px 0 }
+#fleetCards progress { display:block; accent-color:#137b7b; width:100%; height:9px }

@@ -33,6 +33,7 @@ export async function fixture(page){
   health:{mode:'LAN',printer:'Online',connector:'Running',slicer:'Installed',profile:'Present',detector:'Disabled'},
   latest:null,jobs:[j],monitor,vision,rows:[j],past:[past],reject:{},csrf:'test nonce'}
  const routes={
+  'fleet/status':{printers:[]},
   box,monitor,vision,channels:{devices:2,mail:true,key:'AAE',last:{event:id,at,title:'Inspection',photo:true}},
   ['review-job/'+id]:{job:j},
   ['run/'+past.id]:{job:past,spec:[filename,'PLA'],events:[event],alerts:[{title:'Check',key:id,at}]},
@@ -71,17 +72,19 @@ export async function fixture(page){
   if(key==='setup/check'){
     const {action,expected}=req.postDataJSON()
     if(expected!=='Plus4')return r.fulfill({status:409,json:{error:'Wrong printer'}})
-    return reply(action==='printer'?{verified:true}:{frame:state.snapshot})
+    return reply(action==='printer'?{verified:true,managed:state.direct}:{frame:state.snapshot,proof:state.direct?'captured':undefined})
   }
+  if(key==='setup/calibrate')return reply({installed:true})
   if(key==='setup'){
     if(post)state.setup={...req.postDataJSON(),revision:state.setup.revision+1}
     return reply(state.setup)
   }
   if(key==='fleet'){
     const id='a'.repeat(32)
-    const printer={id,label:'Alpha',hostname:'Plus4',origin:'https://studio.test:8766',revision:1,version:0,enabled:false}
+    const printer=state.registered ?? {id,label:'Alpha',hostname:'Plus4',origin:'https://studio.test:8766',revision:1,version:0,enabled:false}
     if(post)Object.assign(printer,req.postDataJSON(),{version:1})
-    return reply({current:id,managed:true,printers:[printer]})
+    state.registered=printer
+    return reply({current:id,managed:true,core:state.core,printers:[printer]})
   }
   if(key==='hardware')return reply({profile:'plus4',revision:post?2:1,digest:'a',options:[{profile:'plus4',diameter:1.75,nozzle:0.4,plate:'Textured PEI Plate',digest:'a'}]})
   if(key==='preferences'){

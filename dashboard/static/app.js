@@ -1,5 +1,6 @@
 import {closeMenu,installGuide} from './setup.js'
 import {componentPanel} from './components.js'
+import {refreshFleet} from './fleet-overview.js'
 import {installSettings} from './settings.js'
 import {createMonitorCard,legacy67,title67} from './monitor-card.js'
 import {setup} from './viewer.js?v=88'
@@ -51,6 +52,7 @@ function act(fn){return async e=>{try{note();await fn(e)}catch(err){reportError(
 // separators and other input that a browser could normalize into a different API.
 const routes=new Set([
  'fleet','components','health','hardware','preferences','setup','setup/check','box','jobs','past66','save','slice','stage','assign','print-control','vision','monitor',
+ 'fleet/status','setup/calibrate',
  'detection-feedback','staged/latest','staged-review','learning','channels',
  'channels/manual','channels/automatic','channels/subscribe','channels/unsubscribe',
  'multi88/import','multi88/reslice','multi88/stage','approval/paused','approval/list',
@@ -90,6 +92,8 @@ async function api(path,body,headers={}){
  const request={headers:{'X-Session':key,...headers}}
  if(body&&box?.hardware)request.headers['X-Hardware-Revision']=String(box.hardware.revision)
  if(path==='components'||path==='hardware'||path==='health'||path==='preferences'||path==='setup')request.signal=AbortSignal.timeout(8000)
+ if(path==='fleet/status')request.signal=AbortSignal.timeout(8000)
+ if(path==='setup/calibrate')request.signal=AbortSignal.timeout(23000)
  if(path==='setup/check')request.signal=AbortSignal.timeout(12000)
  if(body&&targetGeneration)request.headers['X-Studio-Target']=targetGeneration
  if(body){request.headers['X-CSRFToken']=await csrfHeader();request.method='POST';if(body instanceof ArrayBuffer)request.body=body;else{request.body=JSON.stringify(body);request.headers['Content-Type']='application/json'}}
@@ -722,6 +726,8 @@ badge82.onclick=()=>{
 
 let mBusy=false,sBusy=false,objectURL
 async function updateMonitor(){
+ // Fleet refresh handles offline peers independently of this camera.
+ void refreshFleet(api)
  if(mBusy)return
  mBusy=true
  try{
@@ -781,8 +787,7 @@ async function snapshot(){
 $('mrefresh').onclick=()=>{updateMonitor().catch(reportError);snapshot().catch(reportError)}
 $('msnap').onclick=snapshot
 import {installFleet} from './fleet.js'
-void installFleet(api)
-installGuide(api,save88).catch(reportError)
+installGuide(api,save88,installFleet(api)).catch(reportError)
 const settings=installSettings(api,()=>snapshot().catch(reportError),reportError,()=>refresh().catch(reportError))
 setInterval(()=>{if(!document.hidden)updateMonitor().catch(reportError)},10000)
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){updateMonitor().catch(reportError);snapshot().catch(reportError)}})

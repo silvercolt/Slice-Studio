@@ -97,11 +97,18 @@ bash studio password</pre>
    <p id="frameMessage" role="status">No frames selected.</p>
    <label><input type="checkbox" id="emptyVerified" disabled>I inspected this printer in person. Both frames show its empty plate with different cable-chain positions.</label>
    <button type="button" class="primary" id="downloadPair" disabled>Download verified pair</button>
+   <div id="directPair" hidden>
+    <h3>3 · Install first references</h3>
+    <p>Use both live captures within five minutes. Confirm the camera belongs to this printer. The printer must be idle. This cannot overwrite an existing calibration.</p>
+    <button type="button" class="primary" id="installPair" disabled>Install first references</button>
+   </div>
+   <div id="manualPair">
    <h3>3 · Install on the host</h3>
    <p>Keep the download private. Transfer it to the host and replace the example path below. Run only for initial calibration while idle. Existing references are preserved.</p>
    <pre>bash studio calibrate /private/slice-calibration.json --verified-empty</pre>
+   </div>
   </div>
-  <p>Check connector/calibration for empty.jpg, chain.rgb and checksums.env. Verify machine and filament profiles against the printer and loaded spools. This check is required even without Detect Agent.</p>
+  <p id="manualCheck">Check connector/calibration for empty.jpg, chain.rgb and checksums.env. Verify machine and filament profiles against the printer and loaded spools. This check is required even without Detect Agent.</p>
  </div>
  <div data-guide="Enable Detect Agent" data-path="vision">
   <p>For managed installation, keep STUDIO_VISION=0. While idle, stop Compose and run bash studio hub trust --components, then bash studio hub up. Omit hub for source builds. Open Settings → Components to install Detect Agent.</p>
@@ -123,6 +130,7 @@ docker ps --filter name=qidi-mcp</pre>
   <p>Confirm the LAN dashboard and connector are running. Sign in at your configured HTTPS address. In Monitor → Live, verify the correct camera, plate and fresh telemetry.</p>
   <p data-path="lan">Keep STUDIO_VISION=0. Camera viewing and the connector’s bed check work independently of detection.</p>
   <p data-path="vision">Check the pause policy under the gear → Settings. Open Monitor → Detection. Waiting while idle is normal. Verify fresh scored frames during your next supervised print.</p>
+  <p id="fleetGuide" hidden></p>
   <p>This is a manual checklist. Finishing does not certify the printer or approve a print.</p>
  </div>
  <div class="guideRow"><button id="guideReset">Start over</button><button id="guideBack">Back</button><button id="guideNext">Continue</button></div>
@@ -133,7 +141,7 @@ docker ps --filter name=qidi-mcp</pre>
  <button id="skipGuide">Skip for now</button><button id="resumeGuide">Start setup</button>
 </div>
 <section id="viewSettings" hidden aria-labelledby="preferencesTitle">
-<div class="row"><h1 id="preferencesTitle" tabindex="-1">Settings</h1><button type="button" id="closeSettings" class="outline">← Back</button></div>
+<div class="row"><h1 id="preferencesTitle" tabindex="-1">Settings</h1><button type="button" id="settingsGuide" aria-haspopup="dialog" class="outline">Setup Wizard</button><button type="button" id="closeSettings" class="outline">← Back</button></div>
 <div class="settingsGrid">
 <div class="settingsPanels">
 <div class="panel" data-printer-settings></div>
@@ -170,6 +178,7 @@ docker ps --filter name=qidi-mcp</pre>
 <div class="row"><h2 tabindex="-1" id="healthHeading">System health</h2><button id="checkServices" class="simple">Refresh</button></div>
 <small id="checkedAt"></small>
 <p>Read-only observations. Verify the printer in person before starting a job.</p>
+<p id="fleetHealth" hidden></p>
 <div id="serviceList"></div>
 </div></div></section>
 
@@ -196,6 +205,11 @@ docker ps --filter name=qidi-mcp</pre>
 </div>
 <button type="button" class="primary" id="openApproval" aria-haspopup="dialog" aria-controls="approvalDialog">Review &amp; Approve</button>
 </div>
+<section id="fleetOverview" aria-labelledby="fleetTitle" hidden>
+<h2 id="fleetTitle">Printer overview</h2>
+<small>Use the printer selector to switch cameras, timelines and controls. Only the selected printer is shown below.</small>
+<div id="fleetCards"></div>
+</section>
 <p id="approvalInfo" hidden></p>
 <div id="viewLive">
 <div class="metrics73" role="group" aria-label="Temperatures and filament sensors"><div id="mtemps"></div><div id="msensors"></div></div>

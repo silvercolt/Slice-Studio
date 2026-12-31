@@ -18,6 +18,11 @@
 !slice
 !slicer_runtime.py
 !box42.py
+!compose.execution.yaml
+!compose.calibration.yaml
+!core_workers.py
+!reference_scope.py
+!dashboard/first_references.py
 !dashboard/setup_checks.py
 !dashboard/setup_state.py
 !dashboard/preferences.py
@@ -45,6 +50,7 @@
 !dashboard/static/jobs91.css
 !dashboard/static/jobs91.js
 !dashboard/static/layout.css
+!dashboard/static/fleet-overview.js
 !dashboard/static/monitor-card.js
 !dashboard/static/monitor.css
 !dashboard/static/pathreview66.js
@@ -76,6 +82,7 @@
 !dashboard/v66/review66.py
 !target_scope.py
 !dashboard/target_guard.py
+!dashboard/fleet_status.py
 !dashboard/v6monitor.py
 !examples/slots/1.json
 !examples/slots/2.json

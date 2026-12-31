@@ -58,7 +58,7 @@ export function componentPanel(api, confirmAction) {
       display('advisor',data.advisor || 'unmanaged')
       if (busy.has(data.vision) || busy.has(data.advisor)) {
         timer = setTimeout(() => {
-          if (!element('viewSettings').hidden) return refresh()
+          if (!element('viewSettings').hidden || panel.closest('dialog[open]')) return refresh()
         },2500)
       }
     } catch (error) {

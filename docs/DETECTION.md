@@ -4,6 +4,16 @@ For Compose, follow [Settings → Components](COMPONENTS.md#install-optional-com
 
 [← Slice Studio](../README.md)
 
+## Monitor more than one printer
+
+In **Monitor → Printer overview**, compare active jobs before selecting a printer. **Selected** identifies the printer whose controls, camera, detection timeline, history and alerts appear below. Verify its name and camera before any action. A job code distinguishes identical filenames. Alerts use the registered printer name and a short ID. Configure channels, notification permissions and pause policy independently on each printer's HTTPS dashboard.
+
+Settings and the final Setup Wizard check show how many enabled printers are reporting. **Offline** means a current monitor cannot reach its printer. **No fresh data** means a summary is missing, expired, invalid or bound to a different registration. The overview removes stale job details. Check each printer locally during an outage. Fleet status grants no permission to transfer a file or start a print.
+
+Each monitor publishes a small local summary about every ten seconds. The dashboard checks freshness against the original telemetry time and a monotonic receipt time. Readings expire at 45 seconds, then disappear on the next refresh. Summary files include the active filename, progress, a display-only job identifier, detector state and alert count. They never carry camera images, alert text, credentials or control tokens. Share summaries only between printers with the same authorized viewers on the same host. An individual printer outage leaves its peers running. Host, storage or shared engine failure can interrupt the whole fleet.
+
+The deployment supplies `STUDIO_FLEET_STATUS` as a private read-only directory and overlays only the dashboard's own printer ID directory as writable. Leave it unset for standalone use. A binding revision change requires the corresponding dashboard process to restart. Keep this transient directory outside recovery snapshots. Monitor CPU and memory pressure with simultaneous jobs before increasing concurrency. Missing or stale detector results require manual observation.
+
 ## Detect Agent
 
 The Detect Agent is the background camera worker behind **Monitor → Detection**. It watches an active print even when the browser is closed, provided the LAN service is running. The connector's empty-bed check happens before a start and uses its own calibration images. The Detect Agent looks for changes during printing.

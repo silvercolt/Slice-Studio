@@ -11,6 +11,11 @@ if [[ -n ${STUDIO_FLEET_FILE:-} || -n ${STUDIO_FLEET_STATUS_ROOT:-} ]];then
   : "${STUDIO_FLEET_FILE:?Missing fleet inventory}" "${STUDIO_FLEET_STATUS_ROOT:?Missing fleet exchange}" "${STUDIO_PRINTER_ID:?Select a fleet printer}"
   compose+=(-f compose.fleet.yaml)
 fi
+if [[ ${STUDIO_MANAGED_CALIBRATION:-0} == 1 ]]; then
+  : "${STUDIO_FLEET_FILE:?Core requires a verified printer inventory}"
+  [[ $STUDIO_EXECUTION == "/var/opt/slice-execution/$STUDIO_PRINTER_ID" ]] || exit 1
+  compose+=(-f compose.core.yaml)
+fi
 hub=0
 unset STUDIO_PROOF STUDIO_OFFICIAL
 if [[ ${1:-} == hub ]]; then
@@ -129,7 +134,11 @@ case "${1:-demo}" in
       echo "Approve the reviewed local images with the trust command first." >&2
       exit 1
     }
-    for f in dashboard/lan/login.hash connector/calibration/{empty.jpg,chain.rgb,checksums.env} profiles/machine.json; do
+    required=(dashboard/lan/login.hash profiles/machine.json)
+    if [[ ${STUDIO_MANAGED_CALIBRATION:-0} != 1 ]]; then
+      required+=(connector/calibration/{empty.jpg,chain.rgb,checksums.env})
+    fi
+    for f in "${required[@]}"; do
       [[ -s "$f" ]] || { echo "Missing $f. See docs/DOCKER.md." >&2; exit 1; }
     done
     require_engine
@@ -141,10 +150,12 @@ case "${1:-demo}" in
       echo "Retire the old connector before switching engines." >&2
       exit 1
     fi
-    for item in empty.jpg chain.rgb;do
-      cmp "connector/calibration/$item" "${STUDIO_EXECUTION:-/var/opt/slice-execution}/calibration/$item"
-    done
-    connector_stack up -d --no-build --pull never connector
+    if [[ ${STUDIO_MANAGED_CALIBRATION:-0} != 1 ]]; then
+      for item in empty.jpg chain.rgb;do
+        cmp "connector/calibration/$item" "${STUDIO_EXECUTION:-/var/opt/slice-execution}/calibration/$item"
+      done
+      connector_stack up -d --no-build --pull never connector
+    fi
     exec "${compose[@]}" up -d --no-build broker lan
     ;;
   slice)

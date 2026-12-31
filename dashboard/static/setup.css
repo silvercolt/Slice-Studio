@@ -73,3 +73,9 @@
 [data-printer-settings] img {max-width:100%;border-radius:.5rem}
 [data-printer-settings] label {display:block;margin:.7rem 0}
 [data-printer-settings] input[type="text"] {width:100%}
+
+#setupGuide.managedCore :is(#manualPair,#manualCheck,#downloadPair,input[type=file],label[for=emptyFile],label[for=alternateFile]){display:none}
+#setupGuide [data-printer-settings] input[type=text]{width:100%;height:auto}
+#setupGuide [data-hardware] label{display:block}
+#setupGuide [data-hardware] select{max-width:100%}
+#setupGuide .componentItem{padding:10px 0}

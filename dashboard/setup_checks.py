@@ -1,6 +1,5 @@
 """Operator-initiated read-only checks against installation-owned origins."""
 
-import base64
 import json
 import os
 import re
@@ -11,6 +10,8 @@ from werkzeug.exceptions import Conflict
 
 import studio_config
 import v6monitor
+import first_references
+import reference_scope
 
 
 def origin(source):
@@ -46,7 +47,21 @@ def identify():
     return name
 
 
+def managed_mode(name):
+    if not first_references.enabled():
+        return False
+    try:
+        reference_scope.binding(name)
+    except (KeyError, ValueError):
+        abort(409, "Check the registered printer and camera hosts before calibration.")
+    return True
+
+
 def install(app):
+    @app.post("/api/setup/calibrate")
+    def calibrate():
+        return first_references.submit(identify)
+
     @app.post("/api/setup/check")
     def check_setup():
         data = request.get_json()
@@ -63,11 +78,12 @@ def install(app):
             name = identify()
             if name.casefold() != expected.strip().casefold():
                 abort(409, "Wrong printer. Inspect the configured device and hostname.")
+            managed = managed_mode(name)
             if action == "printer":
-                return jsonify(verified=True)
+                return jsonify(verified=True, managed=True) if managed else jsonify(verified=True)
             frame = v6monitor.jpeg(
                 v6monitor.fetch(origin("camera") + "/webcam/?action=snapshot", 4194304)
             )
-            return jsonify(frame=base64.b64encode(frame).decode("ascii"))
-        except (OSError, ValueError):
+            return first_references.capture(name, frame)
+        except (OSError, ValueError, KeyError):
             abort(503, "Check timed out or returned invalid data. Verify the configured services.")

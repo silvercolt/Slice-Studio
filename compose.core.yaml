@@ -1,0 +1,22 @@
+# Apply after compose.yaml and compose.fleet.yaml on a prepared installation.
+x-core: &core
+  STUDIO_MANAGED_CALIBRATION: "1"
+  STUDIO_PRINTER_HOSTNAME: "${STUDIO_PRINTER_HOSTNAME:?Provide the expected Moonraker hostname}"
+  MOONRAKER_URL: "${MOONRAKER_URL:?Provide the printer origin}"
+  CAMERA_BASE: "${CAMERA_BASE:?Provide the camera origin}"
+
+services:
+  broker:
+    environment:
+      <<: *core
+      STUDIO_EXECUTION: "/var/opt/slice-execution/${STUDIO_PRINTER_ID:?Select a printer}"
+      BROKER_WORK: "${STUDIO_WORK:?Provide the private per-printer work directory}"
+  lan:
+    environment:
+      <<: *core
+      STUDIO_STAGING: "${STUDIO_STAGING:?Provide the private per-printer staging directory}"
+    volumes:
+      - type: bind
+        source: /var/opt/slice-execution/${STUDIO_PRINTER_ID}/pair
+        target: /app/pair
+        bind: {create_host_path: false}
