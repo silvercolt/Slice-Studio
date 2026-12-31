@@ -4,6 +4,7 @@
 !VERSION
 !advisor_bundle.py
 !component_install.py
+!dashboard/identity.py
 !dashboard/components.py
 !broker_client.py
 !execution.py

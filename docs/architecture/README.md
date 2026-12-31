@@ -17,9 +17,13 @@ The current architecture uses one dashboard worker and local files. 1.1 adds an 
 
 Repository automation uses a portable Git hook, a Codex skill and the existing CI jobs. A new privileged plugin would duplicate GitHub CLI and the existing printer integrations. Introduce a plugin only after a separate boundary and authorization review.
 
+## 1.5.0 planning
+
+Review the [proposed release plan](release-1.5.md) for printer profiles, concurrent monitoring, safe targeting and recovery. ADR-005 and ADR-012 govern delivery.
+
 ## 1.4 implementation order
 
-The accepted design extends ADR-007. The 1.3 operator signature remains local approval. The following are planned safeguards.
+The accepted design extends ADR-007. The 1.3 operator signature remains local approval. These safeguards merged in PRs #54–#59. Publication is separate.
 
 1. **R41 · [#40](https://github.com/silvercolt/Slice-Studio/issues/40)** establishes a tested recovery point before any change to trust or storage. Include operator-managed key recovery separately from runtime backups.
 2. **H41 · [#49](https://github.com/silvercolt/Slice-Studio/issues/49)** defines the verified inventory and trust artifacts that must stay outside writable state.

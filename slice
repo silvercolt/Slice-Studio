@@ -12,6 +12,7 @@ import uuid
 from pathlib import Path
 
 import slicer_runtime
+from dashboard import identity
 
 root = Path(__file__).resolve().parent
 stage = Path("/var/opt/qidi-mcp/staging")
@@ -114,6 +115,8 @@ if args.stage:
     if not re.fullmatch("[0-9a-f]{32}", args.stage):
         abort("Invalid job ID")
     job = root / "jobs" / args.stage
+    if not identity.owns(job, identity.printer_id(root)):
+        abort("Printer ownership mismatch.")
     report = json.loads((job / "report.json").read_text())
     raw = verify(job / "output.gcode", report.get("spool"))
     if digest(raw) != report["sha256"]:
@@ -164,6 +167,7 @@ if shutil.disk_usage(root).free < 1200 * 1024 * 1024:
 jid = uuid.uuid4().hex
 job = root / "jobs" / jid
 job.mkdir()
+identity.create(job / "printer.json", identity.printer_id(root))
 print("Job", job, flush=True)
 shutil.copyfile(src, job / "input.stl")
 profiles = box.prepare(root, job, spool)
