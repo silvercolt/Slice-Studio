@@ -13,6 +13,7 @@ Alert Center <span id="badge78">0</span><svg class="arrow78" aria-hidden="true" 
 </div></div></div>
 <header><div class="wrap bar"><strong class="brand"><svg width="34" height="34" viewBox="0 0 36 36" fill="#ff6032"><path d="M18 1 35 10 18 19 1 10Z M1 15 18 24 35 15V20L18 29 1 20Z M1 24 18 33 35 24V27L18 36 1 27Z"/></svg>Slice Studio</strong>
 <nav><button data-tab="studio" class="active">Workspace</button><button data-tab="library">Filaments</button><button data-tab="history">Jobs</button><button data-tab="monitor">Monitor</button></nav><button id="healthButton" class="host" aria-describedby="healthLabel" aria-label="System health"><i></i><span id="healthLabel">Checking</span></button>
+<select id="printerSwitch" hidden aria-label="Select printer"></select>
 <details id="preferences">
 <summary aria-label="Settings menu" title="Settings menu"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round">
 <path d="M19.75 10.02 22.35 10.22 22.35 13.78 19.75 13.98 18.88 16.08 20.57 18.06 18.06 20.57 16.08 18.88 13.98 19.75 13.78 22.35 10.22 22.35 10.02 19.75 7.92 18.88 5.94 20.57 3.43 18.06 5.12 16.08 4.25 13.98 1.65 13.78 1.65 10.22 4.25 10.02 5.12 7.92 3.43 5.94 5.94 3.43 7.92 5.12 10.02 4.25 10.22 1.65 13.78 1.65 13.98 4.25 16.08 5.12 18.06 3.43 20.57 5.94 18.88 7.92Z"/><circle cx="12" cy="12" r="3.4"/></svg></summary>
@@ -57,6 +58,7 @@ cat VERSION</pre></div>
   <p>Rotate the twist cup in Workspace and check Filaments. Ctrl+C stops the demo. Data stays in this checkout. No printer, Docker socket, connector or detector is attached.</p>
  </div>
  <div data-guide="Configure the private host" data-path="printer">
+  <div data-printer-settings></div>
   <p>Supply a verified QIDI Studio 2.7.2.73 Linux AppImage at build/studio.AppImage. For a new installation, prepare private storage.</p>
   <pre>cp -n .env.example .env
 sudo install -d -m 0700 -o "$(id -u)" -g "$(id -g)" /var/opt/qidi-mcp/staging</pre>
@@ -134,6 +136,7 @@ docker ps --filter name=qidi-mcp</pre>
 <div class="row"><h1 id="preferencesTitle" tabindex="-1">Settings</h1><button type="button" id="closeSettings" class="outline">← Back</button></div>
 <div class="settingsGrid">
 <div class="settingsPanels">
+<div class="panel" data-printer-settings></div>
 <div class="panel" data-hardware></div>
 <div class="panel"><h2>General</h2>
 <p>Shared by everyone using this installation. These preferences do not change the printer.</p>

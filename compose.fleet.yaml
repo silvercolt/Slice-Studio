@@ -1,0 +1,17 @@
+# Opt-in fleet bindings supplied at initial provisioning. Each project owns one row.
+services:
+  lan:
+    environment:
+      STUDIO_PRINTER_ID: "${STUDIO_PRINTER_ID:?Select a printer}"
+      STUDIO_BINDING_REVISION: "${STUDIO_BINDING_REVISION:?Set a binding revision}"
+      STUDIO_FLEET: /run/fleet.json
+      STUDIO_FLEET_STATUS: /run/studio-fleet
+    volumes:
+      - "${STUDIO_FLEET_FILE:?Provide verified inventory}:/run/fleet.json:ro"
+      - "${STUDIO_FLEET_STATUS_ROOT:?Provide private status exchange}:/run/studio-fleet:ro"
+      - "${STUDIO_FLEET_STATUS_ROOT}/${STUDIO_PRINTER_ID}:/run/studio-fleet/${STUDIO_PRINTER_ID}"
+  broker:
+    environment:
+      STUDIO_FLEET: "1"
+    volumes:
+      - "${STUDIO_FLEET_STATUS_ROOT}/${STUDIO_PRINTER_ID}:/run/registration:ro"

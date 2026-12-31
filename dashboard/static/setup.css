@@ -67,3 +67,9 @@
 .componentItem small{display:block;line-height:1.5}
 .componentItem [data-active=true]{color:var(--accent,currentColor)}
 .componentItem button{margin-top:12px}
+
+#printerSwitch {max-width: min(12rem,24vw);text-overflow:ellipsis}
+[data-printer-settings] {overflow-wrap:anywhere}
+[data-printer-settings] img {max-width:100%;border-radius:.5rem}
+[data-printer-settings] label {display:block;margin:.7rem 0}
+[data-printer-settings] input[type="text"] {width:100%}
