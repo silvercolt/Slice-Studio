@@ -10,6 +10,7 @@ sys.path.insert(0, str(HERE.parent))
 from collections import deque
 
 import app as studio
+import target_guard
 from flask import Response, abort, request
 from werkzeug.security import check_password_hash
 from werkzeug.wrappers import Request
@@ -95,6 +96,7 @@ def application(environ, start_response):
 
 
 # A single worker polls even when no browser is connected.
+target_guard.install(studio.app, studio.ROOT)
 studio.v6monitor.start()
 if os.environ.get("STUDIO_VISION") == "1":
     studio.vision.start()

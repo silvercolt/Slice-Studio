@@ -74,6 +74,8 @@
 !dashboard/v63/rich.py
 !dashboard/v65/runs.py
 !dashboard/v66/review66.py
+!target_scope.py
+!dashboard/target_guard.py
 !dashboard/v6monitor.py
 !examples/slots/1.json
 !examples/slots/2.json

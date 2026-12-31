@@ -16,6 +16,8 @@ COPY dashboard/v62/bridge.py dashboard/v62/local.py dashboard/v62/
 COPY dashboard/v63/rich.py dashboard/v63/
 COPY dashboard/v65/runs.py dashboard/v65/
 COPY dashboard/v66/review66.py dashboard/v66/
+COPY target_scope.py ./
+COPY dashboard/target_guard.py dashboard/
 COPY examples/slots/1.json examples/slots/2.json examples/slots/3.json examples/slots/4.json examples/slots/
 RUN python initialize.py && mkdir -m 0700 dashboard/v63/events dashboard/v61/outbox dashboard/v61/devices && chown -R 65534:65534 jobs slots profiles bases library smoke dashboard/v63/events dashboard/v61/outbox dashboard/v61/devices dashboard/monitor dashboard/static/twist.stl dashboard/static/experience85.json dashboard/v61/manual-only dashboard/v61/.initialized
 USER 65534:65534

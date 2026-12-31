@@ -1,6 +1,7 @@
 """Private Unix transport for managed Compose. Native hosts retain their local launcher."""
 
 import os
+import target_scope
 import select
 import socket
 import sys
@@ -15,6 +16,8 @@ def managed():
 
 def command(operation, native, job=None):
     if not managed():
+        if target_scope.printer():
+            raise ValueError("A named printer requires its own broker")
         return native
     args = [sys.executable, str(Path(__file__).resolve()), operation]
     if job is not None:
@@ -45,7 +48,9 @@ def connect(args, source, sink):
     action = args[0]
     with socket.socket(socket.AF_UNIX) as channel:
         channel.connect(ENDPOINT)
-        channel.sendall((" ".join(args) + "\n").encode())
+        binding = target_scope.binding()
+        fields = [binding, *args] if binding else args
+        channel.sendall((" ".join(fields) + "\n").encode())
         if action in ("detector", "advisor"):
             relay(channel, source, sink)
             return

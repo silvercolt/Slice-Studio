@@ -27,6 +27,13 @@ def index():
         return {}
 
 
+def binding():
+    printer = os.environ.get("STUDIO_PRINTER_ID")
+    if not printer:
+        return None
+    return [printer, os.environ["STUDIO_BINDING_REVISION"]]
+
+
 def record(name):
     if not CLEAN.fullmatch(name):
         return None
@@ -43,6 +50,8 @@ def record(name):
         or not re.fullmatch("[a-f0-9]{64}", x.get("sha256", ""))
     ):
         raise ValueError("Invalid print metadata")
+    if x.get("binding") != binding():
+        return None
     if name.startswith("MC89-") or "tools89" in x:
         if not name.startswith(guard89.prefix(x.get("tools89"), x["sha256"])):
             raise ValueError("Changed multicolor registration.")
@@ -56,16 +65,18 @@ def record(name):
 
 def lookup(name):
     name = name.removeprefix(".cache/")
-    m = OLD.fullmatch(name)
+    m = None if binding() else OLD.fullmatch(name)
     if m:
         return m[2]
     row = record(name)
-    return row["identity"] if row else name
+    if row:
+        return row["identity"]
+    return "" if binding() else name
 
 
 def details(name):
     name = name.removeprefix(".cache/")
-    m = OLD.fullmatch(name)
+    m = None if binding() else OLD.fullmatch(name)
     row = None if m else record(name)
     if not row and not m:
         return None
@@ -92,6 +103,8 @@ def info(name):
 
 def confirm(name, digest):
     x = record(name)
+    if binding() and not x:
+        raise ValueError("Restage for the selected printer.")
     if x and x["sha256"] != digest:
         raise ValueError("Print metadata mismatch. Review the staged file.")
 
@@ -133,6 +146,8 @@ def publish(identity, raw, title, occupied, tools89=None):
             sha256=digest,
             created=int(time.time()),
         )
+        if binding():
+            db[name]["binding"] = binding()
         if tools89 is not None:
             db[name]["tools89"] = tools89
 

@@ -16,6 +16,7 @@ import broker_workers
 import component_catalog
 import component_install
 import execution
+import target_scope
 from broker_client import ENDPOINT
 
 WORK = Path(os.environ.get("BROKER_WORK", "/work"))
@@ -23,6 +24,7 @@ JOBS = Path("/jobs")
 TRUST = Path("/trusted")
 OPERATIONS = {
     "components",
+    "calibration",
     "install-vision",
     "install-advisor",
     "connector",
@@ -41,6 +43,10 @@ INSTALLER = component_install.Installer(WORK, LIFECYCLE)
 
 def parse(line):
     fields = line.decode("ascii").strip().split(" ")
+    binding = target_scope.binding()
+    if binding and fields != ["status"]:
+        if fields.pop(0) != binding or not fields:
+            raise ValueError("Unmatched broker binding")
     action = fields[0]
     count = 2 if action in {"slice", "assembly"} else 1
     if action not in OPERATIONS or len(fields) != count or not line.endswith(b"\n"):
@@ -49,21 +55,28 @@ def parse(line):
 
 
 def connector(images):
+    target_scope.require_enabled()
+    template = "{{.Id}} {{.Image}} {{.State.Running}}"
+    if target_scope.printer():
+        template += "\n{{json .Config.Env}}\n{{json .Mounts}}"
     result = subprocess.run(
         [
             "docker",
             "container",
             "inspect",
             "--format",
-            "{{.Id}} {{.Image}} {{.State.Running}}",
-            "qidi-mcp",
+            template,
+            target_scope.connector_name(),
         ],
         capture_output=True,
         text=True,
         check=True,
         timeout=3,
     )
-    identifier, image, running = result.stdout.split()
+    identity, _, details = result.stdout.partition("\n")
+    if target_scope.printer():
+        target_scope.check_connector(details)
+    identifier, image, running = identity.split()
     if (
         not re.fullmatch("[0-9a-f]{64}", identifier)
         or image != images["connector"]
@@ -98,6 +111,8 @@ def bridge(images, raw):
         raise ValueError("Invalid bridge operation")
     if data["op"] in {"list", "plate", "paused", "review"}:
         return execute_bridge(images, raw)
+    if target_scope.printer() and data.get("source") != "dashboard":
+        raise ValueError("Use the selected printer dashboard for approval")
     with exclusive():
         return execute_bridge(images, raw)
 
@@ -112,10 +127,45 @@ def execute_bridge(images, raw):
     ).stdout
 
 
+def connector_status(images):
+    identifier = connector(images)
+    if target_scope.managed_calibration():
+        result = subprocess.run(
+            ["docker", "exec", identifier, "python", "/app/managed.py", "ready"],
+            capture_output=True,
+            check=False,
+            timeout=3,
+        )
+        if result.returncode == 1 and result.stdout.strip() == b"waiting":
+            return b"waiting"
+        if result.returncode or result.stdout.strip() != b"true":
+            raise ValueError("No calibration evidence")
+    return b"true"
+
+
 def one_shot(action, arg, images, source):
+    if action == "calibration":
+        if not target_scope.printer():
+            raise ValueError("Named printer required")
+        identifier = connector(images)
+        result = subprocess.run(
+            [
+                "docker",
+                "exec",
+                identifier,
+                "python",
+                "-c",
+                "from server import reference74; print(reference74()[0])",
+            ],
+            capture_output=True,
+            check=True,
+            timeout=8,
+        )
+        if not re.fullmatch(rb"[a-f0-9]{64}", result.stdout.strip()):
+            raise ValueError("Invalid calibration")
+        return identifier.encode() + result.stdout.strip()
     if action == "connector":
-        connector(images)
-        return b"true"
+        return connector_status(images)
     if action == "slicer":
         return subprocess.run(
             ["docker", "image", "inspect", "--format", "{{.Id}}", images["slicer"]],
@@ -131,6 +181,8 @@ def one_shot(action, arg, images, source):
                 break
             raw.extend(chunk)
         return bridge(images, bytes(raw))
+    if action in {"slice", "assembly", "install-vision", "install-advisor"}:
+        target_scope.require_enabled()
     if action in {"components", "install-vision", "install-advisor"}:
         if action.startswith("install-"):
             if Path(ENDPOINT).with_name("maintenance").exists():
@@ -165,7 +217,7 @@ class Handler(socketserver.BaseRequestHandler):
         try:
             self.request.settimeout(10)
             with self.request.makefile("rb", buffering=0) as source:
-                action, arg = parse(source.readline(96))
+                action, arg = parse(source.readline(164))
                 execution.check()
                 images = component_catalog.verified(TRUST)
                 logging.info("requested %s", action)

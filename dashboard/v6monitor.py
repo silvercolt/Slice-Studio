@@ -5,6 +5,7 @@ import eta68
 
 import studio_config as config
 import tracking67 as tracking
+import target_scope
 
 """Read-only monitoring for the QIDI Plus4. No printer commands."""
 import fcntl
@@ -276,7 +277,10 @@ def history_job_id(jobs, filename):
         or j.get("filename") != filename
     ):
         return None
-    return hashlib.sha256(json.dumps([j["job_id"], j["start_time"], filename]).encode()).hexdigest()
+    fields = [j["job_id"], j["start_time"], filename]
+    if target_scope.printer():
+        fields.append(target_scope.binding())
+    return hashlib.sha256(json.dumps(fields).encode()).hexdigest()
 
 
 def switch90(name, size, pos, meta):
