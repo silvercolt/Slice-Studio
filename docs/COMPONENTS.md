@@ -12,6 +12,8 @@ For offline recovery keep the signed inventory and bundle, independently trusted
 
 ## Approve the installation
 
+Complete the [dedicated execution setup](EXECUTION.md) first. Back up worker models from STUDIO_WORK separately if outside the manager directory.
+
 Use a trusted release checkout on a private Linux Docker host. Complete the [printer preparation](SETUP.md) first. Stop while idle for a migration. Keep the previous images and back up private state. Review the source and local image IDs before granting trust. Verify published image digests against release assets. The operator is responsible for the private slicer and any local images.
 
 From the checkout, use the same mode for all commands. Omit `hub` for a source build.

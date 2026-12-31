@@ -27,18 +27,27 @@ services:
     <<: *dashboard
     profiles: [printer]
     working_dir: /opt/slice-studio
-    group_add: ["${SOCKET_GID:-65534}"]
+    group_add: ["${STUDIO_ENGINE_GID:-65534}"]
     environment:
       STUDIO_VISION: ${STUDIO_VISION:-0}
       MOONRAKER_URL: ${MOONRAKER_URL:-http://127.0.0.1:7125}
-      BROKER_WORK: "${STUDIO_MANAGER:-${STUDIO_ROOT}.manager}/work"
+      DOCKER_HOST: unix:///run/studio-engine.sock
+      STUDIO_ENGINE_ID: "${STUDIO_ENGINE_ID:-}"
+      STUDIO_ENGINE_GID: "${STUDIO_ENGINE_GID:-}"
+      BROKER_WORK: "${STUDIO_WORK:-/var/opt/slice-execution/work}"
     volumes:
-      - /var/run/docker.sock:/var/run/docker.sock
+      - type: bind
+        source: "${STUDIO_ENGINE_SOCKET:-/nonexistent/slice-engine.sock}"
+        target: /run/studio-engine.sock
+        bind: {create_host_path: false}
       - "${STUDIO_ROOT}/jobs:/jobs"
       - /var/opt/slice-studio/engine:/var/opt/slice-studio/engine:ro
       - "${STUDIO_MANAGER:-${STUDIO_ROOT}.manager}/trusted:/trusted:ro"
       - "${STUDIO_MANAGER:-${STUDIO_ROOT}.manager}/ipc:/run/slice-broker"
-      - "${STUDIO_MANAGER:-${STUDIO_ROOT}.manager}/work:${STUDIO_MANAGER:-${STUDIO_ROOT}.manager}/work"
+      - type: bind
+        source: "${STUDIO_WORK:-/var/opt/slice-execution/work}"
+        target: "${STUDIO_WORK:-/var/opt/slice-execution/work}"
+        bind: {create_host_path: false}
     command: ["python", "broker_server.py"]
     healthcheck:
       test: ["CMD", "python", "broker_client.py", "status"]
@@ -108,30 +117,12 @@ services:
       - studio_lan:application
 
   connector:
-    profiles: [printer]
-    container_name: qidi-mcp
+    profiles: [images]
     image: ${STUDIO_CONNECTOR_IMAGE:-slice-studio-connector:local}
+    entrypoint: ["/bin/false"]
     build:
       context: .
       dockerfile: connector/Dockerfile
-    user: "${STUDIO_UID}:${STUDIO_GID}"
-    read_only: true
-    cap_drop: [ALL]
-    security_opt: [no-new-privileges:true]
-    tmpfs:
-      - /tmp:rw,nosuid,nodev
-      - /run/slice-studio:rw,nosuid,nodev,uid=${STUDIO_UID},gid=${STUDIO_GID},mode=0700
-    env_file:
-      - path: connector/calibration/checksums.env
-        required: false
-    environment:
-      MOONRAKER_URL: ${MOONRAKER_URL:-http://127.0.0.1:7125}
-      CAMERA_BASE: ${CAMERA_BASE:-http://127.0.0.1:10088}
-    volumes:
-      - /var/opt/qidi-mcp/staging:/staging:ro
-      - ./connector/calibration/empty.jpg:/app/empty.jpg:ro
-      - ./connector/calibration/chain.rgb:/app/chain.rgb:ro
-      - ./connector/plate74:/app/plate74
 
   vision:
     profiles: [images]

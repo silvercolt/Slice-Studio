@@ -23,6 +23,7 @@ def approved(tmp_path, monkeypatch):
     keys.mkdir()
     trust.mkdir()
     monkeypatch.setattr(server, "TRUST", trust)
+    monkeypatch.setattr(server.execution, "check", lambda: None)
     ids = ["sha256:" + str(i) * 64 for i in range(4)]
     catalog.approve(ids, keys, trust)
     return catalog.verified(trust)
