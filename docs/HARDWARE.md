@@ -1,6 +1,6 @@
 # Printer hardware
 
-Use **Setup Wizard → Start and verify** or **Settings → Printer hardware** on the printer's dashboard. Match all three values to the installed hardware and save. The list combines compatible values so changing the nozzle cannot silently select an unsupported filament or plate. Selecting a profile changes slicing preferences only. It never changes the machine.
+Use **Setup Wizard → Check materials and camera** on managed Core or **Settings → Printer hardware** on the printer's dashboard. Match all three values to the installed hardware and save. The list combines compatible values so changing the nozzle cannot silently select an unsupported filament or plate. Selecting a profile changes slicing preferences only. It never changes the machine.
 
 The existing Plus4 configuration defaults to a 0.4 mm nozzle, 1.75 mm filament and textured PEI. The selector discovers additional plate choices when installed machine presets explicitly advertise them in `supported_bed_types` and the filament preset supplies usable first and subsequent layer temperatures. A different feed path requires separate verification. Do not infer compatibility from the extrusion diameter alone.
 

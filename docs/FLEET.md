@@ -55,14 +55,9 @@ The broker verifies its dedicated engine and signed catalog before starting the 
 
 ## Complete setup in the browser
 
-1. Sign in over HTTPS. Open **Gear → Setup Wizard** and choose printer-only operation or monitoring.
-2. Match the name and ID. Choose **Test printer and camera**, inspect the returned image, select **Enable this printer**, confirm the physical match and choose **Add printer**.
-3. Match the [nozzle, filament diameter and plate](HARDWARE.md) to the installed hardware. Save changes and review the assigned spools. Unsupported preset combinations cannot be selected.
-4. With the machine idle and empty, verify the hostname, capture the two required live views, inspect both, and choose **Install first references**. Never move the machine from the wizard. An existing reference set cannot be replaced by setup.
-5. If desired, install Detect Agent from the approved catalog. The local model advisor is optional and requires a separately approved engine and model. Check readiness and finish. Readiness never substitutes for inspecting the bed.
-6. Use **Settings** for the same printer and hardware controls. To switch, choose a printer from the header. The destination opens at its own authenticated origin. Recheck the target and review the job there. Save a disabled configuration while idle to block operations without deleting history.
+Follow the [three-screen wizard](WIZARD.md) to confirm the printer, check materials and camera, then verify readiness. Use Settings for the same checks and repair actions. The optional monitoring path preserves existing protection. No host commands are needed for onboarding a prepared destination.
 
-No shell command is required for those steps on a prepared Core installation. Adding an unprovisioned host, altering trusted endpoints, replacing a camera or granting new image trust remains an administrator operation. Increment the binding revision for an endpoint change and reverify before use. Never carry over old approvals. The manual path and existing single-printer installations remain available.
+To switch, choose another approved printer in the header and sign in at its own origin. Recheck the target before any review. Disable a registration while idle to block operations without deleting history.
 
 ## Chat and monitoring
 

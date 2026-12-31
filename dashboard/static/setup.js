@@ -1,93 +1,13 @@
+import {configureCore} from './core-guide.js'
 import {installCalibration} from './calibration.js'
 const dialog = document.querySelector('#setupGuide')
 const find = selector => dialog.querySelector(selector)
 const steps = [...dialog.querySelectorAll('[data-guide]')]
 const commands = [...dialog.querySelectorAll('pre')].map(block => [block, block.textContent])
 let position = 0
+let core
 
-
-// Reuse the registration, hardware, and component controls from Settings.
-// Keep the persisted wizard indices unchanged across the two installation paths.
-const panel = document.getElementById('componentPanel')
-const home = panel.parentElement
-const afterPanel = panel.nextSibling
-let core = false
-let verifyReady
-
-function paragraph(text) {
-  const copy = document.createElement('p')
-  copy.textContent = text
-  return copy
-}
-
-function configureCore(data, api) {
-  core = true
-  dialog.classList.add('managedCore')
-  const printer = data.printers.find(item => item.id === data.current)
-  const [choice, identity, , registration, hardware, calibration, options, review] = steps
-  choice.dataset.guide = 'Set up this printer'
-  choice.querySelector('p').textContent = 'Studio Core is running. Choose monitoring options for this printer. You can return through Settings.'
-  choice.querySelector('[value=demo]').closest('label').hidden = true
-  choice.querySelector('fieldset:last-of-type').hidden = true
-  choice.lastElementChild.hidden = true
-  identity.dataset.guide = 'Confirm the intended printer'
-  identity.replaceChildren(paragraph(printer.label + ' · ' + printer.hostname), paragraph('Match this name to the physical printer. If it is different, close setup and select the correct printer first.'))
-  registration.dataset.guide = 'Register and enable'
-  registration.replaceChildren(paragraph('Test the connection. Verify the image in person, enable this printer and save it.'), find('[data-printer-settings]'))
-  hardware.dataset.guide = 'Match the installed hardware'
-  hardware.replaceChildren(paragraph('Match the nozzle, filament and plate to the machine. Save changes before slicing.'), find('[data-hardware]'))
-  find('#expectedPrinter').defaultValue = printer.hostname
-  calibration.querySelector('#frameReview p').textContent = 'Check the registered printer. Capture both views from its live camera only.'
-  options.dataset.guide = 'Add optional monitoring'
-  options.replaceChildren(paragraph('Install Detect Agent first. Local AI review is optional. Wait for installation to complete or return later through Settings.'))
-  review.dataset.guide = 'Check readiness'
-  const result = paragraph('')
-  result.id = 'coreResult'
-  result.setAttribute('role','status')
-  review.replaceChildren(result, find('#fleetGuide'), paragraph('Confirm the correct live camera, plate and filament in Monitor. Finishing setup does not approve a print.'))
-  verifyReady = async () => {
-    result.textContent = 'Checking registration, hardware and services…'
-    const ready = await readiness(api)
-    result.textContent = ready || 'Registration, hardware and services are ready.'
-    return !ready
-  }
-}
-
-async function readiness(api) {
-  try {
-    const [fleet, health, hardware] = await Promise.all([api('fleet'), api('health'), api('hardware')])
-    const printer = fleet.printers.find(p => p.id === fleet.current)
-    if (!printer?.enabled) return 'Go back to Register and enable. Verify and save this printer.'
-    if (!hardware.options.some(p => p.profile === hardware.profile && p.digest === hardware.digest)) {
-      return 'Review the installed hardware and save a compatible profile.'
-    }
-    if (health.ready !== true) return 'Not ready yet. Check System health in Settings and verify initial calibration. Choose Finish to check again.'
-    if (find('[value=vision]').checked && health.detector === 'Disabled') return 'Detect Agent is disabled. Go back to install it or choose the printer-only path.'
-    return ''
-  } catch {
-    return 'Readiness unavailable. Check the connection and choose Finish to retry.'
-  }
-}
-
-function activateCore() {
-  const active = steps.find(step => !step.hidden)
-  if (active === steps[6]) {
-    active.append(panel)
-    document.getElementById('refreshComponents').click()
-  }
-  if (active === steps[5]) {
-    const name = find('#expectedPrinter')
-    if (!name.value) name.value = name.defaultValue
-  }
-  if (active === steps[7]) void verifyReady()
-}
-
-function printerPath() {
-  if (core && find('[value=demo]').checked) find('[value=lan]').checked = true
-}
-
-function render() {
-  printerPath()
+function manualScreens() {
   const target = find('[name=target]:checked').value
   const images = find('[name=images]:checked').value
   const paths = new Set([target, images])
@@ -96,11 +16,16 @@ function render() {
     item.hidden = !paths.has(item.dataset.path)
   }
   const route = steps.filter(step => !step.dataset.path || paths.has(step.dataset.path))
-  const active = route[position]
-  for (const step of steps) step.hidden = step !== active
   for (const [block, original] of commands) {
     block.textContent = images === 'hub' ? original.replaceAll('bash studio ', 'bash studio hub ') : original
   }
+  return route
+}
+
+function render() {
+  const route = core ? core.screens : manualScreens()
+  const active = route[position]
+  for (const step of core ? route : steps) step.hidden = step !== active
   find('#guideProgress').max = route.length
   find('#guideProgress').value = position + 1
   find('#guidePosition').textContent = 'Step ' + (position + 1) + ' of ' + route.length
@@ -128,9 +53,9 @@ const next = find('#guideNext')
 let saved
 let pending = false
 
-function restore(data) {
+function restore(data, step = data.step) {
   saved = data
-  position = data.state === 'finished' ? 0 : data.step
+  position = data.state === 'finished' ? 0 : step
   for (const option of dialog.querySelectorAll('input[type=radio]')) {
     option.checked = option.value === data[option.name]
   }
@@ -142,6 +67,7 @@ function restore(data) {
 function openWizard() {
   closeMenu()
   dialog.showModal()
+  if (!saved) return
   render()
   focusStep()
 }
@@ -149,7 +75,7 @@ function openWizard() {
 function focusStep() {
   find('#guideHeading').focus()
   dialog.scrollTop = 0
-  if (core) activateCore()
+  core?.activate(position)
 }
 
 function controls(busy) {
@@ -165,39 +91,63 @@ export function installGuide(api, download, inventory) {
   const discard = installCalibration(api, download)
   dialog.addEventListener('close', () => {
     discard()
-    if (dialog.contains(panel)) home.insertBefore(panel, afterPanel)
+    core?.close()
+    if (core && position === 2) position = 1
   })
   async function load() {
     controls(true)
+    for (const step of steps) step.hidden = true
     try {
       const data = await inventory
-      if (data?.core) configureCore(data, api)
-      restore(await api('setup'))
+      if (!data) throw Error('Inventory unavailable')
+      const progress = await api('setup')
+      if (data.core) {
+        core = configureCore(data, api, step => {
+          position = step
+          openWizard()
+        })
+        const printer = data.printers.find(row => row.id === data.current)
+        const resume = progress.state === 'active' && progress.step >= 3 && printer.enabled
+        restore(progress, resume ? 1 : 0)
+        if (progress.state === 'new' && !location.search) openWizard()
+      } else restore(progress)
     } catch {
-      message.textContent = 'Progress unavailable. Reload the page to retry. You can still review the guide.'
+      message.textContent = 'Check System health and reload to retry.'
+      find('#guideHeading').textContent = 'Setup unavailable'
+      for (const step of steps) step.hidden = true
+      for (const id of ['guideProgress','guideReset','guideNext','guideBack']) find('#'+id).hidden = true
     } finally {
       controls(false)
     }
   }
 
-  async function move(step, state = 'active') {
-    if (pending) return
-    printerPath()
-    const choice = {
+  // Keep legacy route indices so a previous compatible release can still resume.
+  function update(step, state) {
+    if (core) {
+      const target = saved.target === 'vision' ? 'vision' : 'lan'
+      const index = [2,4,target === 'vision' ? 6 : 5][step]
+      return {target,images:saved.images,step:index,state,revision:saved.revision}
+    }
+    return {
       target: find('[name=target]:checked').value,
       images: find('[name=images]:checked').value,
       step, state, revision: saved?.revision
     }
+  }
+
+  async function move(step, state = 'active') {
+    if (pending) return
     controls(true)
     try {
-      if (core && state === 'finished' && !await verifyReady()) return
-      if (saved) {
-        restore(await api('setup', choice))
-        message.textContent = 'Saved on this installation'
-      } else {
-        position = step
-        render()
+      if (core && state !== 'skipped' && (step > position || state === 'finished')) {
+        const problem = await core.validate(position)
+        if (problem) {
+          message.textContent = problem
+          return
+        }
       }
+      restore(await api('setup', update(step,state)), step)
+      message.textContent = 'Saved on this installation'
       discard()
       if (state === 'finished') dialog.close()
       if (state === 'active') focusStep()
@@ -213,7 +163,7 @@ export function installGuide(api, download, inventory) {
   document.querySelector('#openGuide').onclick = openWizard
   document.querySelector('#resumeGuide').onclick = openWizard
   document.querySelector('#skipGuide').onclick = () => move(position, 'skipped')
-  dialog.onchange = event => { if (event.target.type === 'radio') render() }
+  dialog.onchange = event => { if (!core && event.target.type === 'radio') render() }
   find('#guideClose').onclick = () => dialog.close()
   next.onclick = () => {
     if (position + 1 === find('#guideProgress').max) return move(position, 'finished')

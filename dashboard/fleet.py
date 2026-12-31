@@ -6,7 +6,7 @@ import requests
 import tempfile
 from pathlib import Path
 from threading import Lock
-from dashboard.inventory import label, load, member as member, origin
+from dashboard.inventory import label, load, origin
 
 from flask import abort, request
 import component_install
