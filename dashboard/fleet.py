@@ -130,6 +130,14 @@ def local(data):
 def save(root, body):
     data = registry(root)
     current = local(data)
+    if not isinstance(body, dict) or set(body) != {
+        "label",
+        "id",
+        "version",
+        "enabled",
+        "confirmed",
+    }:
+        abort(400, "Supply the expected registration fields.")
     if not data["managed"] or current.get("unavailable") or body["id"] != current["id"]:
         abort(409, "Open the correct printer first.")
     if type(body["version"]) is not int or body["version"] != current["version"]:

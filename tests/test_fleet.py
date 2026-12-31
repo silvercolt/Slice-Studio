@@ -79,3 +79,29 @@ def test_inventory(installation, monkeypatch):
         fleet.member(dict(rows[0], revision=-1))
     monkeypatch.delenv("STUDIO_FLEET")
     assert fleet.registry(root)["managed"] is False
+
+
+def test_disabled_gate(installation, monkeypatch):
+    from flask import Flask
+    from werkzeug.exceptions import BadRequest
+
+    root, _, _ = installation
+    demo = Flask(__name__)
+    fleet.install(demo, root)
+
+    @demo.post("/api/stage")
+    def stage():
+        return "fixture"
+
+    client = demo.test_client()
+    assert client.post("/api/stage").status_code == 409
+    assert client.get("/api/fleet").json["current"] == A
+    assert client.post("/api/fleet", json={"extra": True}).status_code == 400
+    update = dict(id=A, version=0, confirmed=True, label="Main", enabled=True)
+    assert client.post("/api/fleet", json=update).status_code == 200
+    assert client.post("/api/stage").status_code == 200
+    with demo.test_request_context(), pytest.raises(BadRequest):
+        fleet.save(root, dict(update, version=1, confirmed=False))
+    monkeypatch.setenv("STUDIO_BINDING_REVISION", "3")
+    assert client.post("/api/stage").status_code == 409
+    assert client.get("/api/fleet").status_code == 409

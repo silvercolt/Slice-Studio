@@ -4,6 +4,7 @@ from contextlib import contextmanager
 import fcntl
 import hashlib
 import json
+import math
 import os
 from pathlib import Path
 import re
@@ -207,7 +208,12 @@ def selection(root, update):
             raise RuntimeError("Hardware changed elsewhere. Reload first.")
         if update["digest"] == data["digest"] and update["profile"] == data["profile"]:
             return dict(data, options=list(options.values()))
-        data = dict(update, schema=1, revision=data["revision"] + 1)
+        data = dict(
+            profile=selected["profile"],
+            digest=selected["digest"],
+            schema=1,
+            revision=data["revision"] + 1,
+        )
         path = state(root)
         with tempfile.NamedTemporaryFile(mode="w", dir=path.parent, delete=False) as stream:
             json.dump(data, stream)
@@ -228,7 +234,8 @@ def install(app, root, guard):
             if payload is None:
                 abort(400)
             with exclusive(guard, "Printer busy. Try again when idle."):
-                return store(root(), payload)
+                store(root(), payload)
+                return store(root())
         except BlockingIOError:
             abort(409, "A printer operation is running. Wait before changing hardware.")
         except RuntimeError:
@@ -333,7 +340,9 @@ def configure_multipart(data, item, spools):
             raise ValueError("Use a 60 C bed for the stock multicolor template.")
         return
     n = len(spools)
-    if single(data, "nozzle_diameter") != item["nozzle"] or float(data["layer_height"]) != 0.08:
+    if single(data, "nozzle_diameter") != item["nozzle"] or not math.isclose(
+        float(data["layer_height"]), 0.08, rel_tol=0, abs_tol=1e-9
+    ):
         raise ValueError("The verified multipart template must match nozzle and fine layer height.")
     if [float(v) for v in data["filament_diameter"]] != [item["diameter"]] * n:
         raise ValueError(INVALID)
