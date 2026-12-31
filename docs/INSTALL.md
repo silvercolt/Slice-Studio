@@ -1,6 +1,6 @@
 # Installation guide
 
-For browser-led registration, managed calibration and multiple printers, see [Studio Core](FLEET.md). Check the [hardware matrix](HARDWARE.md) before changing a preset.
+For browser-led registration, managed calibration and multiple printers, use the [Core launcher](CORE.md) after [administrator preparation](FLEET.md). Check the [hardware matrix](HARDWARE.md) before changing a preset.
 
 [← Slice Studio](../README.md)
 

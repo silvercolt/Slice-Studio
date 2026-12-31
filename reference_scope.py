@@ -7,8 +7,8 @@ import re
 from urllib.parse import urlsplit
 
 
-def origin(key):
-    raw = os.environ[key].rstrip("/")
+def origin(key, source=None):
+    raw = (os.environ if source is None else source)[key].rstrip("/")
     value = urlsplit(raw)
     if (
         value.scheme not in ("http", "https")

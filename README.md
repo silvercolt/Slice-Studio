@@ -31,7 +31,7 @@ This downloads the latest published preview. The matching image for this source 
 
 ## Set up a printer
 
-On a [prepared Studio Core installation](docs/FLEET.md), open **Gear → Setup Wizard**. Confirm the printer and camera, select hardware, install first calibration references and choose optional monitoring. Use **Settings** to change those choices later. The header switches between approved printers and Monitor shows their active jobs. Initial host provisioning and new trusted endpoints still require an administrator.
+After the [Core launch and prerequisite checks](docs/CORE.md) on a [prepared installation](docs/FLEET.md), open **Gear → Setup Wizard**. Confirm the printer and camera, select hardware, install first calibration references and choose optional monitoring. Use **Settings** to change those choices later. The header switches between approved printers and Monitor shows their active jobs. Initial host provisioning and new trusted endpoints still require an administrator.
 
 ## Before printing
 
