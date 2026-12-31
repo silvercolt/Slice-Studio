@@ -22,6 +22,41 @@ Alert Center <span id="badge78">0</span><svg class="arrow78" aria-hidden="true" 
 </details>
 </div></header>
 
+<template id="preparedSteps">
+ <section id="corePrinter" data-guide="Confirm printer">
+  <h3 id="coreIdentity"></h3>
+  <label id="coreChoice">Choose another approved printer<select id="coreDestination"></select></label>
+  <p>Match this camera to the printer in front of you. If it differs, stop and check your selection.</p>
+  <img id="coreView" alt="Current view of this printer" hidden>
+  <p id="coreCameraStatus" role="status"></p>
+  <button id="coreTest" type="button" class="outline">Refresh camera</button>
+  <p id="coreConnector"></p>
+  <label><input type="checkbox" id="coreMatch" disabled>I verified this printer and camera in person. Enable this destination.</label>
+ </section>
+ <section id="coreHardware" data-guide="Check materials and camera">
+  <p>Match these presets to the installed hardware. Save changes before continuing.</p>
+  <div id="corePresets"></div>
+  <h3>Assigned spools</h3>
+  <ul id="coreSpools"></ul>
+  <p>To change assignments, close setup and open Filaments. Resume from the gear menu.</p>
+  <p id="coreCalibration" role="status"></p>
+  <button id="coreReload" class="outline">Retry checks</button>
+  <div id="coreFrames"></div>
+  <label><input type="checkbox" id="coreMaterials">I checked the installed hardware, spools and empty plate in person.</label>
+ </section>
+ <section id="coreReview" data-guide="Check readiness">
+  <p id="coreResult" role="status"></p>
+  <div id="coreChecks" class="coreChecks"></div>
+  <div class="guideRow"><button id="coreRetry" class="outline">Retry checks</button><button id="coreFix" class="simple">Fix in Settings</button></div>
+  <details id="coreOptions"><summary>Optional monitoring and chat</summary>
+   <p>Printer-only setup needs no additional installations. Current monitoring stays unchanged.</p>
+   <div id="coreModules"></div>
+   <button id="coreChat" class="outline" hidden>Chat access in Settings</button>
+  </details>
+  <p id="coreScope"></p>
+  <p>Check the camera and loaded filament before each job. Finishing never approves a print.</p>
+ </section>
+</template>
 <dialog id="setupGuide" aria-labelledby="guideHeading">
  <div class="guideRow"><strong>Slice Studio / Setup</strong><button id="guideClose" aria-label="Close setup">✕</button></div>
  <progress id="guideProgress" aria-label="Setup progress"></progress>
@@ -156,13 +191,13 @@ docker ps --filter name=qidi-mcp</pre>
 <div class="row"><button class="primary" id="savePreferences" disabled>Save preferences</button><button class="simple" id="reloadPreferences" disabled>Reload</button></div>
 <p role="status" id="preferenceResult"></p></div>
 <div class="panel" id="componentPanel">
-<div class="row"><h2>Components</h2><button class="simple" id="refreshComponents">Refresh</button></div>
+<div class="row"><h2>Monitoring components</h2><button class="simple" id="refreshComponents">Refresh</button></div>
 <small id="componentResult" role="status"></small>
 <div class="componentItem"><div class="row"><strong>Detect Agent</strong><small id="visionStatus">Checking</small></div>
-<p>Inspect camera frames during active prints using the local CPU model.</p><small id="visionHint"></small>
+<p>Check live frames during prints using local CPU and memory. Requires camera access and a model download. Install with alerts only.</p><small id="visionHint"></small>
 <button class="outline" id="visionInstall" hidden>Install</button></div>
 <div class="componentItem"><div class="row"><strong>Local AI review</strong><small id="advisorStatus">Checking</small></div>
-<p>Explain observations with host-supplied model files. Requires Detect Agent.</p><small id="advisorHint"></small>
+<p>Explain detections using approved local model files. Requires Detect Agent, additional memory and processing time. Advisory only.</p><small id="advisorHint"></small>
 <button class="outline" id="advisorInstall" hidden>Install</button></div>
 </div>
 <div class="panel"><h2>Detection</h2><small id="baseline"></small>
@@ -179,6 +214,11 @@ docker ps --filter name=qidi-mcp</pre>
 <small id="checkedAt"></small>
 <p>Read-only observations. Verify the printer in person before starting a job.</p>
 <p id="fleetHealth" hidden></p>
+<section id="coreStatus" hidden>
+<h3>Printer setup</h3>
+<div id="coreSettings" class="coreChecks" role="status"></div>
+<button id="coreRepair" class="outline">Review setup</button>
+</section>
 <div id="serviceList"></div>
 </div></div></section>
 

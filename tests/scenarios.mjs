@@ -766,48 +766,189 @@ async function fleetOverview({page,go,tab,click,text,routes,state}) {
  assert.equal(await page.locator('#fleetCards article').count(),0)
 }
 
-async function coreGuide({go,page,state,click,text,last}) {
+function prepareCore(state, picture) {
  state.core=true
  state.direct=true
  state.setup.state='new'
+ state.snapshot=picture.toString('base64')
+ state.health.ready=true
+ state.health.advisor='Disabled'
+}
+
+async function coreGuide({go,page,state,click,text,last,picture,submitted}) {
+ prepareCore(state,picture)
  await go()
- await click('#resumeGuide')
  const next=()=>click('#guideNext')
- await text('#guideHeading','Set up this printer')
- await page.check('[value=vision]')
+ await text('#guideHeading','Confirm printer')
+ await text('#guidePosition','Step 1 of 3')
+ await text('#coreIdentity','Alpha')
+ await text('#coreCameraStatus','Verify')
  await next()
- await text('#guideHeading','Confirm the intended printer')
+ await text('#guideMessage','Confirm')
+ assert.equal(submitted('fleet').length,0)
+ await page.check('#coreMatch')
  await next()
- const device = page.locator('#setupGuide [data-printer-settings]')
- await device.getByText('Test printer and camera').click()
- await device.locator('input[type=checkbox]').first().check()
- await device.locator('input[type=checkbox]').last().check()
- await device.getByText('Add printer').click()
- await text('#setupGuide','Printer enabled')
- await next()
- await text('#guideHeading','Match the installed hardware')
- await next()
- await text('#guideHeading','Calibrate the empty bed')
- assert.equal(await page.inputValue('#expectedPrinter'),'Plus4')
+ await text('#guideHeading','Check materials and camera')
+ assert.equal(last('fleet').enabled,true)
+ await text('#coreSpools','PLA 1')
+ await text('#coreCalibration','verified')
+ assert.ok(await page.isHidden('#frameReview'))
  assert.equal(await page.locator('#setupGuide pre:visible').count(),0)
+ await page.check('#coreMaterials')
  await next()
+ await text('#guidePosition','Step 3 of 3')
+ await text('#coreResult','ready')
+ await click('#coreOptions summary')
  await text('#visionStatus','Ready to install')
  await click('#visionInstall')
  await click('#yes')
  await text('#visionStatus','Installed')
+ state.health.detector='Stale'
+ state.health.ready=false
+ await click('#coreRetry')
+ await text('#coreChecks','Stale')
  await next()
- await text('#coreResult','Not ready yet')
- await next()
- await text('#coreResult','Not ready yet')
+ await text('#guideMessage','Check')
  state.health.ready=true
  state.health.detector='Idle'
  await next()
  await page.locator('#setupGuide').waitFor({state:'hidden'})
  assert.equal(last('setup').state,'finished')
+ assert.equal(submitted('setup/calibrate').length,0)
+ await page.reload()
+ await text('#coreSettings','Ready')
+ assert.ok(await page.isHidden('#setupGuide'))
  await click('#healthButton')
  await click('#settingsGuide')
- await text('#guideHeading','Set up this printer')
+ await text('#guideHeading','Confirm printer')
  await click('#guideClose')
+ assert.equal(submitted('fleet').length,1)
 }
 
-export const checks=[coreGuide,initialReferences,fleetOverview,components,calibration,resumeSetup,settingsPage,setupGuide,detection,referenceChange,toolMapping,requestBoundaries,historyLink,workspaceReconnect,workspaceNavigation,workspaceOffline,browserDiagnostics,partialBrowserChecks,notifications,alerts,workspace,library,history,rawLayers,colors,approval,badReceipt,paused,monitorControls]
+async function coreResume({go,page,state,click,text,submitted,picture}) {
+ prepareCore(state,picture)
+ state.setup={revision:1,target:'vision',images:'source',step:6,state:'active'}
+ state.registered={id:'a'.repeat(32),label:'Alpha',hostname:'Plus4',origin:'https://studio.test',revision:1,version:2,enabled:true}
+ state.health.connector='Waiting for calibration'
+ state.health.ready=false
+ await page.setViewportSize({width:390,height:800})
+ await go()
+ await click('#resumeGuide')
+ await text('#guidePosition','Step 2 of 3')
+ await text('#printerMatch','Hostname matched')
+ assert.equal(await page.inputValue('#expectedPrinter'),'Plus4')
+ assert.equal(await page.locator('#setupGuide pre:visible').count(),0)
+ assert.ok(await page.locator('#setupGuide').evaluate(el=>el.scrollWidth<=el.clientWidth))
+ await page.check('#coreMaterials')
+ await click('#guideNext')
+ await text('#guideMessage','calibration')
+ for(const key of ['empty','alternate']){
+  state.snapshot=await pairFrame(page,key==='alternate')
+  await click('#'+key+'Capture')
+  await text('#frameMessage',key==='empty'?'Frame checked':'Two views checked')
+ }
+ await page.check('#emptyVerified')
+ await click('#installPair')
+ await text('#frameMessage','First references installed')
+ state.health.connector='Running'
+ state.health.ready=true
+ await click('#guideNext')
+ await text('#coreResult','ready')
+ assert.equal(submitted('fleet').length,0)
+ assert.equal(submitted('setup/calibrate').length,1)
+ state.registered.version++
+ await click('#guideNext')
+ await text('#guideMessage','changed')
+ assert.ok(await page.isVisible('#setupGuide'))
+ await page.keyboard.press('Escape')
+ await click('#healthButton')
+ state.health.slicer='Unknown'
+ await click('#checkServices')
+ await text('#coreSettings','administrator')
+ await click('#coreRepair')
+ await text('#guideHeading','Check readiness')
+ assert.equal(submitted('components').length,0)
+}
+
+async function coreRepair({go,page,state,text,click,picture,submitted,box}){
+ prepareCore(state,picture)
+ state.setup.state='active'
+ state.setup.step=4
+ state.setup.target='lan'
+ state.registered={id:'a'.repeat(32),label:'Alpha',hostname:'Plus4',origin:'https://studio.test',revision:1,version:1,enabled:true}
+ state.components.vision='interrupted'
+ await go()
+ await click('#resumeGuide')
+ await text('#coreCalibration','verified')
+ await page.check('#coreMaterials')
+ box.slots[0].product='Different spool'
+ await click('#guideNext')
+ await text('#guideMessage','changed')
+ await click('#coreReload')
+ await text('#coreSpools','Different spool')
+ await page.check('#coreMaterials')
+ await click('#guideNext')
+ await text('#coreResult','ready')
+ await click('#coreOptions summary')
+ await text('#visionStatus','interrupted')
+ await text('#visionInstall','Retry')
+ await click('#coreFix')
+ await text('#coreSettings','Ready')
+ await page.waitForSelector('#viewSettings:visible')
+ await click('#settingsGuide')
+ await text('#guideHeading','Check materials and camera')
+ await text('#coreCalibration','verified')
+ assert.ok(!await page.isChecked('#coreMaterials'))
+ await page.check('#coreMaterials')
+ await click('#guideNext')
+ await text('#coreResult','ready')
+ state.reject['setup/check']='Offline'
+ await click('#guideNext')
+ await text('#guideMessage','retry')
+ assert.notEqual(state.setup.state,'finished')
+ delete state.reject['setup/check']
+ await click('#guideNext')
+ await page.locator('#setupGuide').waitFor({state:'hidden'})
+ assert.equal(state.setup.state,'finished')
+ assert.equal(submitted('components').length,0)
+}
+
+async function coreUnavailable({go,page,state,text,click,picture,submitted}){
+ prepareCore(state,picture)
+ state.health={mode:'Demo',ready:true}
+ await go()
+ await text('#coreCameraStatus','Retry')
+ assert.ok(await page.isDisabled('#coreMatch'))
+ await click('#guideClose')
+ state.reject.fleet='Disconnected'
+ await page.reload()
+ await click('#preferences summary')
+ await click('#openGuide')
+ await text('#guideHeading','Setup unavailable')
+ assert.equal(await page.locator('#setupGuide pre:visible').count(),0)
+ assert.ok(await page.isHidden('#guideNext'))
+ assert.equal(submitted('setup').length,0)
+}
+
+async function coreOffline({go,page,state,text,click,picture,submitted}){
+ prepareCore(state,picture)
+ state.reject['setup/check']='Unavailable'
+ await go()
+ await text('#coreCameraStatus','Retry')
+ assert.ok(await page.isDisabled('#coreMatch'))
+ delete state.reject['setup/check']
+ await click('#coreTest')
+ await text('#coreCameraStatus','Verify')
+ await page.check('#coreMatch')
+ state.reject.fleet='Disconnected'
+ await click('#guideNext')
+ await text('#guideMessage','retry')
+ assert.equal(submitted('fleet').length,0)
+ delete state.reject.fleet
+ await click('#guideClose')
+ await click('#skipGuide')
+ await page.locator('#setupPrompt').waitFor({state:'hidden'})
+ assert.equal(state.setup.state,'skipped')
+}
+
+export const checks=[coreGuide,coreResume,coreRepair,coreUnavailable,coreOffline,initialReferences,fleetOverview,components,calibration,resumeSetup,settingsPage,setupGuide,detection,referenceChange,toolMapping,requestBoundaries,historyLink,workspaceReconnect,workspaceNavigation,workspaceOffline,browserDiagnostics,partialBrowserChecks,notifications,alerts,workspace,library,history,rawLayers,colors,approval,badReceipt,paused,monitorControls]

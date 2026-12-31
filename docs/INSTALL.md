@@ -4,6 +4,8 @@ For browser-led registration, managed calibration and multiple printers, use the
 
 [← Slice Studio](../README.md)
 
+On managed Core, [complete the three setup screens](WIZARD.md) after signing in.
+
 ## Quick start
 
 **Release availability.** Check [published releases](https://github.com/silvercolt/Slice-Studio/releases) before using the versioned examples below. If the candidate is unpublished, use the latest published tag and its instructions, or build this checkout locally with `bash studio demo`.

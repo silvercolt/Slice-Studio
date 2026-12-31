@@ -24,4 +24,5 @@ RUN python initialize.py && mkdir -m 0700 dashboard/v63/events dashboard/v61/out
 USER 65534:65534
 CMD ["python", "dashboard/app.py"]
 COPY dashboard/fleet_status.py dashboard/
+COPY dashboard/static/core-checks.js dashboard/static/core-guide.js dashboard/static/
 COPY dashboard/static/fleet-overview.js dashboard/static/

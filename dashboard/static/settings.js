@@ -74,12 +74,15 @@ function installHardware(api, changed) {
       for (const {select,save,note} of panels) {
         select.replaceChildren(...model.options.map(item => new Option(
           item.nozzle+' mm · '+item.diameter+' mm · '+item.plate+' ('+item.profile+')',item.profile)))
+        select.dataset.revision = String(model.revision)
+        select.dataset.digest = model.digest
         select.selectedIndex = model.options.findIndex(item => item.profile === model.profile && item.digest === model.digest)
         save.disabled = select.selectedIndex < 0
         note.textContent = save.disabled ? 'Saved presets changed. Choose again before slicing.' :
           (payload ? 'Hardware saved. Slice again before staging. ' : '') +
           'Only verified combinations are shown. Match the installed hardware and check the bed before printing.'
       }
+      if (payload) document.dispatchEvent(new Event('hardwarechanged'))
     } catch (error) {
       for (const panel of panels) panel.note.textContent = error.message+' Reload before saving.'
     }
@@ -125,6 +128,7 @@ export function installSettings(api, snapshot, reportError, changed) {
       button.disabled = false
       byId('checkedAt').textContent = 'Last check · ' + new Date().toLocaleTimeString()
       summarize()
+      byId('systemHealth').dispatchEvent(new CustomEvent('healthchecked',{detail:services}))
     }
   }
 

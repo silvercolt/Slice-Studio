@@ -14,6 +14,10 @@ const labels = {
 }
 
 const advice = {
+  pending: 'Install Detect Agent and check its status before adding local AI review.',
+  checking: 'Checking the printer before starting the installation.',
+  downloading: 'Download in progress. You can return to Settings later.',
+  verifying: 'Verifying the approved files. Do not start another installation.',
   available: 'Wait until the printer is idle. Installation does not start a print.',
   unapproved: 'Ask the operator to prepare the signed component catalog. See docs/COMPONENTS.md.',
   external: 'Existing operator configuration is preserved. Check System health for current activity.',
@@ -62,6 +66,7 @@ export function componentPanel(api, confirmAction) {
         },2500)
       }
     } catch (error) {
+      for (const key of Object.keys(names)) display(key,'unknown')
       message.textContent = error.message
     } finally {
       pending = false

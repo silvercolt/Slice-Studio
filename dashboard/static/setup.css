@@ -79,3 +79,26 @@
 #setupGuide [data-hardware] label{display:block}
 #setupGuide [data-hardware] select{max-width:100%}
 #setupGuide .componentItem{padding:10px 0}
+
+#setupGuide.managedCore{width:min(94%,660px);overflow-wrap:anywhere}
+#setupGuide.managedCore [data-guide]{padding:4px 0}
+#setupGuide.managedCore h3,#coreStatus h3{font-size:17px;margin:12px 0}
+#setupGuide.managedCore .guideRow{flex-wrap:wrap}
+#setupGuide.managedCore :focus-visible,#coreStatus :focus-visible{outline:3px solid #296ba3;outline-offset:3px}
+#setupGuide.managedCore select{max-width:100%;min-width:0;padding:8px;border-radius:7px}
+#coreView{display:block;margin:14px auto;width:min(100%,420px);height:auto;border-radius:12px}
+#coreOptions{padding:14px;background:#f2f6fa;border-radius:12px;margin-top:16px}
+#coreOptions summary{font-weight:650;cursor:pointer}
+#coreOptions .panel{padding:12px}
+#coreOptions .row{flex-wrap:wrap}
+#corePresets label{flex-wrap:wrap}
+#coreSpools,.coreChecks ul{list-style:none;padding:0;margin:10px 0}
+#coreSpools{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:6px}
+#coreSpools li{padding:9px 12px;background:#edf3f7;border-radius:8px;font-size:14px}
+.coreChecks h4{margin:14px 0 6px}
+.coreChecks li{padding:8px 10px;border-left:3px solid #468f79;background:#f0f9f5;border-radius:3px;margin:4px 0;font-size:14px}
+.coreChecks [data-state=optional]{border-color:#a1acb8;background:#f3f6fa}
+.coreChecks :is([data-state=blocked],[data-state=stale]){border-color:#be641a;background:#fff2de}
+#setupGuide.managedCore #guideMessage{text-align:left;max-width:100%;font-size:14px}
+#coreStatus{border-top:1px solid #d7e0e8;margin:12px 0 20px}
+#coreStatus details{margin:16px 0}
