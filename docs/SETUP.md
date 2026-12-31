@@ -87,6 +87,19 @@ bash studio hub password
 
 `config` checks Compose syntax. `build` pulls the dashboard and connector, initializes storage and builds the private slicer. Set the HTTPS password interactively. The connector starts later with `up`. It reads the staging directory read-only and uses its own empty-bed calibration independently of Detect Agent.
 
+## Managed Studio Core
+
+On a managed printer’s HTTPS dashboard, open **Settings → Setup Wizard**. The wizard uses the services already provided by Core. Choose the printer-only path or include Detect Agent. Setup saves your place for this printer and can be resumed here.
+
+1. Match the registered hostname to the physical printer. Use the header selector to change targets before registration.
+2. Test the printer and camera. Check the image in person, enable the printer, tick the verification box and save it.
+3. Match the installed nozzle, filament and plate. Save changes before slicing.
+4. If initial references are missing, capture and review both empty-bed views and select **Install first references**. Preserve existing valid calibration.
+5. On the monitoring path, install Detect Agent. Local AI review is optional. Verify the component status before continuing.
+6. Review the readiness result. **Finish** checks registration, hardware and live service readiness again. Resolve any warnings and retry. Finishing never authorizes a transfer or print.
+
+The demo and manually provisioned installations retain their existing guides.
+
 ## Calibrate the empty bed
 
 ### First calibration from the managed wizard

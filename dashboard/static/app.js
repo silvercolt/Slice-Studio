@@ -786,8 +786,7 @@ async function snapshot(){
 $('mrefresh').onclick=()=>{updateMonitor().catch(reportError);snapshot().catch(reportError)}
 $('msnap').onclick=snapshot
 import {installFleet} from './fleet.js'
-installFleet(api)
-installGuide(api,save88).catch(reportError)
+installGuide(api,save88,installFleet(api)).catch(reportError)
 const settings=installSettings(api,()=>snapshot().catch(reportError),reportError,()=>refresh().catch(reportError))
 setInterval(()=>{if(!document.hidden)updateMonitor().catch(reportError)},10000)
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){updateMonitor().catch(reportError);snapshot().catch(reportError)}})

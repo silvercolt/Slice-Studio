@@ -81,9 +81,10 @@ export async function fixture(page){
   }
   if(key==='fleet'){
     const id='a'.repeat(32)
-    const printer={id,label:'Alpha',hostname:'Plus4',origin:'https://studio.test:8766',revision:1,version:0,enabled:false}
+    const printer=state.registered ?? {id,label:'Alpha',hostname:'Plus4',origin:'https://studio.test:8766',revision:1,version:0,enabled:false}
     if(post)Object.assign(printer,req.postDataJSON(),{version:1})
-    return reply({current:id,managed:true,printers:[printer]})
+    state.registered=printer
+    return reply({current:id,managed:true,core:state.core,printers:[printer]})
   }
   if(key==='hardware')return reply({profile:'plus4',revision:post?2:1,digest:'a',options:[{profile:'plus4',diameter:1.75,nozzle:0.4,plate:'Textured PEI Plate',digest:'a'}]})
   if(key==='preferences'){

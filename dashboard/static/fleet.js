@@ -87,6 +87,10 @@ export async function installFleet(api) {
       } else panel.append(node('p','Single-printer installation. This ID stays with the printer’s jobs and history.'))
     }
   }
-  try { draw(await api('fleet')) }
+  try {
+    const data = await api('fleet')
+    draw(data)
+    return data
+  }
   catch { for (const panel of panels) panel.textContent = 'Printer inventory unavailable. Check service health.' }
 }

@@ -77,7 +77,7 @@ def observation(printer, state):
 def binding():
     data = registry()
     for printer in data["printers"]:
-        if printer["id"] == data["current"] and printer["enabled"]:
+        if printer["id"] == data["current"]:
             return printer["id"], printer["revision"]
     return None
 

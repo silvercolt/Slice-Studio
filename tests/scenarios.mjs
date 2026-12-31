@@ -686,4 +686,48 @@ async function fleetOverview({page,go,tab,click,text,routes,state}) {
  assert.equal(await page.locator('#fleetCards article').count(),0)
 }
 
-export const checks=[initialReferences,fleetOverview,components,calibration,resumeSetup,settingsPage,setupGuide,detection,referenceChange,toolMapping,requestBoundaries,historyLink,notifications,alerts,workspace,library,history,rawLayers,colors,approval,badReceipt,paused,monitorControls]
+async function coreGuide({go,page,state,click,text,last}) {
+ state.core=true
+ state.direct=true
+ state.setup.state='new'
+ await go()
+ await click('#resumeGuide')
+ const next=()=>click('#guideNext')
+ await text('#guideHeading','Set up this printer')
+ await page.check('[value=vision]')
+ await next()
+ await text('#guideHeading','Confirm the intended printer')
+ await next()
+ const device = page.locator('#setupGuide [data-printer-settings]')
+ await device.getByText('Test printer and camera').click()
+ await device.locator('input[type=checkbox]').first().check()
+ await device.locator('input[type=checkbox]').last().check()
+ await device.getByText('Add printer').click()
+ await text('#setupGuide','Printer enabled')
+ await next()
+ await text('#guideHeading','Match the installed hardware')
+ await next()
+ await text('#guideHeading','Calibrate the empty bed')
+ assert.equal(await page.inputValue('#expectedPrinter'),'Plus4')
+ assert.equal(await page.locator('#setupGuide pre:visible').count(),0)
+ await next()
+ await text('#visionStatus','Ready to install')
+ await click('#visionInstall')
+ await click('#yes')
+ await text('#visionStatus','Installed')
+ await next()
+ await text('#coreResult','Not ready yet')
+ await next()
+ await text('#coreResult','Not ready yet')
+ state.health.ready=true
+ state.health.detector='Idle'
+ await next()
+ await page.locator('#setupGuide').waitFor({state:'hidden'})
+ assert.equal(last('setup').state,'finished')
+ await click('#healthButton')
+ await click('#settingsGuide')
+ await text('#guideHeading','Set up this printer')
+ await click('#guideClose')
+}
+
+export const checks=[coreGuide,initialReferences,fleetOverview,components,calibration,resumeSetup,settingsPage,setupGuide,detection,referenceChange,toolMapping,requestBoundaries,historyLink,notifications,alerts,workspace,library,history,rawLayers,colors,approval,badReceipt,paused,monitorControls]

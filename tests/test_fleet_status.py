@@ -83,6 +83,16 @@ def test_simultaneous_disconnect_reconnect(site):
     assert a["name"] == "new.gcode" and b["name"] == "part.gcode"
 
 
+def test_monitor_starts_before_registration(site):
+    site.a["enabled"] = False
+    fleet.initialize()
+    fleet.publish(sample())
+    assert latest(site)[0]["mode"] == "disabled"
+    site.a["enabled"] = True
+    fleet.publish(sample())
+    assert latest(site)[0]["mode"] == "printing"
+
+
 def test_revision_restart_and_alert_identity(site, monkeypatch):
     fleet.publish(sample())
     assert fleet.alert_title("Printer alert") == "A · aaaaaaaa · Printer alert"

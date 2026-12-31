@@ -36,6 +36,8 @@ def test_register(installation, monkeypatch):
     from werkzeug.exceptions import Conflict
 
     root, _, _ = installation
+    monkeypatch.setenv("STUDIO_MANAGED_CALIBRATION", "1")
+    assert fleet.registry(root)["core"]
     assert not fleet.local(fleet.registry(root))["enabled"]
     update = dict(id=A, version=0, confirmed=True, label="Press", enabled=True)
     with app.app.test_request_context():
