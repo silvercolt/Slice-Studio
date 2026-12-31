@@ -13,7 +13,7 @@ Slice Studio is a human-supervised print workstation. A chat client may prepare 
 
 ## Next release
 
-The proposed [1.6.0 release plan](release-1.6.md) covers a single prepared Core launch, three-screen onboarding, shared repair actions in Settings and scoped chat access. Review ADR-014 and ADR-015 before starting their implementation. The [1.5.0 plan](release-1.5.md) describes the baseline.
+The [1.6.0 release plan](release-1.6.md) covers a single prepared Core launch, three-screen onboarding, shared repair actions in Settings and scoped chat access. See ADR-014, ADR-015 and the [candidate verification matrix](verification-1.6.md). The [1.5.0 plan](release-1.5.md) describes the baseline.
 
 ## Transition
 
