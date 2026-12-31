@@ -11,6 +11,8 @@ from collections import OrderedDict
 from flask import abort, g, jsonify, request, session
 
 import broker_client
+import chat_access
+from werkzeug.exceptions import HTTPException
 import hardware
 import identity
 import target_scope
@@ -66,12 +68,25 @@ class Tickets:
             abort(409, REVIEW)
 
 
+def transfer_ready(root, row):
+    if not row.get("hash") or (row.get("blocked") and not row.get("canMap")):
+        return False
+    try:
+        client = chat_access.delegated(root, row["id"], row["hash"])
+    except (HTTPException, ValueError, OSError):
+        row.update(blocked=chat_access.STALE, canMap=False)
+        return False
+    if client:
+        row["preparedBy"] = client
+    return True
+
+
 def transfer_rows(view, tickets, root):
     rows = view().get_json()["rows"]
     if rows:
         evidence = context(root)
         for row in rows:
-            if not row.get("hash") or (row.get("blocked") and not row.get("canMap")):
+            if not transfer_ready(root, row):
                 continue
             action = "map89" if row.get("canMap") else "send66"
             token = secrets.token_hex(24)
@@ -80,9 +95,7 @@ def transfer_rows(view, tickets, root):
     return jsonify(rows=rows)
 
 
-def approve(view, op, tickets, root):
-    if op not in {"review", "approve", "approve-start"}:
-        return view(op)
+def reviewed_job(root):
     data = request.get_json()
     if not isinstance(data, dict) or not isinstance(data.get("filename"), str):
         abort(400)
@@ -96,6 +109,14 @@ def approve(view, op, tickets, root):
         hardware.require_match(root, job)
     except (OSError, ValueError):
         abort(409, REVIEW)
+    client = chat_access.delegated(root, job.name, record["sha256"])
+    return data, record, client
+
+
+def approve(view, op, tickets, root):
+    if op not in {"review", "approve", "approve-start"}:
+        return view(op)
+    data, record, client = reviewed_job(root)
     evidence = context(root)
     intent = (data.get("action"), data["filename"], record["job"], record["sha256"])
     if op != "review":
@@ -107,6 +128,9 @@ def approve(view, op, tickets, root):
         result = response.get_json()
         if result["fingerprint"]["sha256"] != record["sha256"]:
             abort(409, REVIEW)
+        if client:
+            result["preparedBy"] = client
+            response = jsonify(result)
         tickets.issue(result["token"], evidence, intent)
     return response, status
 
@@ -163,3 +187,4 @@ def install(app, root):
                 abort(400)
             intent = (request.endpoint, request.view_args["jid"], data.get("hash"))
             tickets.consume(request.headers.get("X-Review"), context(root), intent)
+            chat_access.delegated(root, request.view_args["jid"], data.get("hash"))

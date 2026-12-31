@@ -203,6 +203,23 @@ docker ps --filter name=qidi-mcp</pre>
 <div class="panel"><h2>Detection</h2><small id="baseline"></small>
 <div class="row"><strong>Detection policy</strong><button class="outline" id="vpolicy" disabled>Loading</button></div>
 <p>Choose alerts only or allow repeated detections to pause a print. Changes require confirmation on the HTTPS dashboard.</p></div>
+<div class="panel" id="chatPanel" hidden>
+<h2 tabindex="-1">Chat access</h2>
+<p>Connect a local chat client to <strong id="chatTarget"></strong>. Read access includes status, hardware and recent model names. Use a new code for each destination.</p>
+<fieldset id="chatControls">
+<legend>Connect a client</legend>
+<label for="chatClient">Client name</label>
+<input id="chatClient" maxlength="32" autocomplete="off">
+<label for="chatCode">Pairing code from the local adapter</label>
+<input id="chatCode" maxlength="64" autocomplete="off" spellcheck="false">
+<label for="chatPrepare"><input type="checkbox" id="chatPrepare"> Also allow slicing and staging retained models for human review</label>
+<p>Approve only your own client. Pair within five minutes. Access ends after eight hours or a service restart. Revoking access blocks pending transfers and starts. Chat cannot authorize either action.</p>
+<div class="row"><button type="button" id="chatPair" class="primary">Allow pairing</button>
+<button type="button" id="chatRefresh" class="outline">Refresh access</button></div>
+<div id="chatClients"></div>
+</fieldset>
+<p id="chatMessage" role="status"></p>
+</div>
 <div class="panel"><h2>Print notifications</h2><p>Completion, failure, suspected spaghetti and automatic pauses.</p>
 <div id="emailstate"></div><div id="pushstate"></div><p id="pushhint"></p>
 <button id="enablepush" class="outline" disabled>Enable browser alerts</button>

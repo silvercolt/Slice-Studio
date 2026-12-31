@@ -1,3 +1,4 @@
+import {chatAccess} from './chat.mjs'
 import assert from 'node:assert/strict'
 import {createHash} from 'node:crypto'
 
@@ -951,4 +952,4 @@ async function coreOffline({go,page,state,text,click,picture,submitted}){
  assert.equal(state.setup.state,'skipped')
 }
 
-export const checks=[coreGuide,coreResume,coreRepair,coreUnavailable,coreOffline,initialReferences,fleetOverview,components,calibration,resumeSetup,settingsPage,setupGuide,detection,referenceChange,toolMapping,requestBoundaries,historyLink,workspaceReconnect,workspaceNavigation,workspaceOffline,browserDiagnostics,partialBrowserChecks,notifications,alerts,workspace,library,history,rawLayers,colors,approval,badReceipt,paused,monitorControls]
+export const checks=[chatAccess,coreGuide,coreResume,coreRepair,coreUnavailable,coreOffline,initialReferences,fleetOverview,components,calibration,resumeSetup,settingsPage,setupGuide,detection,referenceChange,toolMapping,requestBoundaries,historyLink,workspaceReconnect,workspaceNavigation,workspaceOffline,browserDiagnostics,partialBrowserChecks,notifications,alerts,workspace,library,history,rawLayers,colors,approval,badReceipt,paused,monitorControls]

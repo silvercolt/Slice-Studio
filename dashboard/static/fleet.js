@@ -1,4 +1,5 @@
 // A selection navigates to a separately authenticated origin. No credentials travel with it.
+import {installChat} from './chat.js'
 const panels = [...document.querySelectorAll('[data-printer-settings]')]
 const switcher = document.querySelector('#printerSwitch')
 const node = (tag, text) => {
@@ -78,6 +79,7 @@ export async function installFleet(api) {
   function draw(data, message = '') {
     selector(data)
     const current = data.printers.find(p => p.id === data.current)
+    installChat(api,current,data.managed)
     for (const panel of panels) {
       panel.replaceChildren(node('h3','Printer · ' + current.label),node('p','Printer ID ' + current.id))
       if (message) panel.append(node('p',message))

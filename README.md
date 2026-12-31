@@ -29,6 +29,8 @@ This downloads the latest published preview. The matching image for this source 
 
 [Copy the example docker-compose.yml](docs/INSTALL.md#1-docker-compose-with-prebuilt-images) · [Build and run from source](docs/INSTALL.md#2-docker-build-and-run-from-source) · [Run without containers](docs/INSTALL.md#3-non-containerized-python-setup)
 
+For optional chat access, [pair a local MCP client](docs/CHAT.md). Read-only access is the default. Preparation requires a separate grant and all physical actions stay under human control.
+
 ## Set up a printer
 
 After the [Core launch and prerequisite checks](docs/CORE.md) on a [prepared installation](docs/FLEET.md), follow the [three-screen Setup Wizard](docs/WIZARD.md). Confirm the printer, check materials and camera, then verify readiness. Add monitoring when needed. Use **Settings** to change those choices later. The header switches between approved printers and Monitor shows their active jobs. Initial host provisioning and new trusted endpoints still require an administrator.

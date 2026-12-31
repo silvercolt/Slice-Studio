@@ -85,6 +85,9 @@
 !dashboard/v66/review66.py
 !target_scope.py
 !dashboard/target_guard.py
+!dashboard/chat_routes.py
+!dashboard/chat_access.py
+!dashboard/static/chat.js
 !dashboard/fleet_status.py
 !dashboard/v6monitor.py
 !examples/slots/1.json

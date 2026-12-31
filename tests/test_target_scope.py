@@ -290,3 +290,36 @@ def test_concurrent_dispatch(lab):
         finish.set()
         worker.join(timeout=6)
     assert results == [200]
+
+
+def test_chat_revocation_blocks_pending_upload_and_start(lab, monkeypatch):
+    import chat_access
+
+    monkeypatch.setattr(chat_access, "binding", lambda root: (A, "fixture", 1, "operator"))
+    grants = chat_access.Grants(lab.root)
+    lab.app.extensions["chat_access"] = grants
+    secret = secrets.token_hex(32)
+    grant = chat_access.Grant("Example", "prepare", chat_access.binding(lab.root))
+    grants.entries[chat_access.digest(secret)] = grant
+    grants.pair(secret)
+    record = dict(grant=grant.grant, request=B, job=JOB, hash=HASH)
+    grants.reserve(grant, B)
+    grants.complete(grant, record)
+    (lab.root / "jobs" / JOB / "report.json").write_text(json.dumps(dict(delegation=record)))
+    headers = review(lab)
+    payload = dict(filename=FILENAME, action="start")
+    checked = lab.client.post("/approval/review", json=payload, headers=lab.headers).json
+    assert checked["preparedBy"] == "Example"
+    grants.entries.clear()
+    assert upload(lab.client, headers) == 409
+    assert (
+        lab.client.post(
+            "/approval/approve-start",
+            json=dict(payload, token=checked["token"]),
+            headers=lab.headers,
+        ).status_code
+        == 409
+    )
+    blocked = lab.client.get("/review").json["rows"][0]
+    assert blocked["blocked"] == chat_access.STALE and "reviewScope" not in blocked
+    assert not lab.calls

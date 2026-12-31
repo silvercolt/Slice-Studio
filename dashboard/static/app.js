@@ -55,7 +55,7 @@ function act(fn){return async e=>{try{note();await fn(e)}catch(err){reportError(
 // separators and other input that a browser could normalize into a different API.
 const routes=new Set([
  'fleet','components','health','hardware','preferences','setup','setup/check','box','jobs','past66','save','slice','stage','assign','print-control','vision','monitor',
- 'fleet/status','setup/calibrate',
+ 'fleet/status','setup/calibrate','chat/access',
  'detection-feedback','staged/latest','staged-review','learning','channels',
  'channels/manual','channels/automatic','channels/subscribe','channels/unsubscribe',
  'multi88/import','multi88/reslice','multi88/stage','approval/paused','approval/list',
@@ -1107,6 +1107,7 @@ function renderSlice84(){
    }
   }
  }
+ if(j.preparedBy)fields.push(['Chat client',j.preparedBy])
  $('config84').replaceChildren(...fields.map(([key,value])=>{
   const cell=document.createElement('b'),caption=document.createElement('small')
   caption.textContent=key;cell.append(caption,value);return cell
@@ -1249,7 +1250,7 @@ $('checkApproval').onclick=async()=>{
   $('plateCaption').textContent='Proposed empty-bed reference. If the view is obstructed or you cleared anything after this picture, check again for a new image.'
  }
  expiry63=setTimeout(()=>{if(seq===version62){reset62();msg62.textContent='Review expired. Check the file and printer again.'}},Math.max(0,Math.min(300000,r.until*1000-Date.now())))
- $('approvalSummary').textContent=[title67(r.filename),'SHA-256 '+r.fingerprint.sha256,r.tools89?r.tools89.map(t=>'T'+t.tool+' → slot '+t.slot+' · '+t.rgb+' · PLA '+t.nozzle+' °C').join('\n'):'Slot '+r.slot+' · '+r.material,r.nozzle+' mm nozzle · '+r.hotend+' °C · Bed '+r.bed+' °C',...r.cautions].join('\n')
+ $('approvalSummary').textContent=[title67(r.filename),...(r.preparedBy?['Chat client · '+r.preparedBy]:[]),'SHA-256 '+r.fingerprint.sha256,r.tools89?r.tools89.map(t=>'T'+t.tool+' → slot '+t.slot+' · '+t.rgb+' · PLA '+t.nozzle+' °C').join('\n'):'Slot '+r.slot+' · '+r.material,r.nozzle+' mm nozzle · '+r.hotend+' °C · Bed '+r.bed+' °C',...r.cautions].join('\n')
  $('inspectionText').textContent=action==='start'?'The entire plate is clear, clean and seated.':'The paused part is secure, the obstruction is cleared and the job is safe to resume.'
  $('acceptApproval').textContent=action==='start'?'Approve & Start Print':'Approve one resume for chat'
  $('approvalDetails').hidden=false
