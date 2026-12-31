@@ -331,6 +331,47 @@ async function historyLink({go,page,click,text,past}){
  assert.equal(await page.inputValue('#search66'),past.id)
 }
 
+async function workspaceReconnect({page,go,text}){
+ let attempts=0
+ await page.route('**/api/box',route=>{
+   attempts++
+   return attempts===1?route.abort('failed'):route.fallback()
+ })
+ await go()
+ await text('#name','Twist cup')
+ assert.equal(attempts,2)
+ assert.equal(await page.textContent('#badge78'),'0')
+}
+
+async function workspaceNavigation({page}){
+ await page.clock.install()
+ let attempts=0
+ await page.route('**/api/box',async route=>{
+   attempts++
+   await page.evaluate(()=>window.dispatchEvent(new Event('pagehide')))
+   await route.abort('failed')
+ })
+ const failed=page.waitForEvent('requestfailed',r=>r.url().endsWith('/api/box'))
+ await page.goto('https://studio.test/#'+'1'.repeat(64))
+ await failed
+ await page.evaluate(()=>window.dispatchEvent(new Event('pagehide')))
+ await page.clock.runFor(800)
+ assert.equal(attempts,1)
+ assert.equal(await page.textContent('#badge78'),'0')
+}
+
+async function workspaceOffline({page,text}){
+ let attempts=0
+ await page.route('**/api/box',route=>{
+   attempts++
+   return route.abort('failed')
+ })
+ await page.goto('https://studio.test/#'+'1'.repeat(64))
+ await text('#body77','Cannot load printer profiles')
+ assert.equal(attempts,2)
+ assert.equal(await page.textContent('#badge78'),'1')
+}
+
 async function browserDiagnostics({page,go,text}){
  await page.addInitScript(()=>{
    const reg={
@@ -769,4 +810,4 @@ async function coreGuide({go,page,state,click,text,last}) {
  await click('#guideClose')
 }
 
-export const checks=[coreGuide,initialReferences,fleetOverview,components,calibration,resumeSetup,settingsPage,setupGuide,detection,referenceChange,toolMapping,requestBoundaries,historyLink,browserDiagnostics,partialBrowserChecks,notifications,alerts,workspace,library,history,rawLayers,colors,approval,badReceipt,paused,monitorControls]
+export const checks=[coreGuide,initialReferences,fleetOverview,components,calibration,resumeSetup,settingsPage,setupGuide,detection,referenceChange,toolMapping,requestBoundaries,historyLink,workspaceReconnect,workspaceNavigation,workspaceOffline,browserDiagnostics,partialBrowserChecks,notifications,alerts,workspace,library,history,rawLayers,colors,approval,badReceipt,paused,monitorControls]
