@@ -3,6 +3,7 @@
 import os
 from pathlib import Path
 import subprocess
+import tempfile
 
 import reference_scope
 import target_scope
@@ -23,7 +24,6 @@ def start(images):
         raise ValueError("Wrong exchange path")
     env = {
         "PATH": os.environ["PATH"],
-        "HOME": "/tmp",
         "DOCKER_HOST": "unix:///run/studio-engine.sock",
         "STUDIO_EXECUTION": str(root),
         "STUDIO_STAGING": str(root / "staging"),
@@ -31,25 +31,27 @@ def start(images):
         "STUDIO_PRINTER_HOSTNAME": host,
         **target_scope.expected(),
     }
-    subprocess.run(
-        [
-            "docker",
-            "compose",
-            "-f",
-            "compose.execution.yaml",
-            "-f",
-            "compose.calibration.yaml",
-            "up",
-            "-d",
-            "--pull",
-            "never",
-            "--no-build",
-            "--no-recreate",
-            "calibration",
-            "connector",
-        ],
-        env=env,
-        cwd="/opt/slice-studio",
-        timeout=90,
-        check=True,
-    )
+    with tempfile.TemporaryDirectory(prefix="core-") as home:
+        env["HOME"] = home
+        subprocess.run(
+            [
+                "docker",
+                "compose",
+                "-f",
+                "compose.execution.yaml",
+                "-f",
+                "compose.calibration.yaml",
+                "up",
+                "-d",
+                "--pull",
+                "never",
+                "--no-build",
+                "--no-recreate",
+                "calibration",
+                "connector",
+            ],
+            env=env,
+            cwd="/opt/slice-studio",
+            timeout=90,
+            check=True,
+        )

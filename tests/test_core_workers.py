@@ -1,3 +1,5 @@
+from pathlib import Path
+
 import pytest
 import core_workers as core
 
@@ -6,6 +8,7 @@ def test_rootless_boot(monkeypatch):
     calls = []
 
     def run(cmd, **kw):
+        assert Path(kw["env"]["HOME"]).stat().st_mode & 0o077 == 0
         calls.append((cmd, kw))
 
     monkeypatch.setattr(core.subprocess, "run", run)
@@ -36,6 +39,7 @@ def test_rootless_boot(monkeypatch):
     pin = "sha256:" + "5" * 64
     core.start({"connector": pin})
     ((cmd, opts),) = calls
+    assert not Path(opts["env"]["HOME"]).exists()
     assert cmd[-3:] == ["--no-recreate", "calibration", "connector"]
     assert opts["env"]["DOCKER_HOST"] == "unix:///run/studio-engine.sock"
     assert opts["env"]["STUDIO_EXECUTION_IMAGE"] == pin
