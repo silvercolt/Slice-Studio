@@ -361,7 +361,7 @@ async function partialBrowserChecks({page,go,text}){
    Object.defineProperty(window,'caches',{value:{match:async()=>{throw new TypeError('No storage')}}})
    Object.defineProperty(navigator,'serviceWorker',{value:{getRegistration:async()=>reg}})
    const queue=['browser-checks','printer'].map(id=>({id,at:1,text:id,level:1,action:'settings'}))
-   localStorage.setItem('slice-studio.notifications.77',JSON.stringify({queue,live:{},finished:[]}))
+   localStorage.setItem('slice-studio.notifications.77',JSON.stringify({queue,live:{},finished:[],first:true}))
  })
  await go()
  await text('#deliverycheck','Notification count unavailable')
