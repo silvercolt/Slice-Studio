@@ -109,7 +109,7 @@ function toolList88(m){
 function hardwarePreview(j){
  const selected=box?.hardware
  const item=j?.hardware||selected
- $('platePreview').textContent=item?.plate||'Check settings'
+ $('hardwarePlate').textContent=item?.plate||'Check settings'
  $('hardwarePreview').textContent=item?item.nozzle+' mm nozzle · '+item.diameter+' mm filament':'Verify printer hardware'
  if(j?.hardware&&j.hardware.revision!==selected?.revision)$('hardwarePreview').textContent+=' · Hardware changed, slice again'
  $('libraryHardware').textContent=selected?'QIDI Box · '+selected.diameter+' mm · '+selected.plate:'Check printer hardware'
