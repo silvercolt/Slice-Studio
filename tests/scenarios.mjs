@@ -331,6 +331,86 @@ async function historyLink({go,page,click,text,past}){
  assert.equal(await page.inputValue('#search66'),past.id)
 }
 
+async function workspaceReconnect({page,go,text}){
+ let attempts=0
+ await page.route('**/api/box',route=>{
+   attempts++
+   return attempts===1?route.abort('failed'):route.fallback()
+ })
+ await go()
+ await text('#name','Twist cup')
+ assert.equal(attempts,2)
+ assert.equal(await page.textContent('#badge78'),'0')
+}
+
+async function workspaceNavigation({page}){
+ await page.clock.install()
+ let attempts=0
+ await page.route('**/api/box',async route=>{
+   attempts++
+   await page.evaluate(()=>window.dispatchEvent(new Event('pagehide')))
+   await route.abort('failed')
+ })
+ const failed=page.waitForEvent('requestfailed',r=>r.url().endsWith('/api/box'))
+ await page.goto('https://studio.test/#'+'1'.repeat(64))
+ await failed
+ await page.evaluate(()=>window.dispatchEvent(new Event('pagehide')))
+ await page.clock.runFor(800)
+ assert.equal(attempts,1)
+ assert.equal(await page.textContent('#badge78'),'0')
+}
+
+async function workspaceOffline({page,text}){
+ let attempts=0
+ await page.route('**/api/box',route=>{
+   attempts++
+   return route.abort('failed')
+ })
+ await page.goto('https://studio.test/#'+'1'.repeat(64))
+ await text('#body77','Cannot load printer profiles')
+ assert.equal(attempts,2)
+ assert.equal(await page.textContent('#badge78'),'1')
+}
+
+async function browserDiagnostics({page,go,text}){
+ await page.addInitScript(()=>{
+   const reg={
+     update:async()=>{throw new TypeError('Worker update unavailable')},
+     getNotifications:async()=>[],
+     pushManager:{getSubscription:async()=>({})}
+   }
+   Object.defineProperty(window,'Notification',{value:{permission:'granted'}})
+   Object.defineProperty(navigator,'serviceWorker',{value:{getRegistration:async()=>reg}})
+ })
+ await go()
+ await page.waitForFunction(()=>document.getElementById('deliverycheck').textContent.length>0)
+ assert.equal(await page.textContent('#badge78'),'0')
+ await text('#deliverycheck','Permission granted')
+ await text('#deliverycheck','update unavailable')
+ await go()
+ await text('#deliverycheck','update unavailable')
+ assert.equal(await page.textContent('#badge78'),'0')
+}
+
+async function partialBrowserChecks({page,go,text}){
+ await page.addInitScript(()=>{
+   const reg={
+     update:async()=>{},
+     pushManager:{getSubscription:async()=>({})}
+   }
+   Object.defineProperty(window,'Notification',{value:{permission:'granted'}})
+   Object.defineProperty(window,'caches',{value:{match:async()=>{throw new TypeError('No storage')}}})
+   Object.defineProperty(navigator,'serviceWorker',{value:{getRegistration:async()=>reg}})
+   const queue=['browser-checks','printer'].map(id=>({id,at:1,text:id,level:1,action:'settings'}))
+   localStorage.setItem('slice-studio.notifications.77',JSON.stringify({queue,live:{},finished:[],first:true}))
+ })
+ await go()
+ await text('#deliverycheck','Notification count unavailable')
+ await text('#deliverycheck','Last push receipt unavailable')
+ assert.equal(await page.textContent('#badge78'),'1')
+ await text('#body77','printer')
+}
+
 async function notifications({page,go,click,last,text}){
  // Stub only the browser's permission and subscription boundary. No real subscription is created.
  await page.addInitScript(()=>{
@@ -730,4 +810,4 @@ async function coreGuide({go,page,state,click,text,last}) {
  await click('#guideClose')
 }
 
-export const checks=[coreGuide,initialReferences,fleetOverview,components,calibration,resumeSetup,settingsPage,setupGuide,detection,referenceChange,toolMapping,requestBoundaries,historyLink,notifications,alerts,workspace,library,history,rawLayers,colors,approval,badReceipt,paused,monitorControls]
+export const checks=[coreGuide,initialReferences,fleetOverview,components,calibration,resumeSetup,settingsPage,setupGuide,detection,referenceChange,toolMapping,requestBoundaries,historyLink,workspaceReconnect,workspaceNavigation,workspaceOffline,browserDiagnostics,partialBrowserChecks,notifications,alerts,workspace,library,history,rawLayers,colors,approval,badReceipt,paused,monitorControls]

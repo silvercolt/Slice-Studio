@@ -46,7 +46,10 @@ function note(msg=''){
  const saved=/^Updated local slot|^Staged on/.test(msg)
  alerts77.flash(msg,saved?0:1,/slot/i.test(msg)?'library':/staged|job/i.test(msg)?'jobs':'workspace')
 }
-function reportError(err){note(err?.message||'Unexpected dashboard error. Check the printer and reconnect.')}
+function reportError(err){
+ if(err instanceof InterruptedRead)return
+ note(err?.message||'Unexpected dashboard error. Check the printer and reconnect.')
+}
 function act(fn){return async e=>{try{note();await fn(e)}catch(err){reportError(err)}}}
 // Only accept known relative routes. Reject dot segments, backslashes, encoded
 // separators and other input that a browser could normalize into a different API.
@@ -87,6 +90,43 @@ async function csrfHeader(){
  }
  return pendingToken
 }
+// Only retry read-only workspace loads. An interrupted write has an unknown outcome.
+let leaving=false
+window.addEventListener('pagehide',()=>{leaving=true})
+window.addEventListener('pageshow',()=>{leaving=false})
+class InterruptedRead extends Error {}
+
+async function workspaceRead(url,options,resource){
+ try{
+  return await fetch(url,options)
+ }catch(error){
+  if(!(error instanceof TypeError))throw error
+ }
+ await new Promise(resolve=>setTimeout(resolve,400))
+ if(leaving)throw new InterruptedRead()
+ try{
+  return await fetch(url,options)
+ }catch(error){
+  if(leaving)throw new InterruptedRead()
+  throw new Error('Cannot load '+resource+'. Check your connection and refresh Slice Studio.',{cause:error})
+ }
+}
+
+function workspaceResource(path){
+ if(path==='box')return 'printer profiles'
+ if(path==='staged/latest')return 'the latest staged file'
+ if(path.startsWith('file/'))return 'the saved model'
+ if(path.startsWith('staged/'))return 'staging details'
+ if(path.startsWith('review-job/'))return 'the review'
+ return ''
+}
+
+function dashboardRequest(path,url,request){
+ const options={...request,redirect:'error'}
+ const resource=request.method?'':workspaceResource(path)
+ return resource?workspaceRead(url,options,resource):fetch(url,options)
+}
+
 async function api(path,body,headers={}){
  const url=endpoint(path)
  const request={headers:{'X-Session':key,...headers}}
@@ -97,7 +137,7 @@ async function api(path,body,headers={}){
  if(path==='setup/check')request.signal=AbortSignal.timeout(12000)
  if(body&&targetGeneration)request.headers['X-Studio-Target']=targetGeneration
  if(body){request.headers['X-CSRFToken']=await csrfHeader();request.method='POST';if(body instanceof ArrayBuffer)request.body=body;else{request.body=JSON.stringify(body);request.headers['Content-Type']='application/json'}}
- const response=await fetch(url,{...request,redirect:'error'})
+ const response=await dashboardRequest(path,url,request)
  if(!response.ok)throw Error((await response.json().catch(()=>({}))).error||'Server unavailable. Check the launcher.')
  return path.startsWith('file/')?response.arrayBuffer():response.json()
 }
@@ -397,7 +437,7 @@ async function raw66(j,follow=false,local=null){
  note('Loading retained toolpath…')
  const id=String(j.raw)
  if(!/^(?:s[a-f0-9]{64}|j[a-f0-9]{32}|r[a-fA-F0-9]{1,16})$/.test(id))throw Error('Invalid retained toolpath identifier.')
- const r=await fetch('/api/toolpath66/'+encodeURIComponent(id),{headers:{'X-Session':key},redirect:'error'})
+ const r=await workspaceRead('/api/toolpath66/'+encodeURIComponent(id),{headers:{'X-Session':key},redirect:'error'},'the retained toolpath')
  if(!r.ok)throw Error((await r.json().catch(()=>({}))).error||'Toolpath no longer available.')
  b=await r.arrayBuffer()
  }
@@ -490,7 +530,7 @@ act(async()=>{try{view=setup($('model'))}catch{
  }else{
   await latest66()
   if(v===version&&!model&&!showing66){
-   const b=await fetch('/static/twist.stl').then(r=>r.arrayBuffer())
+   const b=await workspaceRead('/static/twist.stl',{},'the sample model').then(r=>r.arrayBuffer())
    if(v===version){show(b,'Twist cup.stl','Sample model');auto66=true}
   }
  }
@@ -925,21 +965,53 @@ $('vproof').onclick=act(async()=>{
  }
 })
 
-let refreshedWorker=false
+let workerCheck
+async function checkWorker(reg){
+ try{
+  await reg.update()
+  return ''
+ }catch{
+  return 'Browser notification update unavailable. Check the connection and site certificate.'
+ }
+}
+
+async function notificationCount(reg){
+ try{
+  const visible=await reg.getNotifications()
+  return visible.length+' active notifications.'
+ }catch{
+  return 'Notification count unavailable.'
+ }
+}
+
+async function pushReceipt(){
+ try{
+  const saved=await caches.match('/last-push-status')
+  if(!saved)return 'Waiting for a new push receipt.'
+  const last=await saved.json()
+  return last.text+' · '+mdate(last.at/1000)
+ }catch{
+  return 'Last push receipt unavailable.'
+ }
+}
+
 async function deviceStatus(){
  if(!isLAN||!('serviceWorker'in navigator)||!('Notification'in window))return
  const label=$('deliverycheck')
+ $('localtest').hidden=true
  try{
   const reg=await navigator.serviceWorker.getRegistration('/')
-  if(!reg||!await reg.pushManager.getSubscription()){label.textContent='No subscription on this browser.';alerts77.condition('browser-checks',null);return}
-  if(!refreshedWorker){refreshedWorker=true;await reg.update()}
-  const saved=await caches.match('/last-push-status')
-  const visible=await reg.getNotifications()
-  const last=saved?await saved.json():null
-  label.textContent='Permission '+Notification.permission+' · '+visible.length+' active notifications. '+(last?last.text+' · '+mdate(last.at/1000):'Waiting for a new push receipt.')
+  if(!reg||!await reg.pushManager.getSubscription()){
+   label.textContent='No subscription on this browser.'
+   return
+  }
   $('localtest').hidden=Notification.permission!=='granted'
-  alerts77.condition('browser-checks',null)
- }catch(e){label.textContent='Browser checks unavailable · '+e.name;alerts77.condition('browser-checks',label.textContent,1,'settings')}
+  workerCheck??=checkWorker(reg)
+  const details=await Promise.all([notificationCount(reg),pushReceipt(),workerCheck])
+  label.textContent=['Permission '+Notification.permission,...details].filter(Boolean).join(' · ')
+ }catch{
+  label.textContent='Cannot verify this browser’s subscription. Check site permissions and test notification delivery.'
+ }
 }
 $('localtest').onclick=async()=>{
  try{
