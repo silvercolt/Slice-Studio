@@ -241,7 +241,16 @@ def test_coordinator_requires_separate_higher_release(tmp_path, monkeypatch):
     assert calls == [(old, new, vault)]
 
 
-def test_model_stream(tmp_path):
+def test_model_stream():
+    from pathlib import Path
+    from tempfile import TemporaryDirectory
+
+    # The isolated validation container mounts /tmp noexec.
+    with TemporaryDirectory(dir=Path.cwd()) as work:
+        check_model_stream(Path(work))
+
+
+def check_model_stream(tmp_path):
     import os
     import subprocess
     from pathlib import Path
