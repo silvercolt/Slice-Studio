@@ -726,7 +726,8 @@ badge82.onclick=()=>{
 
 let mBusy=false,sBusy=false,objectURL
 async function updateMonitor(){
- refreshFleet(api)
+ // Fleet refresh handles offline peers independently of this camera.
+ void refreshFleet(api)
  if(mBusy)return
  mBusy=true
  try{
