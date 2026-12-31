@@ -10,9 +10,11 @@ services:
     environment:
       <<: *core
       STUDIO_EXECUTION: "/var/opt/slice-execution/${STUDIO_PRINTER_ID:?Select a printer}"
-      BROKER_WORK: "/var/opt/slice-execution/${STUDIO_PRINTER_ID}/work"
+      BROKER_WORK: "${STUDIO_WORK:?Provide the private per-printer work directory}"
   lan:
-    environment: *core
+    environment:
+      <<: *core
+      STUDIO_STAGING: "${STUDIO_STAGING:?Provide the private per-printer staging directory}"
     volumes:
       - type: bind
         source: /var/opt/slice-execution/${STUDIO_PRINTER_ID}/pair
