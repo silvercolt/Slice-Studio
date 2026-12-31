@@ -117,3 +117,27 @@ Persist the effective machine, process, slot materials, nozzle, filament, plate 
 For managed Core only, extend ADR-006 with a one-time receiver. Require two recent live captures, physical confirmation, an idle printer and an independently verified binding. Only the receiver can create the first reference set. The connector reads it without write access. Keep offline import for manual installations. Neither flow grants permission to start a print.
 
 **Cost, alternatives and recovery.** Per-printer processes consume more memory than a shared process. They isolate existing global state and keep each session on one authenticated destination. Switching a global URL would allow in-flight calls to move to another printer. A privileged web installer would violate ADR-010. On failure preserve the original installation. Disable the destination, restore its matching state and reverify before enabling it. Test disconnects, wrong targets, concurrent jobs, lock contention and interrupted initialization using fixtures. Covers ASR-07, ASR-13 through ASR-15.
+
+## ADR-014 · Proposed · One Core launch and shared setup checks
+
+**Context.** ADR-006 and ADR-013 preserve operator control. The current setup path repeats known configuration and leaves installation failures for the operator to interpret. The [1.6 plan](release-1.6.md) targets ASR-15 through ASR-17.
+
+**Decision.** Package one versioned Compose entry point per approved destination. Resolve only approved inputs. Keep host trust establishment outside the UI. A read-only check service in the existing application derives required steps from registration, hardware, calibration and component evidence. The wizard and Settings use the same result and the same authenticated action handlers. Checks return a stable code, state, required flag, freshness, owner and an allowlisted action identifier. No arbitrary command, endpoint or raw diagnostic enters the browser.
+
+Persist only a versioned progress hint and existing operator choices. Map older step indices to the first unmet requirement. Invalidate stale progress on binding changes. Never persist a fresh check, confirmation or live image as progress. Make retries idempotent and reconcile uncertain outcomes before retry. The optional module panel cannot grant itself image trust or disable existing monitoring.
+
+**Alternatives and cost.** A privileged all-in-one installer removes prerequisites at the cost of host authority. A second setup-only configuration store drifts from Settings. Shared checks require explicit migration tests and maintenance of a packaged deployment definition.
+
+**Recovery and evidence.** Retain manual installation and the previous compatible project definition. Restore paired application and state snapshots while idle. W61–W63 must demonstrate clean launch, interruption, stale evidence, component failure and keyboard-only recovery before acceptance.
+
+## ADR-015 · Proposed · Scoped chat access and separate human execution
+
+**Context.** ADR-005 and ADR-012 require unambiguous ownership. A shared conversation can refer to jobs on different installations. A selected tab, prompt or filename cannot convey authority. Covers ASR-07, ASR-18 and ASR-19.
+
+**Decision.** Add an optional authenticated MCP adapter using the existing application contracts. Each destination authorizes its own client grant. The adapter combines only authorized summaries and has no direct printer or engine access. Use an established authenticated client flow with a one-use, expiring pairing challenge confirmed in Settings. Require a reviewed transport and credential-storage design before enabling pairing. Default to read access. Require a separately granted preparation scope for slicing and staging. Check scope at dispatch and again at the destination. Refuse ambiguous targets, stale grants and automatic fallback.
+
+A review reference locates work only. The authenticated dashboard reloads authoritative evidence and retains separate transfer and start approvals. Tie operator, client, grant revision, destination binding, job, hardware and artifact to the review. Recheck before each action. Require a fresh review after revocation or a changed binding. Keep sanitized outcomes and request IDs for reconciliation. Never log credentials, prompts or camera content.
+
+**Alternatives and cost.** Direct connector access would bypass destination policy. Shared long-lived credentials prevent independent revocation. Per-destination grants require pairing, expiry, revocation and explicit reconciliation after interrupted requests.
+
+**Recovery and evidence.** Disable the adapter, invalidate grants and pending reviews, and retain the existing single-printer path. Restores start with chat access disabled. C61, C62 and D61 must demonstrate isolation, revocation, duplicate requests, disconnected peers and human approval in simulation before acceptance.

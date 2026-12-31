@@ -11,6 +11,10 @@ Slice Studio is a human-supervised print workstation. A chat client may prepare 
 3. Implement a vertical slice with an observable acceptance test. Review the affected diagrams and security assumptions. Link the issue, decision and exact tested revision in the PR.
 4. Treat the backlog as the versioned plan and GitHub as the execution record. New items go after their prerequisites. Only a published release establishes availability.
 
+## Next release
+
+The proposed [1.6.0 release plan](release-1.6.md) covers a single prepared Core launch, three-screen onboarding, shared repair actions in Settings and scoped chat access. Review ADR-014 and ADR-015 before starting their implementation. The [1.5.0 plan](release-1.5.md) describes the baseline.
+
 ## Transition
 
 The current architecture uses one dashboard worker and local files. 1.1 adds an embedded preferences store and read-only diagnostics. 1.2 uses those contracts for interactive setup. 1.3 introduces the restricted component manager before enabling installation buttons. 1.4 prepares reversible lifecycle operations through the sequence below. 1.5 makes machine identity explicit across persistent records before supporting concurrent printers. 1.6 adds a constrained chat adapter. Proposed containers in the target model are not running services.
