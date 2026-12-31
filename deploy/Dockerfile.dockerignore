@@ -18,6 +18,9 @@
 !slice
 !slicer_runtime.py
 !box42.py
+!compose.execution.yaml
+!compose.calibration.yaml
+!core_workers.py
 !reference_scope.py
 !dashboard/first_references.py
 !dashboard/setup_checks.py

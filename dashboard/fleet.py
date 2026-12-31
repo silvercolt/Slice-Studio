@@ -174,6 +174,7 @@ def install(app, root):
             "/api/fleet",
             "/api/setup",
             "/api/setup/check",
+            "/api/setup/calibrate",
             "/api/preferences",
             "/api/hardware",
         }:

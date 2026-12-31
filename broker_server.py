@@ -14,6 +14,7 @@ from pathlib import Path
 import broker_jobs
 import broker_workers
 import component_catalog
+import core_workers
 import component_install
 import execution
 import target_scope
@@ -233,7 +234,9 @@ def serve():
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(message)s")
     os.umask(0o077)
     execution.check()
-    INSTALLER.restore(component_catalog.verified(TRUST))
+    images = component_catalog.verified(TRUST)
+    core_workers.start(images)
+    INSTALLER.restore(images)
     for item in ("stream66.py", "model/detect.py"):
         dest = WORK / Path(item).name
         shutil.copyfile(Path("dashboard/v61") / item, dest)

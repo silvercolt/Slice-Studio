@@ -50,7 +50,7 @@ def site(tmp_path, monkeypatch):
     app = Flask(__name__)
     app.secret_key = os.urandom(32)
     app.add_url_rule(
-        "/calibrate", "calibrate", lambda: first.submit(lambda: EXPECTED), methods=["POST"]
+        "/calibrate", "fixture_calibrate", lambda: first.submit(lambda: EXPECTED), methods=["POST"]
     )
     client = app.test_client()
     with app.test_request_context(base_url="https://studio.invalid"):
