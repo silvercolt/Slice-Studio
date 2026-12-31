@@ -14,7 +14,11 @@ done
 ids=()
 for ref in "$@"; do
   if [[ "$ref" == disabled && ${#ids[@]} == 3 ]]; then ids+=(disabled); continue; fi
-  id=$(docker image inspect --format '{{.Id}}' "$ref")
+  if (( ${#ids[@]} ));then
+    id=$(python3 "$(dirname "$0")/resolve_worker.py" "$ref")
+  else
+    id=$(docker image inspect --format '{{.Id}}' "$ref")
+  fi
   [[ "$id" =~ ^sha256:[a-f0-9]{64}$ ]] || exit 1
   printf 'Approving %s %s\n' "$ref" "$id"
   ids+=("$id")

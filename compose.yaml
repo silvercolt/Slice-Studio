@@ -27,12 +27,13 @@ services:
     <<: *dashboard
     profiles: [printer]
     working_dir: /opt/slice-studio
-    group_add: ["${STUDIO_ENGINE_GID:-65534}"]
+    group_add: ["${STUDIO_ENGINE_GID:-65534}", "${STUDIO_SOCKET_GID:-65533}"]
     environment:
       STUDIO_VISION: ${STUDIO_VISION:-0}
       MOONRAKER_URL: ${MOONRAKER_URL:-http://127.0.0.1:7125}
       DOCKER_HOST: unix:///run/studio-engine.sock
       STUDIO_ENGINE_ID: "${STUDIO_ENGINE_ID:-}"
+      STUDIO_EXTERNAL_ENGINE: "${STUDIO_EXTERNAL_ENGINE:-}"
       STUDIO_ENGINE_GID: "${STUDIO_ENGINE_GID:-}"
       BROKER_WORK: "${STUDIO_WORK:-/var/opt/slice-execution/work}"
     volumes:
