@@ -39,5 +39,5 @@ connector_stack() {
   require_engine
   export STUDIO_EXECUTION_IMAGE
   STUDIO_EXECUTION_IMAGE=$(python3 deploy/resolve_worker.py "$STUDIO_CONNECTOR_IMAGE")
-  engine compose -p slice-workers -f compose.execution.yaml "$@"
+  engine compose -p "slice-workers${STUDIO_PRINTER_ID:+-$STUDIO_PRINTER_ID}" -f compose.execution.yaml "$@"
 }

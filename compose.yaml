@@ -1,4 +1,4 @@
-name: slice-studio
+name: slice-studio${STUDIO_PRINTER_ID:+-}${STUDIO_PRINTER_ID:-}
 x-dashboard: &dashboard
   image: ${STUDIO_DASHBOARD_IMAGE:-slice-studio-dashboard:local}
   user: "${STUDIO_UID:?Use bash studio}:${STUDIO_GID:?Use bash studio}"
@@ -17,6 +17,8 @@ services:
     network_mode: host
     stdin_open: true
     environment:
+      STUDIO_PRINTER_ID: "${STUDIO_PRINTER_ID:-}"
+      STUDIO_BINDING_REVISION: "${STUDIO_BINDING_REVISION:-}"
       STUDIO_SETUP_PRINTER: ${MOONRAKER_URL:-}
       STUDIO_SETUP_CAMERA: ${CAMERA_BASE:-}
     volumes:
@@ -30,7 +32,11 @@ services:
     group_add: ["${STUDIO_ENGINE_GID:-65534}", "${STUDIO_SOCKET_GID:-65533}"]
     environment:
       STUDIO_VISION: ${STUDIO_VISION:-0}
+      STUDIO_PRINTER_ID: "${STUDIO_PRINTER_ID:-}"
+      STUDIO_BINDING_REVISION: "${STUDIO_BINDING_REVISION:-}"
       MOONRAKER_URL: ${MOONRAKER_URL:-http://127.0.0.1:7125}
+      CAMERA_BASE: ${CAMERA_BASE:-http://127.0.0.1:10088}
+      STUDIO_EXECUTION: "${STUDIO_EXECUTION:-/var/opt/slice-execution}"
       DOCKER_HOST: unix:///run/studio-engine.sock
       STUDIO_ENGINE_ID: "${STUDIO_ENGINE_ID:-}"
       STUDIO_EXTERNAL_ENGINE: "${STUDIO_EXTERNAL_ENGINE:-}"
@@ -77,6 +83,8 @@ services:
       STUDIO_EMAIL: ${STUDIO_EMAIL:-}
       STUDIO_VISION: ${STUDIO_VISION:-0}
       STUDIO_DETECTOR: ${STUDIO_DETECTOR:-slice-studio-vision:local}
+      STUDIO_PRINTER_ID: "${STUDIO_PRINTER_ID:-}"
+      STUDIO_BINDING_REVISION: "${STUDIO_BINDING_REVISION:-}"
       MOONRAKER_URL: ${MOONRAKER_URL:-http://127.0.0.1:7125}
       CAMERA_BASE: ${CAMERA_BASE:-http://127.0.0.1:10088}
       PYTHONPATH: /opt/slice-studio
@@ -98,7 +106,7 @@ services:
       - "${STUDIO_PRIVATE:-${STUDIO_ROOT}.state}/vision:/state/vision"
       - "${STUDIO_PRIVATE:-${STUDIO_ROOT}.state}/template:/state/template:ro"
       - "${STUDIO_MANAGER:-${STUDIO_ROOT}.manager}/ipc:/run/slice-broker:ro"
-      - /var/opt/qidi-mcp/staging:/var/opt/qidi-mcp/staging
+      - "${STUDIO_STAGING:-/var/opt/qidi-mcp/staging}:/var/opt/qidi-mcp/staging"
       - type: bind
         source: ${STUDIO_CERT:-/nonexistent/studio-cert}
         target: /tls/cert.pem

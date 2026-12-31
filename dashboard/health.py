@@ -1,6 +1,7 @@
 """Read-only evidence for the Settings page. No machine commands."""
 
 import broker_client
+import target_scope
 import readiness
 import threading
 import logging
@@ -16,7 +17,13 @@ from flask import jsonify, request
 
 def inspect_local(kind):
     commands = {
-        "connector": ["container", "inspect", "--format", "{{.State.Running}}", "qidi-mcp"],
+        "connector": [
+            "container",
+            "inspect",
+            "--format",
+            "{{.State.Running}}",
+            target_scope.connector_name(),
+        ],
         "slicer": ["image", "inspect", "--format", "{{.Id}}", "slice-studio-qidi:2.7.2.73"],
     }
     try:
@@ -31,6 +38,8 @@ def inspect_local(kind):
         return "Unknown"
     output = result.stdout.strip()
     if kind == "connector":
+        if output == "waiting":
+            return "Waiting for calibration"
         return "Running" if output == "true" else "Stopped"
     return "Installed" if output.startswith("sha256:") else "Unknown"
 

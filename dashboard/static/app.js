@@ -70,6 +70,8 @@ function endpoint(path){
  if(url.origin!==location.origin||url.pathname!=='/api/'+route||url.hash)throw Error('Invalid dashboard request.')
  return url
 }
+const targetGeneration=document.querySelector('meta[name="studio-target"]')?.content
+const reviewed=row=>row.reviewScope?{'X-Review':row.reviewScope}:{}
 let pendingToken
 async function csrfHeader(){
  if(!pendingToken){
@@ -89,6 +91,7 @@ async function api(path,body,headers={}){
  if(body&&box?.hardware)request.headers['X-Hardware-Revision']=String(box.hardware.revision)
  if(path==='components'||path==='hardware'||path==='health'||path==='preferences'||path==='setup')request.signal=AbortSignal.timeout(8000)
  if(path==='setup/check')request.signal=AbortSignal.timeout(12000)
+ if(body&&targetGeneration)request.headers['X-Studio-Target']=targetGeneration
  if(body){request.headers['X-CSRFToken']=await csrfHeader();request.method='POST';if(body instanceof ArrayBuffer)request.body=body;else{request.body=JSON.stringify(body);request.headers['Content-Type']='application/json'}}
  const response=await fetch(url,{...request,redirect:'error'})
  if(!response.ok)throw Error((await response.json().catch(()=>({}))).error||'Server unavailable. Check the launcher.')
@@ -1019,7 +1022,7 @@ function renderSlice84(){
     if(busy84||j!==selected84()||!window.confirm('Apply these persistent Box mappings?\n'+next+'\nNo loading, uploading or printing.'))return
     lock84(true);$('apply89').disabled=true
     try{
-     const r=await api('staged/'+j.id+'/map-tools',{confirmMapping:true,hash:j.hash,observed:j.observed})
+     const r=await api('staged/'+j.id+'/map-tools',{confirmMapping:true,hash:j.hash,observed:j.observed},reviewed(j))
      if(!r.verified)throw Error('Mapping unconfirmed. Refresh Staged.')
     }catch(e){$('feedback84').textContent=e.message;return}
     finally{lock84(false);$('apply89').disabled=false}
@@ -1083,7 +1086,7 @@ $('push84').onclick=async()=>{
  $('feedback84').textContent='Checking all assigned spools and uploading this slice…'
  let receipt
  try{
-  receipt=await api('staged/'+j.id+'/upload',{confirmed:true,hash:j.hash})
+  receipt=await api('staged/'+j.id+'/upload',{confirmed:true,hash:j.hash},reviewed(j))
   if(!receipt?.filename||receipt.verified!==true||(j.multi?receipt.source_sha256:receipt.sha256)!==j.hash||receipt.print_started!==false||receipt.print_queued!==false)throw Error('Upload could not be verified.')
  }catch(e){
   j.blocked=e.message+' Refresh Staged and check On printer before retrying.'

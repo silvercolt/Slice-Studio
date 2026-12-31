@@ -4,6 +4,8 @@ set -euo pipefail
 cd "$(dirname "$0")"
 export STUDIO_ROOT="$(pwd -P)" STUDIO_UID="$(id -u)" STUDIO_GID="$(id -g)"
 source deploy/engine.sh
+source deploy/binding.sh
+bind_studio
 compose=(docker compose -f compose.yaml)
 hub=0
 unset STUDIO_PROOF STUDIO_OFFICIAL
@@ -127,11 +129,11 @@ case "${1:-demo}" in
       [[ -s "$f" ]] || { echo "Missing $f. See docs/DOCKER.md." >&2; exit 1; }
     done
     require_engine
-    [[ -w /var/opt/qidi-mcp/staging ]] || {
+    [[ -w $STUDIO_STAGING ]] || {
       echo "Check the Docker socket and staging directory. See docs/DOCKER.md." >&2; exit 1;
     }
     python3 -m tools.layout "$STUDIO_ROOT" "${STUDIO_PRIVATE:-$STUDIO_ROOT.state}"
-    if docker container inspect qidi-mcp >/dev/null 2>&1;then
+    if docker container inspect "qidi-mcp${STUDIO_PRINTER_ID:+-$STUDIO_PRINTER_ID}" >/dev/null 2>&1;then
       echo "Retire the old connector before switching engines." >&2
       exit 1
     fi

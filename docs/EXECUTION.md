@@ -2,6 +2,14 @@
 
 This 1.4 LAN deployment needs two distinct security domains. The operator engine runs the packaged LAN and broker images. The broker only receives the Unix endpoint of a different, rootless engine for the connector, slicer, detector and AI workers. The demo requires neither the worker socket nor printer access.
 
+## Named printer isolation in 1.5
+
+Each named printer uses a separate authenticated dashboard origin, checkout, broker socket and connector. The operator binding supplies a 32-character lowercase hexadecimal `STUDIO_PRINTER_ID`, a positive `STUDIO_BINDING_REVISION`, the printer and camera origins, and the dashboard address. Retain both ID and revision when restarting. Advance the revision when changing a binding. A single legacy printer without either variable retains its existing paths.
+
+The wrapper derives project names and a private execution tree under `/var/opt/slice-execution/<id>`. Each named tree has its own `work`, `staging`, `plate74` and calibration directories. The dedicated account needs read access to staged data. A custom execution path must also end with the verified ID. Never share a staging directory, writable worker directory, private manager, socket or calibration between devices. Named control requires the broker. A native launcher cannot select a named connector.
+
+The broker checks its configured binding against the running connector image, environment and actual mounts. The dashboard checks a fresh session and active printer generation for writes. Transfer and start use distinct single-use reviews. A printer change, expired review, different browser session, changed slot, hardware revision, connector restart or calibration change requires a new review. A rebind requires restaging. Reopen the selected dashboard after a restart. If an upload or physical result is uncertain, check that printer in person before retrying.
+
 ## Host preparation
 
 Use a dedicated locked Linux account without Docker, operator or sudo group membership. Configure subordinate UID and GID ranges, user namespaces, rootless networking, persistent user services and cgroup v2 delegation for CPU, memory and PIDs. Deny this account access to the operator home, signing directory, private configuration, staging writes and default Docker socket. Confirm after a reboot before relying on unattended operation.
