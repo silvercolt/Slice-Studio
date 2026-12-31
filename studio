@@ -7,6 +7,10 @@ source deploy/engine.sh
 source deploy/binding.sh
 bind_studio
 compose=(docker compose -f compose.yaml)
+if [[ -n ${STUDIO_FLEET_FILE:-} || -n ${STUDIO_FLEET_STATUS_ROOT:-} ]];then
+  : "${STUDIO_FLEET_FILE:?Missing fleet inventory}" "${STUDIO_FLEET_STATUS_ROOT:?Missing fleet exchange}" "${STUDIO_PRINTER_ID:?Select a fleet printer}"
+  compose+=(-f compose.fleet.yaml)
+fi
 hub=0
 unset STUDIO_PROOF STUDIO_OFFICIAL
 if [[ ${1:-} == hub ]]; then

@@ -59,7 +59,7 @@ def test_registration_revocation(named, tmp_path, monkeypatch):
         with pytest.raises(ValueError):
             broker_server.one_shot("slice", JOB, {}, None)
     path.unlink()
-    with pytest.raises(OSError):
+    with pytest.raises(ValueError):
         target_scope.require_enabled()
 
 

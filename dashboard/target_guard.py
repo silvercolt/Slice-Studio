@@ -147,7 +147,12 @@ def install(app, root):
     staged = views["staged84"]
     approval = views["approval"]
     views["staged84"] = lambda: transfer_rows(staged, tickets, root)
-    views["approval"] = lambda op: approve(approval, op, tickets, root)
+
+    def guarded_approval(op):
+        with hardware.lock(root):
+            return approve(approval, op, tickets, root)
+
+    views["approval"] = guarded_approval
 
     @app.before_request
     def confirm_transfer():

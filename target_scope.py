@@ -21,12 +21,18 @@ REGISTRATION = Path("/run/registration/registration.json")
 
 
 def require_enabled():
-    if os.getenv("STUDIO_FLEET") != "1":
+    fleet = os.getenv("STUDIO_FLEET")
+    if not fleet:
         return
     machine = printer()
-    if not machine or REGISTRATION.is_symlink() or REGISTRATION.stat().st_size > 65536:
+    path = (
+        REGISTRATION
+        if fleet == "1"
+        else Path(os.environ["STUDIO_FLEET_STATUS"]) / machine / "registration.json"
+    )
+    if not machine or path.is_symlink() or not path.is_file() or path.stat().st_size > 2048:
         raise ValueError("Invalid printer registration")
-    record = json.loads(REGISTRATION.read_bytes())
+    record = json.loads(path.read_bytes())
     revision = int(os.environ["STUDIO_BINDING_REVISION"])
     if (
         not isinstance(record, dict)
@@ -92,3 +98,21 @@ def check_connector(raw):
     }
     if required != observed:
         raise ValueError("Unexpected connector storage")
+
+
+def idle_report():
+    import component_install
+    import broker_client
+    from io import BytesIO
+
+    if os.getenv("STUDIO_FLEET") != "1":
+        raise ValueError("Fleet broker required")
+    require_enabled()
+    output = BytesIO()
+    broker_client.connect(["status"], None, output)
+    quiet = json.loads(output.getvalue())["busy"] is False and component_install.idle()
+    return [printer(), os.environ["STUDIO_BINDING_REVISION"], quiet]
+
+
+if __name__ == "__main__":
+    print(json.dumps(idle_report()))
