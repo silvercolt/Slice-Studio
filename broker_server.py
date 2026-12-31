@@ -15,6 +15,7 @@ import broker_jobs
 import broker_workers
 import component_catalog
 import component_install
+import execution
 from broker_client import ENDPOINT
 
 WORK = Path(os.environ.get("BROKER_WORK", "/work"))
@@ -157,6 +158,7 @@ class Handler(socketserver.BaseRequestHandler):
             self.request.settimeout(10)
             with self.request.makefile("rb", buffering=0) as source:
                 action, arg = parse(source.readline(96))
+                execution.check()
                 images = component_catalog.verified(TRUST)
                 logging.info("requested %s", action)
                 dispatch(self.request, source, action, arg, images)
@@ -170,6 +172,7 @@ class Handler(socketserver.BaseRequestHandler):
 def serve():
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(message)s")
     os.umask(0o077)
+    execution.check()
     INSTALLER.restore(component_catalog.verified(TRUST))
     for item in ("stream66.py", "model/detect.py"):
         dest = WORK / Path(item).name

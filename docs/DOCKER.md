@@ -1,6 +1,6 @@
 # Run Slice Studio with Docker
 
-Before any Hub wrapper command, [download publisher evidence](INSTALL.md) and export STUDIO_EVIDENCE. See [verification and offline recovery](COMPONENTS.md#verify-official-artifacts).
+For LAN mode prepare the [dedicated rootless engine](EXECUTION.md). Before any Hub wrapper command, [download publisher evidence](INSTALL.md) and export STUDIO_EVIDENCE. See [verification and offline recovery](COMPONENTS.md#verify-official-artifacts).
 
 For Compose, follow [Settings → Components](COMPONENTS.md#install-optional-components-from-settings) to install Detect Agent and optional local AI review. The manual detector build is the host-managed alternative.
 

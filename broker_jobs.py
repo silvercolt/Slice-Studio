@@ -1,6 +1,7 @@
 """Only a private copy of validated input files is exposed to a slicer container."""
 
 import os
+import execution
 import re
 import shutil
 import stat
@@ -67,6 +68,8 @@ def run_job(action, identifier, root, work, image):
             with tempfile.TemporaryDirectory(dir=work) as name:
                 scratch = Path(name)
                 populate(source, scratch, multi)
+                if os.getenv("STUDIO_ENGINE_ID"):
+                    execution.share(scratch)
                 cmd = slicer(scratch, image, multi)
                 result = subprocess.run(
                     cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, check=True, timeout=890
@@ -97,7 +100,7 @@ def slicer(job, image, multi):
         "--ulimit",
         "fsize=134217728:134217728",
         "--user",
-        f"{os.getuid()}:{os.getgid()}",
+        "0:0" if os.getenv("STUDIO_ENGINE_ID") else f"{os.getuid()}:{os.getgid()}",
         "-v",
         f"{job}:/job",
         "-w",

@@ -6,6 +6,7 @@
 !component_install.py
 !dashboard/components.py
 !broker_client.py
+!execution.py
 !broker_jobs.py
 !broker_server.py
 !broker_workers.py

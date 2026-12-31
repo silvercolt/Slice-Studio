@@ -3,7 +3,7 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 export STUDIO_ROOT="$(pwd -P)" STUDIO_UID="$(id -u)" STUDIO_GID="$(id -g)"
-export SOCKET_GID="$(stat -c %g /var/run/docker.sock 2>/dev/null || echo 65534)"
+source deploy/engine.sh
 compose=(docker compose -f compose.yaml)
 hub=0
 unset STUDIO_PROOF STUDIO_OFFICIAL
@@ -109,6 +109,7 @@ case "${1:-demo}" in
     elif ! docker image inspect "$detector" >/dev/null 2>&1; then
       detector=disabled
     fi
+    import_workers "$STUDIO_CONNECTOR_IMAGE" slice-studio-qidi:2.7.2.73 "$detector"
     exec bash deploy/approve.sh "$STUDIO_DASHBOARD_IMAGE" "$STUDIO_CONNECTOR_IMAGE" slice-studio-qidi:2.7.2.73 "$detector"
     ;;
   up)
@@ -119,19 +120,29 @@ case "${1:-demo}" in
     for f in dashboard/lan/login.hash connector/calibration/{empty.jpg,chain.rgb,checksums.env} profiles/machine.json; do
       [[ -s "$f" ]] || { echo "Missing $f. See docs/DOCKER.md." >&2; exit 1; }
     done
-    [[ -S /var/run/docker.sock && -w /var/opt/qidi-mcp/staging ]] || {
+    require_engine
+    [[ -w /var/opt/qidi-mcp/staging ]] || {
       echo "Check the Docker socket and staging directory. See docs/DOCKER.md." >&2; exit 1;
     }
     python3 -m tools.layout "$STUDIO_ROOT" "${STUDIO_PRIVATE:-$STUDIO_ROOT.state}"
-    mkdir -p -m 0700 connector/plate74
-    exec "${compose[@]}" up -d --no-build connector broker lan
+    if docker container inspect qidi-mcp >/dev/null 2>&1;then
+      echo "Retire the old connector before switching engines." >&2
+      exit 1
+    fi
+    for item in empty.jpg chain.rgb;do
+      cmp "connector/calibration/$item" "${STUDIO_EXECUTION:-/var/opt/slice-execution}/calibration/$item"
+    done
+    connector_stack up -d --no-build --pull never connector
+    exec "${compose[@]}" up -d --no-build broker lan
     ;;
   slice)
     shift
     exec "${compose[@]}" exec -T lan python slice "$@"
     ;;
-  down) exec "${compose[@]}" --profile printer down ;;
-  logs) exec "${compose[@]}" --profile printer logs --tail 80 lan connector broker ;;
+  down)
+    "${compose[@]}" --profile printer down
+    connector_stack down ;;
+  logs) exec "${compose[@]}" --profile printer logs --tail 80 lan broker ;;
   config) exec "${compose[@]}" --profile printer --profile images config --quiet ;;
   *) echo "Usage: bash studio [hub] [demo|init|password|push|build|vision|calibrate|trust|slice|up|down|logs|config]" >&2; exit 2 ;;
 esac
