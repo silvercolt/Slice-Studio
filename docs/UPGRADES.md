@@ -15,6 +15,14 @@ python3 -m tools.lifecycle /srv/studio/current-release /srv/studio/next-release 
 
 The coordinator checks both catalogs and the current instance, blocks competing broker writes and checks idle telemetry before stopping. It snapshots private data into a new transaction directory and seeds a clean candidate from the verified copy. It waits for two increasing observations from the expected revision, attempt and instance. The running service must report ready and the independent printer check must still indicate idle.
 
+## Fleet maintenance
+
+Keep other printers online but idle. Export the same operator inventory and status exchange as the selected installation. Use the [named recovery procedure](RECOVERY.md#named-printers-and-fleet-recovery) for each member. Use one maintenance session and one shared vault lock. Suspend submissions and control requests from every client for the entire window.
+
+The host checks each registration, the selected printer’s identity and fresh summaries before stopping. It independently queries the selected printer and asks each peer broker to confirm its own idle telemetry and operation lock. Disabled, missing, stale, paused or busy peers block promotion. During the selected stack’s downtime its own summary is unavailable by design, so direct telemetry remains mandatory. Every peer must continue reporting. These checks are observations and cannot freeze external printer clients.
+
+Promotion reuses the live registration exchange and the same private printer staging directory. A disabled copy of the registration remains in the verified snapshot for manual disaster recovery. If the inventory, bindings or active printer change, halt maintenance, reconcile state and restart verification before retrying.
+
 ## Interrupted switch
 
 Inspect the newest transaction.json under the vault. **promoted** means the candidate is active. **rolled-back** means the candidate failed and the previous deployment returned healthy. A failed promotion exits unsuccessfully even when rollback succeeds. Retain the candidate for diagnosis.

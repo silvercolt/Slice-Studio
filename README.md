@@ -29,6 +29,10 @@ This preview runs `silvercolt/slice-studio:1.5.0` on loopback and keeps sample d
 
 [Copy the example docker-compose.yml](docs/INSTALL.md#1-docker-compose-with-prebuilt-images) · [Build and run from source](docs/INSTALL.md#2-docker-build-and-run-from-source) · [Run without containers](docs/INSTALL.md#3-non-containerized-python-setup)
 
+## Set up a printer
+
+On a [prepared Studio Core installation](docs/FLEET.md), open **Gear → Setup Wizard**. Confirm the printer and camera, select hardware, install first calibration references and choose optional monitoring. Use **Settings** to change those choices later. The header switches between approved printers and Monitor shows their active jobs. Initial host provisioning and new trusted endpoints still require an administrator.
+
 ## Before printing
 
 Review [component management and local image approval](docs/COMPONENTS.md) before starting a private Compose deployment.
@@ -37,7 +41,7 @@ Open **gear → Settings** for [preferences, service health and upgrade instruct
 
 Use the [resumable setup and visual calibration guide](docs/SETUP.md#calibrate-the-empty-bed) for printer checks and first-time references. Open **gear → Setup Wizard** in the dashboard or follow the [guided Docker setup](docs/SETUP.md) to configure the printer connector and optional Detect Agent. The v1.0.0 image uses the written guide only.
 
-The current setup supports **one QIDI Plus4 with QIDI Box**, a 0.4 mm nozzle, 1.75 mm filament and a textured PEI plate. Supply QIDI Studio separately for slicing. Codex, Fusion and printer connections require their own setup.
+The verified physical baseline is **QIDI Plus4 with QIDI Box**, a 0.4 mm nozzle, 1.75 mm filament and a textured PEI plate. See [hardware compatibility](docs/HARDWARE.md) before selecting alternatives. Supply QIDI Studio separately for slicing. Codex, Fusion and printer connections require their own setup.
 
 **Inspect the machine and approve each print locally.** Staging or uploading a job never starts it. Stay present during printing, even with camera alerts enabled.
 

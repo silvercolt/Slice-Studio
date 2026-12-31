@@ -4,6 +4,7 @@ import argparse
 import hashlib
 import json
 import os
+import re
 import shutil
 import sqlite3
 import stat
@@ -128,21 +129,117 @@ def check_destination(target, sources):
         raise ValueError("Choose an unused destination outside the source")
 
 
+def bounded_record(path, limit=2048):
+    if path.resolve() != path:
+        raise ValueError("Linked fleet metadata")
+    flags = os.O_RDONLY | os.O_NONBLOCK | os.O_NOFOLLOW
+    with os.fdopen(os.open(path, flags), "rb") as stream:
+        meta = os.fstat(stream.fileno())
+        if not stat.S_ISREG(meta.st_mode) or meta.st_nlink != 1 or meta.st_size > limit:
+            raise ValueError("Invalid fleet metadata")
+        data = json.loads(stream.read(limit + 1))
+    if not isinstance(data, dict) or type(data.get("schema")) is not int or data["schema"] != 1:
+        raise ValueError("Invalid fleet schema")
+    return data
+
+
+def fleet_paths():
+    inventory = os.getenv("STUDIO_FLEET_FILE")
+    statuses = os.getenv("STUDIO_FLEET_STATUS_ROOT")
+    if not inventory and not statuses:
+        return None
+    if (
+        not inventory
+        or not statuses
+        or not Path(inventory).is_absolute()
+        or not Path(statuses).is_absolute()
+    ):
+        raise ValueError("Set both absolute fleet paths")
+    return Path(inventory), Path(statuses)
+
+
+def registration(statuses, device, revision):
+    if not re.fullmatch("[a-f0-9]{32}", device):
+        raise ValueError("Invalid printer identity")
+    data = bounded_record(statuses / device / "registration.json")
+    if (
+        data.get("id") != device
+        or type(data.get("revision")) is not int
+        or data["revision"] != revision
+        or revision < 1
+    ):
+        raise ValueError("Wrong printer registration")
+    if (
+        type(data.get("version")) is not int
+        or data["version"] < 1
+        or type(data.get("enabled")) is not bool
+    ):
+        raise ValueError("Invalid registration version")
+    label = data.get("label")
+    if not isinstance(label, str) or not label.isprintable() or not 1 <= len(label.strip()) <= 32:
+        raise ValueError("Invalid printer label")
+    return data
+
+
+def save_registration(data, items):
+    paths = fleet_paths()
+    if not paths:
+        return
+    device = os.environ["STUDIO_PRINTER_ID"]
+    if bounded_record(data / "dashboard/monitor/printer.json").get("id") != device:
+        raise ValueError("Wrong recovery source")
+    revision = int(os.environ["STUDIO_BINDING_REVISION"])
+    saved = registration(paths[1], device, revision)
+    disabled = dict(
+        schema=1,
+        id=device,
+        revision=revision,
+        version=saved["version"] + 1,
+        label=saved["label"],
+        enabled=False,
+    )
+    key = f"fleet/{device}/registration.json"
+    path = data / key
+    path.parent.mkdir(parents=True, mode=0o700)
+    path.write_text(json.dumps(disabled))
+    path.chmod(0o600)
+    items[key] = checksum(path)
+
+
+def staging_path(root):
+    device = os.getenv("STUDIO_PRINTER_ID")
+    if not device:
+        return Path(os.getenv("STUDIO_STAGING", root / "staging"))
+    if not re.fullmatch("[a-f0-9]{32}", device):
+        raise ValueError("Invalid printer identity")
+    execution = Path(os.getenv("STUDIO_EXECUTION", "/var/opt/slice-execution/" + device))
+    staging = Path(os.getenv("STUDIO_STAGING", execution / "staging"))
+    if execution.name != device or staging != execution / "staging" or not staging.is_dir():
+        raise ValueError("Missing printer-specific staging")
+    return staging
+
+
 def snapshot(root, target, *, connector=None, staging=None, manager=None, private=None):
     connector = connector or root / "connector"
-    staging = staging or root / "staging"
+    if os.getenv("STUDIO_PRINTER_ID") and staging and staging != staging_path(root):
+        raise ValueError("Wrong printer staging")
+    staging = staging or staging_path(root)
     default = root.with_name(root.name + ".state")
     if private is None and default.exists():
         private = default
     if private and not (private / "vision").is_dir():
         raise ValueError("Missing migrated vision state")
-    check_destination(target, [root, connector, staging, manager or root, private or root])
+    paths = fleet_paths()
+    check_destination(
+        target, [root, connector, staging, manager or root, private or root, *(paths or ())]
+    )
     with tempfile.TemporaryDirectory(dir=target.parent) as temp:
         bundle = Path(temp) / "snapshot"
         data = bundle / "data"
         data.mkdir(mode=0o700, parents=True)
         bundle.chmod(0o700)
         items = copy_state(root, data, connector, staging, manager, private)
+        save_registration(data, items)
         if inventory(data) != items:
             raise ValueError("Copy changed")
         manifest = bundle / "manifest.json"

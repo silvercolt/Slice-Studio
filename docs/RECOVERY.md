@@ -28,6 +28,14 @@ With all writers stopped, take and rehearse a backup before the first 1.4 LAN st
 The packaged LAN process uses immutable application files and separate data mounts. Existing jobs, settings, evidence and profiles retain their host paths. Host initialization and build commands retain operator permissions. Keep the original checkout and credential mounts private. For rollback while idle, reconcile newer data from the private directory with a verified restore in a clean checkout before starting the old version. Do not reuse stale auto-pause policy. SMTP credentials remain a separate read-only mount. Rotate push keys while stopped and explicitly provision the new pair in the private vision directory.
 
 
+## Named printers and fleet recovery
+
+Use one snapshot and one fresh restore directory per printer. Keep the corresponding private environment, inventory and credentials in separate operator storage. Export the same `STUDIO_PRINTER_ID`, `STUDIO_BINDING_REVISION`, `STUDIO_FLEET_FILE`, `STUDIO_FLEET_STATUS_ROOT` and `STUDIO_EXECUTION` values as the selected installation. Verify the physical target, stop its writers, and preserve the calibration and active plate references through the dedicated account. Never relax its permissions for backup.
+
+Use the backup command above with `--staging "$STUDIO_EXECUTION/staging"` instead of the legacy staging path. If `STUDIO_STAGING` is exported it must match this directory. Verify the restored ID, slot and hardware profiles, calibration, job counts and history. Missing or mismatched registrations prevent a fleet snapshot. A verified restore contains only this printer’s registration under `fleet/<id>/registration.json`, with its label and binding revision preserved, a new edit counter and **enabled set to false**. Camera summaries, running controls and pending review tickets are excluded from this registration.
+
+For disaster recovery, use a fresh status directory for that printer. Restore the disabled registration there while stopped. Never overwrite another member’s directory. Keep old staging files for reconciliation only, discard pending approvals and restage reviewed jobs. Confirm the private endpoint, calibration and live camera on the physical machine before enabling it in Settings. Recheck independent monitoring before resuming fleet operations.
+
 For subsequent compatible releases, see [controlled upgrades](UPGRADES.md).
 
 ## Adopt a legacy printer backup

@@ -26,5 +26,6 @@ Read top to bottom. Each row is an independently testable increment. The prerequ
 | P53 | 1.5.0 | D51 | ASR-07 | ADR-005 | Register printers and select explicit targets | Isolate concurrent sessions and verify device and camera bindings. |
 | P54 | 1.5.0 | P53 | ASR-07 | ADR-012 | Scope commands, staging and approvals | Reject cross-device operations and stale approvals under concurrent dispatch. |
 | P55 | 1.5.0 | P54 | ASR-14 | ADR-012 | Monitor simultaneous jobs independently | Disconnect one fixture without interrupting the other or mixing alerts. |
-| D52 | 1.5.0 | P55 | ASR-14 | ADR-012 | Verify multi-printer isolation and recovery (#19) | Rehearse concurrent jobs, backup, restore and single-printer compatibility. |
+| W51 | 1.5.0 | P55 | ASR-15 | ADR-013 | Managed Core onboarding and Settings | Verify live-only initial calibration on fixtures and browser setup after Core launch. |
+| D52 | 1.5.0 | W51 | ASR-14 | ADR-012 | Verify multi-printer isolation and recovery (#19) | Rehearse concurrent jobs, backup, restore and single-printer compatibility. |
 | C61 | 1.6.0 | D52 | ASR-07 | ADR-005 | Expose scoped MCP and chat tools | Test read-only defaults, wrong-target denial and human approval for writes. |

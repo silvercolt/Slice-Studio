@@ -4,7 +4,7 @@ For Compose, follow [Settings → Components](COMPONENTS.md#install-optional-com
 
 [Slice Studio](../README.md) / [Installation options](INSTALL.md)
 
-Open **gear → Setup Wizard** in the dashboard header or follow this page from a terminal. Choose **Start setup** on the first visit. **Continue** and **Back** save the selected path, image source and step on this installation. Close the guide and use **Resume setup** after restarting. **Skip for now** hides the prompt without clearing progress. Reopen from the gear and choose **Start over** to reset the guide only. **Finish** dismisses the prompt. Host commands remain manual.
+Open **gear → Setup Wizard** in the dashboard header or follow this page from a terminal. Choose **Start setup** on the first visit. **Continue** and **Back** save the selected path, image source and step on this installation. Close the guide and use **Resume setup** after restarting. **Skip for now** hides the prompt without clearing progress. Reopen from the gear and choose **Start over** to reset the guide only. **Finish** dismisses the prompt. The following manual steps apply to legacy and self-managed installs. For browser setup after the initial Compose launch see [Studio Core](FLEET.md).
 
 Progress is shared across sessions. If another operator saves first, reload before continuing. The additive setup table in the private [preferences database](SETTINGS.md) contains no URLs, images, keys or approvals. A disposable container loses progress on removal. Version 1.1 ignores this table when rolling back. If storage is unavailable you can review the guide without saving. **The v1.0.0 dashboard predates the wizard.** Use this page with its matching release checkout, or build the current source for the interactive guide.
 
