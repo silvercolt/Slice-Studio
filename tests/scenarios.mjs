@@ -134,6 +134,7 @@ async function history({go,page,click,text,id,j,submitted,last,state}){
 async function rawLayers({state,go,page,text,click,stl}){
  state.latest={raw:'r12',name:'print.gcode',stageAt:1700000000}
  await goRaw(page)
+ await page.waitForSelector('#slice:enabled')
  await text('#source','Sample model')
  assert.ok(await page.isVisible('[data-slot]'))
  assert.ok(await page.isEnabled('#slice'))
