@@ -1,8 +1,9 @@
 """Fixed network-isolated inference commands."""
 
+import os
 from pathlib import Path
 
-ENGINE = Path("/var/opt/slice-studio/engine")
+ENGINE = Path(os.getenv("STUDIO_EXTERNAL_ENGINE") or "/var/opt/slice-studio/engine")
 
 RUNNER = """import sys,subprocess,json,signal
 for_request=sys.stdin

@@ -59,3 +59,40 @@ def test_work_permissions(tmp_path, monkeypatch):
     (scratch / "bad").symlink_to(tmp_path)
     with pytest.raises(ValueError):
         e.share(scratch)
+
+
+def test_transfer_identity(monkeypatch):
+    from deploy import resolve_worker as worker
+
+    source = dict(
+        Id="sha256:" + "0" * 64,
+        Architecture="amd64",
+        Os="linux",
+        RootFS=dict(Layers=["a", "b"]),
+        Config=dict(User="worker"),
+    )
+    target = dict(source, Id="sha256:" + "f" * 64)
+    monkeypatch.setattr(worker, "inspect", lambda ref, remote=False: target if remote else source)
+    assert worker.resolve("version") == target["Id"]
+    for key in ("Architecture", "RootFS", "Config", "Id"):
+        with pytest.raises(ValueError):
+            worker.compare(source, dict(target, **{key: "changed"}))
+    with pytest.raises(ValueError):
+        worker.compare(dict(source, Config={}), dict(target, Config={}))
+
+
+def test_inspect_reference(monkeypatch):
+    from deploy import resolve_worker as worker
+
+    for ref in ("--help", "-f", "name two", "name\n"):
+        with pytest.raises(ValueError):
+            worker.inspect(ref)
+    calls = []
+
+    def capture(command, timeout):
+        calls.append(command)
+        return b'[{"Os":"linux"}]'
+
+    monkeypatch.setattr(worker.subprocess, "check_output", capture)
+    assert worker.inspect("silvercolt/example:dev-1")["Os"] == "linux"
+    assert calls[0][-2:] == ["--", "silvercolt/example:dev-1"]
