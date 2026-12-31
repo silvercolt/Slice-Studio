@@ -123,6 +123,7 @@ docker ps --filter name=qidi-mcp</pre>
   <p>Confirm the LAN dashboard and connector are running. Sign in at your configured HTTPS address. In Monitor → Live, verify the correct camera, plate and fresh telemetry.</p>
   <p data-path="lan">Keep STUDIO_VISION=0. Camera viewing and the connector’s bed check work independently of detection.</p>
   <p data-path="vision">Check the pause policy under the gear → Settings. Open Monitor → Detection. Waiting while idle is normal. Verify fresh scored frames during your next supervised print.</p>
+  <p id="fleetGuide" hidden></p>
   <p>This is a manual checklist. Finishing does not certify the printer or approve a print.</p>
  </div>
  <div class="guideRow"><button id="guideReset">Start over</button><button id="guideBack">Back</button><button id="guideNext">Continue</button></div>
@@ -170,6 +171,7 @@ docker ps --filter name=qidi-mcp</pre>
 <div class="row"><h2 tabindex="-1" id="healthHeading">System health</h2><button id="checkServices" class="simple">Refresh</button></div>
 <small id="checkedAt"></small>
 <p>Read-only observations. Verify the printer in person before starting a job.</p>
+<p id="fleetHealth" hidden></p>
 <div id="serviceList"></div>
 </div></div></section>
 
@@ -196,6 +198,11 @@ docker ps --filter name=qidi-mcp</pre>
 </div>
 <button type="button" class="primary" id="openApproval" aria-haspopup="dialog" aria-controls="approvalDialog">Review &amp; Approve</button>
 </div>
+<section id="fleetOverview" aria-labelledby="fleetTitle" hidden>
+<h2 id="fleetTitle">Printer overview</h2>
+<small>Use the printer selector to switch cameras, timelines and controls. Only the selected printer is shown below.</small>
+<div id="fleetCards"></div>
+</section>
 <p id="approvalInfo" hidden></p>
 <div id="viewLive">
 <div class="metrics73" role="group" aria-label="Temperatures and filament sensors"><div id="mtemps"></div><div id="msensors"></div></div>

@@ -22,3 +22,5 @@ COPY examples/slots/1.json examples/slots/2.json examples/slots/3.json examples/
 RUN python initialize.py && mkdir -m 0700 dashboard/v63/events dashboard/v61/outbox dashboard/v61/devices && chown -R 65534:65534 jobs slots profiles bases library smoke dashboard/v63/events dashboard/v61/outbox dashboard/v61/devices dashboard/monitor dashboard/static/twist.stl dashboard/static/experience85.json dashboard/v61/manual-only dashboard/v61/.initialized
 USER 65534:65534
 CMD ["python", "dashboard/app.py"]
+COPY dashboard/fleet_status.py dashboard/
+COPY dashboard/static/fleet-overview.js dashboard/static/

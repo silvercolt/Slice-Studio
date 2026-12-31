@@ -2,6 +2,7 @@ import hashlib
 import re
 
 import eta68
+import fleet_status
 
 import studio_config as config
 import tracking67 as tracking
@@ -716,6 +717,7 @@ def cycle():
             except Exception:
                 logging.debug("Printer history unavailable")
         save(updated)
+        fleet_status.publish(updated)
         from v61 import notify
 
         try:
@@ -734,6 +736,8 @@ def worker():
 
 
 def install(app):
+    app.add_url_rule("/api/fleet/status", "fleet_status", fleet_status.overview)
+
     @app.get("/api/monitor")
     def monitor():
         state = snapshot()
@@ -800,4 +804,5 @@ def install(app):
 
 
 def start():
+    fleet_status.initialize()
     threading.Thread(target=worker, name="plus4-monitor", daemon=True).start()

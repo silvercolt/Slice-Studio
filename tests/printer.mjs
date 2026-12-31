@@ -33,6 +33,7 @@ export async function fixture(page){
   health:{mode:'LAN',printer:'Online',connector:'Running',slicer:'Installed',profile:'Present',detector:'Disabled'},
   latest:null,jobs:[j],monitor,vision,rows:[j],past:[past],reject:{},csrf:'test nonce'}
  const routes={
+  'fleet/status':{printers:[]},
   box,monitor,vision,channels:{devices:2,mail:true,key:'AAE',last:{event:id,at,title:'Inspection',photo:true}},
   ['review-job/'+id]:{job:j},
   ['run/'+past.id]:{job:past,spec:[filename,'PLA'],events:[event],alerts:[{title:'Check',key:id,at}]},

@@ -624,4 +624,32 @@ async function components({page,go,click,text,state,last,posts}){
  await text('#componentResult','Manager unavailable')
 }
 
-export const checks=[components,calibration,resumeSetup,settingsPage,setupGuide,detection,referenceChange,toolMapping,requestBoundaries,historyLink,notifications,alerts,workspace,library,history,rawLayers,colors,approval,badReceipt,paused,monitorControls]
+async function fleetOverview({page,go,tab,click,text,routes,state}) {
+ const a={id:'a',label:'Bench A',mode:'printing',job:'111111111111',name:'<em>test</em>.gcode',progress:23.8,detector:'Reporting',age:3,alerts:1}
+ const b={id:'b',label:'Bench B',mode:'offline',age:1,alerts:0,detector:'Unknown'}
+ routes['fleet/status']={current:'a',printers:[a,b]}
+ await go()
+ await tab('monitor')
+ await text('#fleetCards [data-current=true]',a.name)
+ assert.equal(await page.locator('#fleetCards em').count(),0)
+ assert.equal(await page.locator('#fleetCards progress').getAttribute('value'),'23.8')
+ await text('#fleetGuide','1 of 2')
+ await text('#fleetHealth','1 of 2')
+ await text('#fleetCards','offline')
+ Object.assign(a,{mode:'paused',job:''})
+ b.mode='unavailable'
+ await click('#mrefresh')
+ await text('#fleetCards','Waiting for verified job')
+ await text('#fleetCards','No fresh data')
+ Object.assign(a,{job:'222222222222',progress:null})
+ b.mode='disabled'
+ await click('#mrefresh')
+ await text('#fleetCards','Job 222222222222')
+ assert.equal(await page.locator('#fleetCards progress').count(),0)
+ state.reject['fleet/status']='offline'
+ await click('#mrefresh')
+ await text('#fleetCards','overview unavailable')
+ assert.equal(await page.locator('#fleetCards article').count(),0)
+}
+
+export const checks=[fleetOverview,components,calibration,resumeSetup,settingsPage,setupGuide,detection,referenceChange,toolMapping,requestBoundaries,historyLink,notifications,alerts,workspace,library,history,rawLayers,colors,approval,badReceipt,paused,monitorControls]

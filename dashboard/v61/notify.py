@@ -8,6 +8,7 @@ import uuid
 from pathlib import Path
 
 from v63 import rich
+import fleet_status
 
 import studio_config as config
 
@@ -50,7 +51,7 @@ def queue(key, title, body, job=None):
     write(
         OUT / (digest + ".json"),
         dict(
-            title=title,
+            title=fleet_status.alert_title(title),
             text=body,
             at=int(time.time()),
             name=name,
