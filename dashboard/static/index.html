@@ -170,16 +170,16 @@ docker ps --filter name=qidi-mcp</pre>
 <div id="serviceList"></div>
 </div></div></section>
 
-<section id="studio"><div class="heading"><div><span class="label">QIDI PLUS4 &nbsp; / &nbsp; 0.4 MM NOZZLE</span><h1 id="name">Loading workspace…</h1></div><button id="latest66" class="outline">Latest staged</button><button id="upload" class="outline"><b>↑</b> Open STL / 3MF</button><input type="file" accept=".stl,.3mf" id="file" aria-label="Open STL or 3MF model" hidden></div>
+<section id="studio"><div class="heading"><div><span class="label" id="hardwarePreview">Printer hardware</span><h1 id="name">Loading workspace…</h1></div><button id="latest66" class="outline">Latest staged</button><button id="upload" class="outline"><b>↑</b> Open STL / 3MF</button><input type="file" accept=".stl,.3mf" id="file" aria-label="Open STL or 3MF model" hidden></div>
 <div class="layout"><div class="scene"><div id="viewer"><canvas id="model" aria-label="Drag to orbit the 3D model"></canvas><div class="top"><span id="source" class="chip">SAMPLE MODEL</span><button id="reset" title="Reset camera">⟲ &nbsp; Reset view</button></div>
 <div id="guide">Drag to rotate &nbsp; · &nbsp; Scroll to zoom</div><div id="drop" hidden>Drop STL or multipart 3MF here</div></div>
 <div class="metrics"><div><small>Dimensions · mm</small><strong id="dims">—</strong></div><div><small>Print time</small><strong id="time">—</strong></div><div><small>Filament</small><strong id="grams">—</strong></div></div></div>
 <aside><div class="row"><h2>QIDI Box</h2><button id="refresh" class="simple">↻ Refresh</button></div><p id="boxstate">Reading slot settings…</p><div id="slots"></div>
 <div class="row divider"><h2>Slice settings</h2><button class="simple" id="manage">Manage</button></div>
-<dl><dt>Build plate</dt><dd>Textured PEI</dd><dt>Layer height</dt><dd id="height88">0.16 mm · Optimal</dd><dt>Infill</dt><dd id="infill">15%</dd><dt>Nozzle / bed</dt><dd id="temps">—</dd></dl>
+<dl><dt>Build plate</dt><dd id="hardwarePlate">—</dd><dt>Layer height</dt><dd id="height88">0.16 mm · Optimal</dd><dt>Infill</dt><dd id="infill">15%</dd><dt>Nozzle / bed</dt><dd id="temps">—</dd></dl>
 <button class="primary" id="slice" disabled>Slice model &nbsp; →</button><p class="caption">Generates G-code for review only.</p></aside></div>
 <div id="toolmodel66" hidden></div><div id="result" hidden class="panel"></div></section>
-<section id="library" hidden><div class="heading"><div><span class="label">QIDI BOX &nbsp; / &nbsp; 1.75 MM</span><h1>Filament library</h1></div><button id="add" class="outline">＋ New profile</button></div><p>Assign profiles locally. Verify the physical spool and dashboard settings before staging.</p><div id="profiles"></div></section>
+<section id="library" hidden><div class="heading"><div><span class="label" id="libraryHardware">QIDI Box</span><h1>Filament library</h1></div><button id="add" class="outline">＋ New profile</button></div><p>Assign profiles locally. Verify the physical spool and dashboard settings before staging.</p><div id="profiles"></div></section>
 <section id="history" hidden><div class="heading"><div><span class="label">Slice Studio &nbsp; / &nbsp; SAVED SLICES &amp; PRINT HISTORY</span><h1>Jobs</h1></div><button id="reload" class="outline">↻ Refresh</button></div><p id="storage"></p><div class="filters66"><select id="filter66" aria-label="Filter jobs"><option value="all">All jobs</option><option value="staged">Staged</option><option value="saved">Saved slices</option><option value="past">Print history</option></select><input type="search" id="search66" placeholder="Search model, number or filament" aria-label="Search jobs"><span id="count66"></span></div><p id="historyMsg66" role="status"></p><div id="jobs"></div></section>
 
 <section id="monitor" hidden>
@@ -316,7 +316,7 @@ docker ps --filter name=qidi-mcp</pre>
 </div></div></dialog>
 </section>
 
-<footer>Slice Studio &nbsp; / &nbsp; v1.5.0 <span>QIDI Studio &nbsp; 02.07.02.73</span></footer></main><dialog id="picker88"><form method="dialog"><h2>Multicolor PLA</h2><p>Match each tool to its physical Box slot. Uses the Plus4 0.08 mm fine profile and a 60 °C textured PEI bed. Imported machine settings and G-code are ignored.</p><div id="colors88"></div><div class="actions"><button value="cancel" class="outline" autofocus>Cancel</button><button value="slice" class="primary">Slice in color</button></div></form></dialog>
+<footer>Slice Studio &nbsp; / &nbsp; v1.5.0 <span>QIDI Studio &nbsp; 02.07.02.73</span></footer></main><dialog id="picker88"><form method="dialog"><h2>Multicolor PLA</h2><p>Match each tool to its physical Box slot. Use a matching fine profile and the same bed temperature for each tool. Imported machine settings and G-code are ignored.</p><div id="colors88"></div><div class="actions"><button value="cancel" class="outline" autofocus>Cancel</button><button value="slice" class="primary">Slice in color</button></div></form></dialog>
 <dialog id="edit"><form id="form"><div class="row"><h2>New filament profile</h2><button class="simple" type="button" id="close">Close</button></div>
 <label>Brand<input name="brand" required maxlength="55" placeholder="AMOEN"></label><label>Product<input name="product" required maxlength="55" placeholder="Color-changing PLA"></label>
 <label>Base material<select name="material" id="mat"><option>PLA</option><option>PETG</option></select></label>

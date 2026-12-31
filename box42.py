@@ -2,7 +2,7 @@ import studio_config as config
 
 """Plus4 first Box. Restricted metadata sync and T0 selection."""
 import configparser
-import math
+import hardware
 import json
 import re
 import urllib.parse
@@ -104,7 +104,7 @@ def walnut(s):
     return bool(s) and s.get("box_material") == "PLA-Wood"
 
 
-def validate(s, n):
+def validate(s, n, *, stored=False):
     if walnut(s):
         require(
             type(n) is int and 1 <= n <= 4 and s == dict(WALNUT, slot=n),
@@ -114,11 +114,12 @@ def validate(s, n):
     require(type(n) is int and 1 <= n <= 4, "Select slot 1-4")
     require(
         s["slot"] == n
-        and s["plate"] == "Textured PEI Plate"
+        and s["plate"] in hardware.PLATES
         and s["box_material"] in ("PLA Basic", "PETG Basic")
         and s["box_vendor"] in ("Generic", "QIDI")
         and type(s["diameter_mm"]) in (int, float)
-        and math.isclose(s["diameter_mm"], 1.75, rel_tol=0, abs_tol=1e-9),
+        and 1 <= s["diameter_mm"] <= 3
+        and (stored or hardware.matches_spool(hardware.current(ROOT), s)),
         "Unsupported preset",
     )
     for field in ("brand", "product"):
@@ -151,7 +152,7 @@ def profile(n):
     require(type(n) is int and n in paths, "Invalid slot")
     f = ROOT / "slots" / paths[n]
     require(not f.is_symlink(), "Invalid profile file")
-    return validate(json.loads(f.read_text()), n)
+    return validate(json.loads(f.read_text()), n, stored=True)
 
 
 def ids(s):
@@ -252,29 +253,29 @@ def plastic(s):
 
 
 def prepare(root, job, s):
+    item = hardware.capture(root, job, [s] if s else [])
+    source = hardware.folder(root, item["profile"])
     profiles = job / "presets"
     profiles.mkdir()
     for key in ("machine", "process", "filament"):
-        d = json.loads((root / "profiles" / f"{key}.json").read_text())
+        d = hardware.load(source / f"{key}.json")
         if key == "process":
-            d["curr_bed_type"] = "Textured PEI Plate"
+            d["curr_bed_type"] = item["plate"]
         if key == "filament" and s:
-            d = json.loads(
-                (root / "bases" / (s["box_vendor"] + "-" + plastic(s) + ".json")).read_text()
-            )
-            name = s["brand"] + " " + s["product"] + " @Qidi X-Plus 4 0.4 nozzle"
+            d = hardware.material(root, item, s)
+            name = s["brand"] + " " + s["product"] + f" @Qidi X-Plus 4 {item['nozzle']} nozzle"
             d.update(
                 name=name,
                 filament_settings_id=[name],
                 filament_vendor=[s["brand"]],
-                filament_diameter=["1.75"],
+                filament_diameter=[str(item["diameter"])],
                 filament_colour=[s["rgb"]],
                 nozzle_temperature_range_low=[str(s["nozzle_range"][0])],
                 nozzle_temperature_range_high=[str(s["nozzle_range"][1])],
             )
             for suffix in ("", "_initial_layer"):
                 d["nozzle_temperature" + suffix] = [str(s["nozzle"])]
-                d["textured_plate_temp" + suffix] = [str(s["bed"])]
+                d[hardware.PLATES[item["plate"]] + suffix] = [str(s["bed"])]
         if walnut(s):
             validate(s, s["slot"])
             if key == "filament":

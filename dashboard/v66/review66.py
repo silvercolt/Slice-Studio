@@ -7,6 +7,7 @@ import dispatch89
 import hashlib
 import io
 import json
+import hardware
 import os
 import re
 import stat
@@ -113,6 +114,13 @@ def candidate(j, names):
         if meta and 0 < meta["size"] <= MAX and meta["size"] == press(j).get("size"):
             return meta
     return None
+
+
+def require_hardware(root, p):
+    try:
+        hardware.require_match(root, p)
+    except (ValueError, TypeError, KeyError, OSError):
+        abort(409, "Check hardware and slice again before upload.")
 
 
 def info(p):
@@ -368,7 +376,7 @@ class ReviewRoutes:
         a = request.get_json()
         if not isinstance(a, dict) or a.get("confirmMapping") is not True:
             abort(400)
-        with exclusive(self.guard, "Slice Studio is busy."):
+        with exclusive(self.guard, "Slice Studio is busy."), hardware.lock(self.jobs.parent):
             try:
                 p = self.job(jid)
                 j = self.summary(p)
@@ -386,9 +394,10 @@ class ReviewRoutes:
         a = request.get_json()
         if not isinstance(a, dict) or a.get("confirmed") is not True:
             abort(400, "Confirm this upload first.")
-        with exclusive(self.guard, "Slice Studio is busy."):
+        with exclusive(self.guard, "Slice Studio is busy."), hardware.lock(self.jobs.parent):
             p = self.job(jid)
             j = self.summary(p)
+            require_hardware(self.jobs.parent, p)
             if j["hash"] != a.get("hash"):
                 abort(409, "Slice changed. Inspect again.")
             if j.get("multi"):

@@ -81,6 +81,13 @@ def pending(jobs, job, describe, state, paths):
 
 
 def snapshot(p, j):
+    import hardware
+
+    hardware.require_match(p.parent.parent, p)
+    g.need(
+        hardware.current(p.parent.parent)["profile"] == hardware.STOCK,
+        "The connector only supports stock hardware for multicolor transfer.",
+    )
     g.need(multi88.staged(p, j), "Stage this multicolor slice again.")
     g.need(
         not (p / "receipt66.json").exists(), "Upload pending or completed. Check the printer first."

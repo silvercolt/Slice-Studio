@@ -15,6 +15,8 @@ from urllib.parse import quote
 
 import learning70
 import multi88
+import hardware
+from dashboard import identity as devices
 import previews91
 import v6monitor
 from flask import abort, jsonify, request, send_file
@@ -282,7 +284,7 @@ class JobRoutes:
         a = request.get_json()
         if not isinstance(a, dict) or a.get("confirmed") is not True:
             abort(400)
-        with exclusive(self.guard, "Another operation is running."):
+        with exclusive(self.guard, "Another operation is running."), hardware.lock(self.root):
             try:
                 log, _ = review.history()
                 if len(key) == 32:
@@ -304,6 +306,10 @@ class JobRoutes:
                 return abort(409, str(exc)[:180])
 
     def restage(self, p, j, key):
+        device = devices.printer_id(self.root)
+        if not devices.owns(p, device):
+            abort(409, "Printer ownership mismatch.")
+        hardware.require_match(self.root, p)
         if not (j["multi"] or j["spool"]):
             abort(409, "Slice again with a Box slot selected.")
         if shutil.disk_usage(self.root).free < 1300 * 1024**2:
@@ -323,6 +329,7 @@ class JobRoutes:
                 "source.3mf",
                 "project.3mf",
                 "presets/process.json",
+                "hardware.json",
             ]:
                 f = p / name
                 if f.is_file() and not f.is_symlink():
@@ -333,6 +340,8 @@ class JobRoutes:
                 raw = previews91.attach(p, f.read_bytes())
                 f.write_bytes(raw)
                 report.update(bytes=len(raw), sha256=hashlib.sha256(raw).hexdigest())
+            devices.create(d / "printer.json", device)
+            report["printer"] = device
             report["job"] = target.name
             multi88.write(d / "report.json", report)
             multi88.write(d / "lineage91.json", dict(root=origin(p), parent=key, at=time.time()))

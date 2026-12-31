@@ -42,7 +42,7 @@ function renderHealth(rows, demo, evidence) {
   byId('healthLabel').textContent = label
 }
 
-function installHardware(api) {
+function installHardware(api, changed) {
   const panels = [...document.querySelectorAll('[data-hardware]')].map(node => {
     const title = document.createElement('h3')
     title.textContent = 'Printer hardware'
@@ -70,6 +70,7 @@ function installHardware(api) {
     for (const panel of panels) panel.save.disabled = true
     try {
       model = await api('hardware',payload)
+      if (payload) changed()
       for (const {select,save,note} of panels) {
         select.replaceChildren(...model.options.map(item => new Option(
           item.nozzle+' mm · '+item.diameter+' mm · '+item.plate+' ('+item.profile+')',item.profile)))
@@ -86,8 +87,8 @@ function installHardware(api) {
   void sync()
 }
 
-export function installSettings(api, snapshot, reportError) {
-  installHardware(api)
+export function installSettings(api, snapshot, reportError, changed) {
+  installHardware(api, changed)
   let current
   let services
   let lastFrame = 0

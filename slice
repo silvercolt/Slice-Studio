@@ -2,6 +2,7 @@
 """Offline Plus4 slicing. Only --stage publishes a reviewed job to the MCP staging directory."""
 
 import argparse
+import atexit
 import hashlib
 import json
 import os
@@ -13,6 +14,7 @@ from pathlib import Path
 
 import slicer_runtime
 from dashboard import identity
+import hardware
 
 root = Path(__file__).resolve().parent
 stage = Path("/var/opt/qidi-mcp/staging")
@@ -22,9 +24,15 @@ group = parser.add_mutually_exclusive_group(required=True)
 group.add_argument(
     "--stl",
     type=Path,
-    help="Local STL in millimetres, X-Plus 4 0.4, 0.16 Optimal, Textured PEI. Without --slot uses stock QIDI PLA Basic",
+    help="Local STL in millimetres. Uses the saved printer hardware and matching presets.",
 )
 group.add_argument("--stage", help="Previously reviewed job ID")
+group.add_argument(
+    "--hardware",
+    action="store_true",
+    help="Read the effective printer ID and hardware for chat review",
+)
+parser.add_argument("--printer", help="Require this exact verified printer ID")
 group.add_argument("--slots", action="store_true", help="Read current Box configuration")
 group.add_argument(
     "--sync-box",
@@ -45,6 +53,17 @@ parser.add_argument("--model-name", help="Project and model to show on the print
 args = parser.parse_args()
 import box42 as box
 
+atexit.register(os.close, hardware.acquire(root))
+device = identity.printer_id(root)
+if args.printer is not None and args.printer != device:
+    parser.error("Printer identity mismatch. Confirm your intended target.")
+if args.hardware:
+    print(json.dumps(dict(printer=device, hardware=hardware.current(root))))
+    raise SystemExit
+if os.getenv("STUDIO_FLEET"):
+    import target_scope
+
+    target_scope.require_enabled()
 if args.map_slot and not args.stage:
     parser.error("--map-slot requires --stage")
 if args.slot and not (args.stl or args.assign):
@@ -76,7 +95,9 @@ if args.slots:
     print(json.dumps(state[2], indent=2))
     raise SystemExit
 if args.sync_box:
-    box.sync(box.profile(args.sync_box))
+    selected = box.profile(args.sync_box)
+    hardware.check_spools(hardware.current(root), [selected])
+    box.sync(selected)
     raise SystemExit
 spool = box.profile(args.slot) if args.slot else None
 
@@ -93,10 +114,22 @@ def verify(p, spool):
     if p.is_symlink() or not p.is_file() or not 1000 < p.stat().st_size <= 128 * 1024 * 1024:
         abort("Missing or invalid G-code")
     raw = p.read_bytes()
+    values = dict(
+        re.findall(r"(?m)^; ([a-z_]+) = ([^\r\n]*)", raw.decode("utf8", errors="replace"))
+    )
+    hardware.verify_output(values, item, 1)
+    expected_height = (
+        0.16
+        if item["profile"] == hardware.STOCK
+        else float(hardware.load(p.parent / "presets/process.json")["layer_height"])
+    )
+    if (
+        float(values.get("nozzle_diameter", 0)) != item["nozzle"]
+        or float(values.get("layer_height", 0)) != expected_height
+    ):
+        abort("Nozzle or layer height mismatch")
     for pattern in [
         rb"QIDIStudio",
-        rb"(?m)^; nozzle_diameter = 0\.4\s*$",
-        rb"(?m)^; layer_height = 0\.16\s*$",
         rb"(?m)^; filament_type = " + (box.plastic(spool).encode() if spool else b"PLA") + rb"\s*$",
         rb"(?m)^; printer_model = X-Plus 4\s*$",
         rb"(?m)^PRINT_START ",
@@ -115,9 +148,11 @@ if args.stage:
     if not re.fullmatch("[0-9a-f]{32}", args.stage):
         abort("Invalid job ID")
     job = root / "jobs" / args.stage
-    if not identity.owns(job, identity.printer_id(root)):
+    if not identity.owns(job, device):
         abort("Printer ownership mismatch.")
     report = json.loads((job / "report.json").read_text())
+    hardware.require_match(root, job)
+    item = hardware.current(root)
     raw = verify(job / "output.gcode", report.get("spool"))
     if digest(raw) != report["sha256"]:
         abort("Output changed after slicing")
@@ -167,10 +202,11 @@ if shutil.disk_usage(root).free < 1200 * 1024 * 1024:
 jid = uuid.uuid4().hex
 job = root / "jobs" / jid
 job.mkdir()
-identity.create(job / "printer.json", identity.printer_id(root))
+identity.create(job / "printer.json", device)
 print("Job", job, flush=True)
 shutil.copyfile(src, job / "input.stl")
 profiles = box.prepare(root, job, spool)
+item = hardware.load(job / "hardware.json")
 image = "slice-studio-qidi:2.7.2.73"
 import broker_jobs
 import broker_client
@@ -197,7 +233,7 @@ messages = sorted(
     }
 )
 raw = verify(files[0], spool)
-if b"; curr_bed_type = Textured PEI Plate" not in raw:
+if ("; curr_bed_type = " + item["plate"]).encode() not in raw.splitlines():
     abort("Unexpected plate")
 if spool:
     text = raw.decode("utf-8", errors="replace")
@@ -207,7 +243,7 @@ if spool:
         f"; filament_vendor = {spool['brand']}",
         f"; filament_colour = {spool['rgb']}",
         f"; nozzle_temperature = {spool['nozzle']}",
-        f"; textured_plate_temp = {spool['bed']}",
+        f"; {hardware.PLATES[item['plate']]} = {spool['bed']}",
         "T0",
     ]:
         if line not in lines:
@@ -244,6 +280,8 @@ if verify(files[0], spool) != raw:
 files[0].rename(job / "output.gcode")
 report = {
     "spool": spool,
+    "hardware": item,
+    "printer": device,
     "job": jid,
     "image": image,
     "input_sha256": digest((job / "input.stl").read_bytes()),
