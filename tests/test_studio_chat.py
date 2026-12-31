@@ -175,6 +175,13 @@ def test_private_configuration(tmp_path, monkeypatch):
     def run(self, transport):
         assert transport == "stdio" and path.exists()
 
+    configure = chat.configure
+
+    def verified(destinations, codes, context):
+        assert context.verify_mode == ssl.CERT_REQUIRED and context.check_hostname
+        return configure(destinations, codes, context)
+
+    monkeypatch.setattr(chat, "configure", verified)
     monkeypatch.setattr(chat.FastMCP, "run", run)
     chat.main()
     assert not path.exists()
