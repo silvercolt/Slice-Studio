@@ -469,6 +469,9 @@ def install(app, job, summary, guard):
                     jid = uuid.uuid4().hex
                     report["job"] = jid
                     write(w / "dashboard.json", dict(name=name))
+                    from dashboard import identity
+
+                    identity.create(w / "printer.json", identity.printer_id(ROOT))
                     write(w / "report.json", report)
                     w.rename(ROOT / "jobs" / jid)
                 return jsonify(summary(job(jid)))

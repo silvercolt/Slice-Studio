@@ -34,7 +34,7 @@ Accepted decisions govern new work. Proposed decisions require validation before
 
 **Consequences.** Keep manual provisioning until denial tests pass for arbitrary mounts, images and commands. Retain an offline Compose recovery path. Covers ASR-06, 08.
 
-## ADR-005 · Proposed · Explicit machine and actor scope
+## ADR-005 · Accepted · Explicit machine and actor scope
 
 **Context.** Current global settings assume one Plus4. Chat can delegate preparation but cannot inspect the bed.
 
@@ -95,3 +95,15 @@ The host verifier checks the signature and bundled evidence, schema, exact relea
 Settings shows the affected component, age and recovery action. The header summarizes the worst required or enabled state. Missing evidence starts unknown. A hard failure degrades immediately. Fresh matching evidence clears stale state. Keep frames, prompts, private paths and credentials out of diagnostics. Health reads never change printer policy or trigger recovery.
 
 **Cost and recovery.** Test delayed, stalled, disabled and restarted workers with a fake clock. R42 uses the same evidence for candidate promotion, plus a separate idle check. On timeout keep the previous version or restore it only after confirmed idle. Unknown printer state blocks disruptive recovery. Preserve basic diagnostics if the collector fails.
+
+## ADR-012 · Accepted · Resolve printer identity and hardware at the point of use
+
+**Context.** ADR-005 needs an implementation contract for [1.5.0](release-1.5.md). A display name, address or selected tab can change during a job. A valid material preset alone cannot establish hardware compatibility.
+
+**Decision.** Assign a stable, opaque printer ID. Store revisioned, nonsecret settings by ID. Resolve endpoints and credentials through operator-approved bindings. Keep selection local to a session. Never infer a destination from mutable global state. Tag each observation with printer, instance generation and job identity. Route broker calls through an allowlisted binding per printer. Keep the worker engine shared and restrict mounts and connector access to the resolved printer.
+
+Persist the effective machine, process, slot materials, nozzle, filament, plate and preset digests alongside the artifact hash. Bind each single-use approval to actor, action, printer, binding revision, job, artifact, configuration and calibration revisions. Recheck under the printer lock before dispatch. Reject stale targets or evidence and never retry an uncertain physical write automatically.
+
+**Alternatives and cost.** One global selector races simultaneous sessions. A full stack per printer duplicates maintenance and splits history. Scoped state in one installation adds migration, per-device locks and resource scheduling. Keep the shared broker and its failure domain explicit. Block fleet-wide changes on any uncertain idle state.
+
+**Recovery and evidence.** Use verified copies and an idempotent migration journal. Retain the original single-printer snapshot and reconcile new history before reverting. Require the two-device tests in the release plan for ASR-07, ASR-13 and ASR-14.

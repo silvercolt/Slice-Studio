@@ -102,6 +102,9 @@ def home():
 
 
 import jobs91
+import identity
+
+identity.install(app, ROOT)
 
 
 def job(j):
@@ -111,6 +114,7 @@ def job(j):
     p = jobs / j
     check(not jobs91.archived(ROOT, j), "Job deleted.")
     check(not p.is_symlink() and (p / "report.json").is_file(), "Job not found.")
+    check(identity.owns(p, identity.printer_id(p.parent.parent)), "Printer ownership mismatch.")
     return p
 
 

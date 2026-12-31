@@ -1,6 +1,6 @@
 # Codex delivery backlog
 
-Read top to bottom. Each row is an independently testable increment. The prerequisite column references a prior ID. Versions are targets, not release authorizations. See [requirements](ASR.md), [decisions](ADR.md) and [models](C4.md). P13 tracks #23, D51 tracks #18 and D52 tracks #19. Preserve the existing issues.
+Read top to bottom. Each row is an independently testable increment. The prerequisite column references a prior ID. Versions are targets, not release authorizations. See [requirements](ASR.md), [decisions](ADR.md) and [models](C4.md). P13 tracks #23, D51 tracks #18 and D52 tracks #19. Preserve the existing issues. The [1.5.0 release plan](release-1.5.md) proposes the P51–P55 steps around D51 and D52.
 
 | ID | Version | Requires | Requirement | Decision | Work | Acceptance |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -20,6 +20,11 @@ Read top to bottom. Each row is an independently testable increment. The prerequ
 | H43 | 1.4.0 | H42 | ASR-11 | ADR-010 | [#51](https://github.com/silvercolt/Slice-Studio/issues/51) Isolate broker execution on a dedicated engine | Prove host isolation and real worker compatibility. Fail closed on engine loss. |
 | H44 | 1.4.0 | H43 | ASR-12 | ADR-011 | [#52](https://github.com/silvercolt/Slice-Studio/issues/52) Report continuous component health and gate upgrades | Detect stalled observations within three intervals and one refresh. Check recovery and idle states. |
 | R42 | 1.4.0 | H44 | ASR-06 | ADR-004 | Upgrade and roll back components | Verify the complete set and fresh readiness. Block changes on busy or unknown states. Rehearse recovery while idle. |
-| D51 | 1.5.0 | R42 | ASR-07 | ADR-005 | Validate printer-specific hardware profiles | Reject unverified nozzle, filament and plate combinations. |
-| D52 | 1.5.0 | D51 | ASR-07 | ADR-005 | Isolate multiple printers | Prove concurrent jobs cannot reuse another printer’s approval or calibration. |
+| P51 | 1.5.0 | R42 | ASR-07 | ADR-005 | Migrate to stable printer identities | Preserve verified records on restart and rollback. Quarantine ambiguous ownership. |
+| P52 | 1.5.0 | P51 | ASR-13 | ADR-012 | Configure verified hardware profiles | Restore independent settings and reject incompatible presets and stale edits. |
+| D51 | 1.5.0 | P52 | ASR-13 | ADR-012 | Apply profiles across slicing and replay (#18) | Verify STL and 3MF output, previews and required reslicing after changes. |
+| P53 | 1.5.0 | D51 | ASR-07 | ADR-005 | Register printers and select explicit targets | Isolate concurrent sessions and verify device and camera bindings. |
+| P54 | 1.5.0 | P53 | ASR-07 | ADR-012 | Scope commands, staging and approvals | Reject cross-device operations and stale approvals under concurrent dispatch. |
+| P55 | 1.5.0 | P54 | ASR-14 | ADR-012 | Monitor simultaneous jobs independently | Disconnect one fixture without interrupting the other or mixing alerts. |
+| D52 | 1.5.0 | P55 | ASR-14 | ADR-012 | Verify multi-printer isolation and recovery (#19) | Rehearse concurrent jobs, backup, restore and single-printer compatibility. |
 | C61 | 1.6.0 | D52 | ASR-07 | ADR-005 | Expose scoped MCP and chat tools | Test read-only defaults, wrong-target denial and human approval for writes. |
