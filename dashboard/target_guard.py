@@ -42,6 +42,7 @@ def context(root):
         session.setdefault("operator", secrets.token_hex(16)),
         os.getenv("STUDIO_USER", "operator"),
         target_scope.binding(),
+        target_scope.require_enabled(),
         settings["revision"],
         settings["digest"],
         digest.digest(),

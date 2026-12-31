@@ -46,6 +46,7 @@ def require_enabled():
         or record.get("enabled") is not True
     ):
         raise ValueError("Printer disabled or registration changed")
+    return record["version"]
 
 
 def managed_calibration():
