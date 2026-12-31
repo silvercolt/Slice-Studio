@@ -2,6 +2,19 @@
 
 The 1.4 host coordinator operates only between two trusted, compatible 1.4-or-later Hub releases with matching publisher evidence, the shared rootless engine and an unchanged printer and connector configuration. The first 1.3 migration remains a manual cold cutover. Do not use this coordinator for a source deployment, private fork, changed hardware, remote engine, parallel operator session or shared chat connector migration.
 
+## Check the source release first
+
+The original 1.0.0 release includes preview Compose, image digests and checks, without the signed inventory required by the managed coordinator. Keep the original installation intact. A direct managed upgrade from it is blocked. Use a separate clean installation and [cold recovery](RECOVERY.md) only for records whose ownership and compatibility can be verified. Never assume an unpublished intermediate release exists.
+
+From a trusted checkout matching a published tag, download the release assets into an empty directory using GitHub CLI. Use a revision verified independently of those downloads. Run this read-only check before approving images.
+
+```bash
+gh release download "v$(cat VERSION)" --dir "$EVIDENCE"
+python3 -m tools.release_inputs "$EVIDENCE" "$(git rev-parse HEAD)"
+```
+
+A missing asset, mismatched preview, unexpected image digest or failed attestation blocks the managed path. This checks inventory consistency and the signed manifest. Continue with image resolution and independent backups below. A matching inventory alone never establishes migration compatibility.
+
 ## Prepare while the installation is idle
 
 1. Confirm printer, bed and staging state locally. Suspend chat and browser changes. Keep an independent [backup](RECOVERY.md). Use a trusted Linux operator session with the dashboard Python environment, Git, Compose and GitHub CLI. Export the same MOONRAKER_URL and [worker settings](EXECUTION.md) as the active installation.

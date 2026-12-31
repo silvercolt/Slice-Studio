@@ -65,3 +65,37 @@ def test_verify_first(tmp_path, manifest, monkeypatch):
         p.resolve(tmp_path, SHA)
     with pytest.raises(ValueError, match="substitution"):
         p.generate(SHA, [f"{r}:{p.VERSION} other@{DIGEST}" for r in p.ROLES.values()])
+
+
+def test_release_inputs(tmp_path, manifest, monkeypatch, capsys):
+    from tools import release_inputs
+    import sys
+
+    preview = tmp_path / "compose.prebuilt.yaml"
+    preview.write_bytes((p.ROOT / preview.name).read_bytes())
+    checks = tmp_path / "checks.md"
+    checks.write_text("evidence")
+    lines = [f"Slice Studio {p.VERSION}", f"Commit {SHA}"]
+    lines.extend(f"{r}:{p.VERSION} {r}@{DIGEST}" for r in p.ROLES.values())
+    inventory = tmp_path / "image-digests.txt"
+    inventory.write_text(chr(10).join(lines))
+    monkeypatch.setattr(sys, "argv", ["check", str(tmp_path), SHA])
+    release_inputs.main()
+    assert "Inputs match" in capsys.readouterr().out
+    for change in (
+        lines[:-1],
+        lines + lines[-1:],
+        [*lines[:-1], lines[-1].replace(DIGEST, CONFIG)],
+        lines[1:],
+    ):
+        inventory.write_text(chr(10).join(change))
+        with pytest.raises(ValueError):
+            release_inputs.check(tmp_path, SHA)
+    inventory.write_text(chr(10).join(lines))
+    checks.write_text("")
+    with pytest.raises(ValueError, match="validation"):
+        release_inputs.check(tmp_path, SHA)
+    preview.write_text("wrong")
+    with pytest.raises(SystemExit):
+        release_inputs.main()
+    assert "Stop and verify" in capsys.readouterr().err
