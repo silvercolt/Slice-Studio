@@ -163,7 +163,11 @@ def test_subscription_requires_test_and_manual_mode_confirmation(site, monkeypat
     push.init()
     assert before == site.get("/api/channels").json["key"]
     (notify.D / "sw.js").write_bytes(b"worker")
-    assert site.get("/push-worker.js").data == b"worker"
+    from pathlib import Path
+
+    response = site.get("/push-worker.js")
+    assert response.data == Path(notify.__file__).with_name("sw.js").read_bytes()
+    assert response.data != b"worker"
 
     def post(action, data):
         return site.post("/api/channels/" + action, json=data, base_url=URL)
