@@ -234,6 +234,20 @@ def test_transfer_receipt(lab, monkeypatch):
     assert lab.calls == [JOB]
 
 
+def test_reregister_requires_review(lab, monkeypatch, tmp_path):
+    folder = tmp_path / A
+    folder.mkdir()
+    marker = folder / "registration.json"
+    monkeypatch.setenv("STUDIO_FLEET", "/run/fleet.json")
+    monkeypatch.setenv("STUDIO_FLEET_STATUS", str(tmp_path))
+    record = dict(schema=1, id=A, revision=1, enabled=True, version=1)
+    marker.write_text(json.dumps(record))
+    headers = review(lab)
+    marker.write_text(json.dumps(dict(record, version=3)))
+    assert upload(lab.client, headers) == 409
+    assert not lab.calls
+
+
 def test_preview_and_approval(lab, monkeypatch):
     def post(op, **changes):
         return lab.client.post(
