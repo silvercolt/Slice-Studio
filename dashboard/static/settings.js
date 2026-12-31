@@ -42,7 +42,52 @@ function renderHealth(rows, demo, evidence) {
   byId('healthLabel').textContent = label
 }
 
+function installHardware(api) {
+  const panels = [...document.querySelectorAll('[data-hardware]')].map(node => {
+    const title = document.createElement('h3')
+    title.textContent = 'Printer hardware'
+    const label = document.createElement('label')
+    label.textContent = 'Nozzle · filament · build plate'
+    const select = document.createElement('select')
+    label.append(select)
+    const save = document.createElement('button')
+    save.type = 'button'
+    save.textContent = 'Save hardware'
+    save.disabled = true
+    const note = document.createElement('p')
+    note.setAttribute('role', 'status')
+    note.textContent = 'Checking compatible presets…'
+    node.append(title, label, save, note)
+    save.onclick = () => {
+      const selected = model.options[select.selectedIndex]
+      return sync({profile:selected.profile, digest:selected.digest, revision:model.revision})
+    }
+    select.onchange = () => { save.disabled = select.selectedIndex < 0 }
+    return {select, save, note}
+  })
+  let model
+  async function sync(payload) {
+    for (const panel of panels) panel.save.disabled = true
+    try {
+      model = await api('hardware',payload)
+      for (const {select,save,note} of panels) {
+        select.replaceChildren(...model.options.map(item => new Option(
+          item.nozzle+' mm · '+item.diameter+' mm · '+item.plate+' ('+item.profile+')',item.profile)))
+        select.selectedIndex = model.options.findIndex(item => item.profile === model.profile && item.digest === model.digest)
+        save.disabled = select.selectedIndex < 0
+        note.textContent = save.disabled ? 'Saved presets changed. Choose again before slicing.' :
+          (payload ? 'Hardware saved. Slice again before staging. ' : '') +
+          'Only verified combinations are shown. Match the installed hardware and check the bed before printing.'
+      }
+    } catch (error) {
+      for (const panel of panels) panel.note.textContent = error.message+' Reload before saving.'
+    }
+  }
+  void sync()
+}
+
 export function installSettings(api, snapshot, reportError) {
+  installHardware(api)
   let current
   let services
   let lastFrame = 0

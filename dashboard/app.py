@@ -308,12 +308,14 @@ multi88.install(app, job, summary, guard)
 import v6monitor
 
 v6monitor.install(app)
+import hardware
 import preferences
 import setup_checks
 import setup_state
 import components
 import health
 
+hardware.install(app, lambda: ROOT, guard)
 preferences.install(app, lambda: ROOT)
 setup_state.install(app, lambda: ROOT)
 components.install(app)

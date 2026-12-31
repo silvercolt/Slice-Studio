@@ -2,6 +2,7 @@
 !deploy/requirements.lock
 !LICENSE
 !VERSION
+!hardware.py
 !advisor_bundle.py
 !component_install.py
 !dashboard/identity.py

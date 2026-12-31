@@ -111,6 +111,7 @@ docker image inspect slice-studio-vision:local --format '{{.Id}}'</pre>
   <p>After inspection succeeds, set STUDIO_DETECTOR=slice-studio-vision:local and STUDIO_VISION=1 in .env. The LAN worker starts inference on demand. No permanent detector container or LLM is needed. Begin with alerts only.</p>
  </div>
  <div data-guide="Start and verify" data-path="printer">
+  <div data-hardware></div>
   <p>Stop any demo and check that the HTTPS port and qidi-mcp name are free. Start only when idle.</p>
   <p>Review the local image IDs and docs/COMPONENTS.md. Trust signs the installation catalog on this host.</p>
   <pre>bash studio trust
@@ -133,6 +134,7 @@ docker ps --filter name=qidi-mcp</pre>
 <div class="row"><h1 id="preferencesTitle" tabindex="-1">Settings</h1><button type="button" id="closeSettings" class="outline">← Back</button></div>
 <div class="settingsGrid">
 <div class="settingsPanels">
+<div class="panel" data-hardware></div>
 <div class="panel"><h2>General</h2>
 <p>Shared by everyone using this installation. These preferences do not change the printer.</p>
 <label for="printerLabel">Printer display name</label>
