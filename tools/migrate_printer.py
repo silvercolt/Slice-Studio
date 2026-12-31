@@ -62,13 +62,14 @@ def main():
     parser.add_argument("bundle", type=Path)
     parser.add_argument("digest")
     parser.add_argument("device")
-    parser.add_argument("--destination", type=Path)
+    parser.add_argument("--adopt", action="store_true")
     parser.add_argument("--verified-owner", action="store_true")
     args = parser.parse_args()
-    if args.destination and not args.verified_owner:
+    if args.adopt and not args.verified_owner:
         parser.error("Confirm the printer, camera and ownership first")
     os.umask(0o077)
-    print(json.dumps(migrate(args.bundle, args.digest, args.device, args.destination)))
+    target = Path.cwd() / "adopted-printer" if args.adopt else None
+    print(json.dumps(migrate(args.bundle.resolve(strict=True), args.digest, args.device, target)))
 
 
 if __name__ == "__main__":
