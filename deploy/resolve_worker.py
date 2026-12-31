@@ -23,9 +23,14 @@ def compare(source, target):
 
 
 def inspect(ref, remote=False):
+    match = re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9_./:@-]{0,511}", ref)
+    if not match:
+        raise ValueError("Invalid image reference")
     endpoint = ["--host", "unix://" + os.environ["STUDIO_ENGINE_SOCKET"]] if remote else []
     rows = json.loads(
-        subprocess.check_output(["docker", *endpoint, "image", "inspect", ref], timeout=30)
+        subprocess.check_output(
+            ["docker", *endpoint, "image", "inspect", "--", match.group()], timeout=30
+        )
     )
     (image,) = rows
     return image

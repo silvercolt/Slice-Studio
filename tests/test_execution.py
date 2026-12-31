@@ -79,3 +79,20 @@ def test_transfer_identity(monkeypatch):
             worker.compare(source, dict(target, **{key: "changed"}))
     with pytest.raises(ValueError):
         worker.compare(dict(source, Config={}), dict(target, Config={}))
+
+
+def test_inspect_reference(monkeypatch):
+    from deploy import resolve_worker as worker
+
+    for ref in ("--help", "-f", "name two", "name\n"):
+        with pytest.raises(ValueError):
+            worker.inspect(ref)
+    calls = []
+
+    def capture(command, timeout):
+        calls.append(command)
+        return b'[{"Os":"linux"}]'
+
+    monkeypatch.setattr(worker.subprocess, "check_output", capture)
+    assert worker.inspect("silvercolt/example:dev-1")["Os"] == "linux"
+    assert calls[0][-2:] == ["--", "silvercolt/example:dev-1"]
