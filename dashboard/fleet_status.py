@@ -37,7 +37,7 @@ UNAVAILABLE = (OSError, ValueError, KeyError, TypeError, RecursionError, Overflo
 
 
 def registry():
-    from fleet import registry as load
+    from dashboard.fleet_registry import registry as load
 
     return load(ROOT)
 

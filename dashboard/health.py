@@ -1,6 +1,7 @@
 """Read-only evidence for the Settings page. No machine commands."""
 
 import broker_client
+import broker_transport
 import target_scope
 import readiness
 import threading
@@ -76,7 +77,7 @@ def capabilities(root: Path, state, lan):
 
     if os.getenv("STUDIO_PACKAGED") == "1":
         enabled = os.getenv("STUDIO_VISION") == "1"
-        ipc = Path(broker_client.ENDPOINT).parent
+        ipc = Path(broker_transport.ENDPOINT).parent
         advisor = (
             (ipc / "advisor.ready").exists()
             if (ipc / "vision.ready").exists()

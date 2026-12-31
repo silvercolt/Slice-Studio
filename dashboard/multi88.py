@@ -13,7 +13,6 @@ import tempfile
 import time
 import uuid
 import zipfile
-import os
 from pathlib import Path
 
 from defusedxml import ElementTree as ET
@@ -24,9 +23,6 @@ import hardware
 import slicer_runtime
 
 ROOT = Path(__file__).resolve().parents[1]
-TEMPLATE = (
-    Path("/state/template") if os.getenv("STUDIO_PACKAGED") == "1" else ROOT
-) / "multi88.3mf"
 CONFIG = "Metadata/project_settings.config"
 META = "Metadata/model_settings.config"
 MODEL = "3D/3dmodel.model"
@@ -188,7 +184,7 @@ def build(p, parts, slots):
         "Use QIDI or Generic PLA Basic profiles with matching bed temperatures.",
     )
     item = hardware.capture(ROOT, p, spools, multipart=True)
-    with zipfile.ZipFile(hardware.multipart_template(item, ROOT, TEMPLATE)) as z:
+    with zipfile.ZipFile(hardware.multipart_template(item, ROOT, hardware.TEMPLATE)) as z:
         d = json.loads(z.read(CONFIG))
         template = z.read(MODEL).split(b"<resources>")[0].decode()
         extras = {k: z.read(k) for k in ["[Content_Types].xml", "_rels/.rels"]}

@@ -24,7 +24,7 @@ def workspace(tmp_path, monkeypatch):
     for module in (app, box, multi):
         monkeypatch.setattr(module, "ROOT", tmp_path)
     monkeypatch.setattr(app, "jobs", tmp_path / "jobs")
-    monkeypatch.setattr(multi, "TEMPLATE", tmp_path / "template.3mf")
+    monkeypatch.setattr(multi.hardware, "TEMPLATE", tmp_path / "template.3mf")
     monkeypatch.setattr(shutil, "disk_usage", lambda _: SimpleNamespace(free=3 * 1024**3))
     monkeypatch.delenv("STUDIO_SLICER", raising=False)
     return tmp_path
@@ -303,7 +303,7 @@ def test_two_tool_job(workspace, spool, monkeypatch, client):
         flush_volumes_matrix=list(range(9)),
         filament_type=["PLA"] * 3,
     )
-    with zipfile.ZipFile(multi.TEMPLATE, "w") as template:
+    with zipfile.ZipFile(multi.hardware.TEMPLATE, "w") as template:
         template.writestr(multi.CONFIG, json.dumps(config))
         template.writestr(multi.MODEL, "<model><resources></resources></model>")
         for key in ("[Content_Types].xml", "_rels/.rels"):

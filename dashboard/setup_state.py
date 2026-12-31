@@ -50,4 +50,4 @@ def install(app, root):
         try:
             return jsonify(progress(root(), update))
         except (sqlite3.Error, OSError):
-            abort(503, preferences.UNAVAILABLE)
+            return abort(503, preferences.UNAVAILABLE)

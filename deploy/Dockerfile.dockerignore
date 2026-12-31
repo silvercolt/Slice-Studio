@@ -7,10 +7,12 @@
 !component_install.py
 !dashboard/fleet.py
 !dashboard/inventory.py
+!dashboard/fleet_registry.py
 !dashboard/static/fleet.js
 !dashboard/identity.py
 !dashboard/components.py
 !broker_client.py
+!broker_transport.py
 !execution.py
 !broker_jobs.py
 !broker_server.py
