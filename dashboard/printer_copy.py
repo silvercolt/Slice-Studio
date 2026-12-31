@@ -9,6 +9,7 @@ from urllib.request import Request
 from flask import abort, jsonify
 import box42 as box
 from route_guards import require_lan_session
+import target_guard
 import target_scope
 import tracking67
 
@@ -65,8 +66,6 @@ def fingerprint(name, size):
 
 
 def inspect_copy(p, job):
-    import target_guard
-
     require_lan_session()
     evidence = target_guard.context(p.parent.parent)
     name, digest, size = upload(p, job)
@@ -78,9 +77,7 @@ def inspect_copy(p, job):
 
 class Reviews:
     def __init__(self):
-        from target_guard import Tickets
-
-        self.tickets = Tickets()
+        self.tickets = target_guard.Tickets()
 
     def preview(self, p, job):
         name, evidence, intent = inspect_copy(p, job)
