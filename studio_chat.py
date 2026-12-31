@@ -203,11 +203,14 @@ def main():
     args = parser.parse_args()
     logging.getLogger("httpx").setLevel(logging.WARNING)
     try:
-        clients = configure(
-            args.destination, args.codes, ssl.create_default_context(cafile=args.ca)
-        )
+        context = ssl.create_default_context(ssl.Purpose.SERVER_AUTH, cafile=args.ca)
+        context.verify_mode = ssl.CERT_REQUIRED
+        context.check_hostname = True
+        clients = configure(args.destination, args.codes, context)
     except (OSError, ValueError):
-        parser.error("Check destinations, trusted certificates and an unused private code path.")
+        return parser.error(
+            "Check destinations, trusted certificates and an unused private code path."
+        )
     try:
         server(clients).run(transport="stdio")
     finally:

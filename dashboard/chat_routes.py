@@ -182,7 +182,7 @@ def dispatch(studio, grants, req):
         result = prepare(studio, grants, data, token)
         grants.authorize(data, token, True)
         return result
-    abort(400)
+    return abort(400)
 
 
 def respond(studio, req):
