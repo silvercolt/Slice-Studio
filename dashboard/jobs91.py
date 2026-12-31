@@ -304,6 +304,9 @@ class JobRoutes:
                 return abort(409, str(exc)[:180])
 
     def restage(self, p, j, key):
+        import hardware
+
+        hardware.require_match(self.root, p)
         if not (j["multi"] or j["spool"]):
             abort(409, "Slice again with a Box slot selected.")
         if shutil.disk_usage(self.root).free < 1300 * 1024**2:
@@ -323,6 +326,7 @@ class JobRoutes:
                 "source.3mf",
                 "project.3mf",
                 "presets/process.json",
+                "hardware.json",
             ]:
                 f = p / name
                 if f.is_file() and not f.is_symlink():

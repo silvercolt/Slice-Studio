@@ -115,6 +115,15 @@ def candidate(j, names):
     return None
 
 
+def require_hardware(root, p):
+    import hardware
+
+    try:
+        hardware.require_match(root, p)
+    except (ValueError, TypeError, KeyError, OSError):
+        abort(409, "Check hardware and slice again before upload.")
+
+
 def info(p):
     q = (
         json.loads((p / "presets/process.json").read_text())
@@ -389,6 +398,7 @@ class ReviewRoutes:
         with exclusive(self.guard, "Slice Studio is busy."):
             p = self.job(jid)
             j = self.summary(p)
+            require_hardware(self.jobs.parent, p)
             if j["hash"] != a.get("hash"):
                 abort(409, "Slice changed. Inspect again.")
             if j.get("multi"):

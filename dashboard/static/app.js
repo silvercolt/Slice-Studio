@@ -86,7 +86,7 @@ async function csrfHeader(){
 async function api(path,body,headers={}){
  const url=endpoint(path)
  const request={headers:{'X-Session':key,...headers}}
- if(path==='components'||path==='health'||path==='preferences'||path==='setup')request.signal=AbortSignal.timeout(8000)
+ if(path==='components'||path==='hardware'||path==='health'||path==='preferences'||path==='setup')request.signal=AbortSignal.timeout(8000)
  if(path==='setup/check')request.signal=AbortSignal.timeout(12000)
  if(body){request.headers['X-CSRFToken']=await csrfHeader();request.method='POST';if(body instanceof ArrayBuffer)request.body=body;else{request.body=JSON.stringify(body);request.headers['Content-Type']='application/json'}}
  const response=await fetch(url,{...request,redirect:'error'})
@@ -105,11 +105,20 @@ let seenStage88=0
 function toolList88(m){
  return m.tools.map((s,i)=>'<div class="line">'+swatch(s.rgb)+'<div class="grow"><strong>T'+i+' · Slot '+s.slot+' · '+m.grams[i]+' g</strong><small>'+fmt(m.runs.filter(r=>r.tool===i).map(r=>r.name).join(', '))+'</small><small>'+fmt(s.brand+' '+s.product)+' · '+s.nozzle+' °C'+(box?.live?.[s.slot]?.match&&box.slots[s.slot-1].rgb===s.rgb?'':' · Verify spool')+'</small></div></div>').join('')
 }
+function hardwarePreview(j){
+ const selected=box?.hardware
+ const item=j?.hardware||selected
+ $('platePreview').textContent=item?.plate||'Check settings'
+ $('hardwarePreview').textContent=item?item.nozzle+' mm nozzle · '+item.diameter+' mm filament':'Verify printer hardware'
+ if(j?.hardware&&j.hardware.revision!==selected?.revision)$('hardwarePreview').textContent+=' · Hardware changed, slice again'
+ $('libraryHardware').textContent=selected?'QIDI Box · '+selected.diameter+' mm · '+selected.plate:'Check printer hardware'
+}
 function display88(j){
+ hardwarePreview(j)
  const m=j.multi
  $('slots').innerHTML=toolList88(m)
  $('boxstate').textContent='Saved tool assignments · verify mapping before printing'
- $('temps').textContent=m.tools.map(s=>s.nozzle).join(' / ')+' °C · bed 60 °C'
+ $('temps').textContent=m.tools.map(s=>s.nozzle).join(' / ')+' °C · bed '+m.tools[0].bed+' °C'
  $('height88').textContent='0.08 mm · Fine'
  $('source').textContent=j.staged?'Staged · Multicolor':'Multicolor · Saved'
  $('slice').disabled=working
@@ -178,7 +187,9 @@ async function run88(f){
 
 function choose(n){
  if(job?.multi){display88(job);return}
- $("height88").textContent=job?.settings?.height?job.settings.height+" mm":"0.16 mm · Optimal"
+ hardwarePreview(job)
+ const fallbackHeight=box.hardware?.profile==="plus4"?"0.16 mm · Optimal":"Selected preset"
+ $("height88").textContent=job?.settings?.height?job.settings.height+" mm":fallbackHeight
  slot=n
  const s=box.slots[slot-1]
  view.color(s.rgb)
@@ -188,7 +199,7 @@ function choose(n){
  return '<button aria-pressed="'+(s.slot===slot)+'" data-slot="'+s.slot+'" class="slot '+(s.slot===slot?'chosen':'')+'"><span>0'+s.slot+'</span>'+swatch(s.rgb)+'<span>'+fmt(s.brand+' '+s.product)+'<small>'+(!l?'Local profile':!l.match?'Box mismatch':l.assigned_T0?'Mapped to T0':'Slot '+s.slot)+'</small></span><b class="tick">'+(s.slot===slot?'✓':'')+'</b></button>'
  }).join('')
  document.querySelectorAll('[data-slot]').forEach(el=>el.onclick=()=>{if(working)return;choose(+el.dataset.slot);result()})
- $('slice').disabled=working||!model
+ $('slice').disabled=working||!model||box.hardware===null
 }
 function result(){
  if(!job&&!$('toolmodel66').hidden)return
@@ -217,7 +228,7 @@ async function refresh(){
  $('storage').textContent=(box.free/1073741824).toFixed(2)+' GiB available on the server'
  choose(slot||box.slots.find(s=>box.live?.[s.slot]?.assigned_T0)?.slot||1)
  result()
- $('profiles').innerHTML=Object.entries(box.library).map(([k,s])=>'<div class="line">'+swatch(s.rgb)+'<div class="grow"><strong>'+fmt(s.brand+' '+s.product)+'</strong><small>'+fmt(s.box_material+' · '+s.nozzle+' °C / '+s.bed+' °C · '+s.rgb)+'</small></div><select aria-label="Assign to slot">'+[1,2,3,4].map(n=>'<option value="'+n+'" '+(n===slot?'selected':'')+'>Slot '+n+'</option>').join('')+'</select><button class="outline" data-assign="'+fmt(k)+'">Assign</button></div>').join('')
+ $('profiles').innerHTML=Object.entries(box.library).map(([k,s])=>'<div class="line">'+swatch(s.rgb)+'<div class="grow"><strong>'+fmt(s.brand+' '+s.product)+'</strong><small>'+fmt(s.box_material+' · '+s.diameter_mm+' mm · '+s.plate+' · '+s.nozzle+' °C / '+s.bed+' °C · '+s.rgb)+'</small></div><select aria-label="Assign to slot">'+[1,2,3,4].map(n=>'<option value="'+n+'" '+(n===slot?'selected':'')+'>Slot '+n+'</option>').join('')+'</select><button class="outline" data-assign="'+fmt(k)+'">Assign</button></div>').join('')
  document.querySelectorAll('[data-assign]').forEach(el=>el.onclick=act(async()=>{
   const n=+el.previousElementSibling.value,k=el.dataset.assign,p=box.library[k]
   if(await confirmAction('Change local slot '+n+'?',p.brand+' '+p.product+' will replace the slicer preset. Physical Box settings and tool mapping stay unchanged.')){
@@ -444,7 +455,7 @@ function ranges(){
  const pla=$('mat').value==='PLA', f=$('form').elements
  const a=pla?[190,240,0,65]:[240,270,60,90]
  ;[f.nozzle.min,f.nozzle.max,f.bed.min,f.bed.max]=a
- $('limits').textContent='Use spool label settings within '+a[0]+'–'+a[1]+' °C nozzle and '+a[2]+'–'+a[3]+' °C bed. Textured PEI · 1.75 mm.'
+ $('limits').textContent='Use spool label settings within '+a[0]+'–'+a[1]+' °C nozzle and '+a[2]+'–'+a[3]+' °C bed. Confirm the plate and filament diameter above.'
 }
 $('mat').onchange=ranges
 $('add').onclick=act(()=>{if(!$('colors').options.length)throw Error('Connect the Box to read its color palette.');$('form').reset();ranges();$('formError').textContent='';$('edit').showModal()})
@@ -766,7 +777,7 @@ async function snapshot(){
 $('mrefresh').onclick=()=>{updateMonitor().catch(reportError);snapshot().catch(reportError)}
 $('msnap').onclick=snapshot
 installGuide(api,save88).catch(reportError)
-const settings=installSettings(api,()=>snapshot().catch(reportError),reportError)
+const settings=installSettings(api,()=>snapshot().catch(reportError),reportError,()=>refresh().catch(reportError))
 setInterval(()=>{if(!document.hidden)updateMonitor().catch(reportError)},10000)
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){updateMonitor().catch(reportError);snapshot().catch(reportError)}})
 updateMonitor().catch(reportError)
@@ -995,7 +1006,7 @@ function renderSlice84(){
  const fields=[['Filament','Slot '+s.slot+' · '+s.brand+' '+s.product],['Estimate',duration(j.seconds)+' · '+j.grams+' g'],['Nozzle / bed',s.nozzle+' / '+s.bed+' °C'],['Layer height',p.height?p.height+' mm':'See layers'],['Walls / infill',(p.walls??'—')+' · '+[p.infill,p.pattern].filter(Boolean).join(' ')],['Brim',p.brim==='no_brim'?'None':p.width?p.width+' mm':'See layers']]
  if(j.multi){
   fields.splice(0,1,...j.multi.tools.map((t,i)=>['T'+i+' → Slot '+t.slot+' · '+t.rgb,t.brand+' '+t.product+' · '+t.nozzle+' °C · '+j.multi.grams[i]+' g']))
-  fields[j.multi.tools.length+1]=['Bed / purge','60 °C / 240 °C']
+  fields[j.multi.tools.length+1]=['Bed / purge',j.multi.tools[0].bed+' °C / 240 °C']
   if(j.canMap){
    $('map89').hidden=false
    const old=j.observed.map((a,i)=>'T'+i+' → '+(/^slot[0-3]$/.test(a)?'slot '+(Number(a.slice(4))+1):'unassigned')).join(' · ')

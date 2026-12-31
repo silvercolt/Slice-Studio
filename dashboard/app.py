@@ -134,6 +134,7 @@ def summary(p):
         )
     )
     return dict(
+        hardware=report.get("hardware"),
         multi=report.get("multi"),
         id=p.name,
         name=name,
@@ -189,7 +190,12 @@ def status():
     except Exception:
         logging.debug("Box unavailable. Showing local profiles.")
     return jsonify(
-        slots=local, library=library, live=live, palette=palette, free=shutil.disk_usage(ROOT).free
+        hardware=hardware.preview(ROOT),
+        slots=local,
+        library=library,
+        live=live,
+        palette=palette,
+        free=shutil.disk_usage(ROOT).free,
     )
 
 
@@ -224,6 +230,7 @@ def handle(action):
                 shutil.disk_usage(ROOT).free > 1300 * 1024 * 1024,
                 "Low server storage. Review saved jobs.",
             )
+            check(hardware.preview(ROOT) is not None, "Review printer hardware before slicing.")
             s = box.profile(int(slot))
             check(
                 json.loads(request.headers.get("X-Profile", "null")) == s,
@@ -277,14 +284,16 @@ def handle(action):
             check(data["material"] in ["PLA", "PETG"] and type(data["color"]) is int)
             brand = data["brand"].strip()
             rgb = box.read()[0]["colordict"][str(data["color"])]
+            item = hardware.preview(ROOT)
+            check(item is not None, "Review printer hardware before saving a material.")
             s = dict(
                 slot=1,
                 brand=brand,
                 product=data["product"].strip(),
                 box_vendor="QIDI" if brand.casefold() == "qidi" else "Generic",
                 box_material=data["material"] + " Basic",
-                diameter_mm=1.75,
-                plate="Textured PEI Plate",
+                diameter_mm=item["diameter"],
+                plate=item["plate"],
                 color_id=data["color"],
                 rgb=rgb,
             )

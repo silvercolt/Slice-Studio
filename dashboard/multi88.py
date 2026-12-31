@@ -20,6 +20,7 @@ from defusedxml import ElementTree as ET
 from flask import abort, jsonify, request, send_file
 
 import box42
+import hardware
 import slicer_runtime
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -180,13 +181,14 @@ def build(p, parts, slots):
         all(
             s["box_material"] == "PLA Basic"
             and s["brand"] in ("Generic", "QIDI")
-            and s["bed"] == 60
+            and s["bed"] == spools[0]["bed"]
             and 190 <= s["nozzle"] <= 230
             for s in spools
         ),
-        "Use QIDI or Generic PLA Basic profiles with a 60 C bed.",
+        "Use QIDI or Generic PLA Basic profiles with matching bed temperatures.",
     )
-    with zipfile.ZipFile(TEMPLATE) as z:
+    item = hardware.capture(ROOT, p, spools, multipart=True)
+    with zipfile.ZipFile(hardware.multipart_template(item, ROOT, TEMPLATE)) as z:
         d = json.loads(z.read(CONFIG))
         template = z.read(MODEL).split(b"<resources>")[0].decode()
         extras = {k: z.read(k) for k in ["[Content_Types].xml", "_rels/.rels"]}
@@ -200,6 +202,7 @@ def build(p, parts, slots):
         d[k] = d[k][:4] * n
     for k in ("nozzle_temperature", "nozzle_temperature_initial_layer"):
         d[k] = [str(s["nozzle"]) for s in spools]
+    hardware.configure_multipart(d, item, spools)
     old = d["flush_volumes_matrix"]
     d.update(
         filament_colour=[s["rgb"] for s in spools],
@@ -334,12 +337,14 @@ def verify(p, m):
         and all(0 < b - a < 0.09 for a, b in zip(layers, layers[1:], strict=False)),
         "Incomplete toolpath. Review the assembly.",
     )
+    item = hardware.load(p / "hardware.json")
+    hardware.verify_output(keys, item, len(tools))
     for k, v in dict(
         nozzle_temperature=",".join(str(s["nozzle"]) for s in tools),
         filament_colour=";".join(s["rgb"] for s in tools),
         filament_type=";".join(["PLA"] * len(tools)),
         printer_model="X-Plus 4",
-        nozzle_diameter="0.4",
+        nozzle_diameter=str(item["nozzle"]),
         layer_height="0.08",
         enable_prime_tower="1",
     ).items():
@@ -373,6 +378,7 @@ def slice_project(p, m):
         spool=None,
         review_required=True,
         multi=m,
+        hardware=hardware.load(p / "hardware.json"),
         input_sha256=digest(p / "input.stl"),
         sha256=digest(p / "output.gcode"),
         bytes=(p / "output.gcode").stat().st_size,
@@ -388,6 +394,7 @@ def slice_project(p, m):
 
 
 def stage(p, hashval):
+    hardware.require_match(ROOT, p)
     r = read(p / "report.json")
     m = r["multi"]
     require(r["sha256"] == hashval, "Slice changed. Reload first.")

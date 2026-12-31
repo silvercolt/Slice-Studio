@@ -14,7 +14,7 @@ const digest=bytes=>createHash('sha256').update(bytes).digest('hex')
 export async function fixture(page){
  const stl=readFileSync('dashboard/static/twist.stl')
  const slots=[1,2,3,4].map(slot=>({slot,brand:'Generic',product:'PLA '+slot,nozzle:210,bed:60,box_material:'PLA Basic',rgb:slot===1?'#11aa33':'#ef7700'}))
- const box={slots,free:4294967296,live:{1:{match:true,assigned_T0:true},2:{match:false}},library:{PLA:slots[0]},palette:{1:'Blue',2:'Red'}}
+ const box={hardware:{profile:'plus4',nozzle:0.4,diameter:1.75,plate:'Textured PEI Plate',revision:1},slots,free:4294967296,live:{1:{match:true,assigned_T0:true},2:{match:false}},library:{PLA:slots[0]},palette:{1:'Blue',2:'Red'}}
  const at=1700000000,id='a'.repeat(32),hash=digest(toolpath)
  const filename='Twist__mcp-'+id+'-plus4-s1-v0-f1-c1-'+id+'.gcode'
  const j={id,family:id,at,name:'Twist cup.stl',filename,hash,model:true,spool:slots[0],warnings:['Invalid T command (TIMELAPSE_TAKE_FRAME).','Wayland: unavailable','Check spool'],bytes:toolpath.length,settings:{walls:3,height:.16,infill:'15%',pattern:'grid'},seconds:1300,grams:18}

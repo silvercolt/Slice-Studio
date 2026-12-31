@@ -139,6 +139,13 @@ def saved(root):
     return data
 
 
+def preview(root):
+    try:
+        return current(root)
+    except (OSError, TypeError, ValueError, KeyError):
+        return None
+
+
 def current(root):
     data = saved(root)
     item = catalog(root).get(data["profile"])
@@ -188,3 +195,118 @@ def install(app, root, guard):
             abort(400, INVALID)
         except OSError:
             abort(503, "Check hardware storage permissions.")
+
+
+def matches_spool(item, spool):
+    return spool["plate"] == item["plate"] and spool["diameter_mm"] == item["diameter"]
+
+
+def check_spools(item, spools):
+    for spool in spools:
+        if not matches_spool(item, spool) or (
+            spool["box_material"] == "PLA-Wood" and item["profile"] != STOCK
+        ):
+            raise ValueError("Confirm spool diameter and plate in Filaments before slicing.")
+
+
+def base_path(root, item, spool):
+    path = folder(root, item["profile"])
+    directory = root if path == root / "profiles" else path
+    material = "PLA" if spool["box_material"].startswith("PLA") else "PETG"
+    vendor = "QIDI" if spool["box_vendor"] == "QIDI" else "Generic"
+    return directory / "bases" / (vendor + "-" + material + ".json")
+
+
+def material(root, item, spool):
+    path = base_path(root, item, spool)
+    if path.parent.is_symlink() or not path.is_file():
+        raise ValueError("Missing compatible material preset. Review printer hardware.")
+    data = load(path)
+    if item["profile"] != STOCK:
+        if single(data, "filament_diameter") != item["diameter"]:
+            raise ValueError(INVALID)
+        for suffix in ("", "_initial_layer"):
+            if single(data, PLATES[item["plate"]] + suffix) != spool["bed"]:
+                raise ValueError("Use the approved plate temperature for this material.")
+    return data
+
+
+def file_digest(path):
+    if path.is_symlink() or not path.is_file():
+        raise ValueError("Missing verified hardware preset or template.")
+    with path.open("rb") as source:
+        return hashlib.file_digest(source, "sha256").hexdigest()
+
+
+def multipart_template(item, root, default):
+    path = folder(root, item["profile"])
+    return default if path == root / "profiles" else path / "multi88.3mf"
+
+
+def describe(root, spools, multipart=False):
+    item = current(root)
+    check_spools(item, spools)
+    path = folder(root, item["profile"])
+    if multipart:
+        import multi88
+
+        presets = {"template": file_digest(multipart_template(item, root, multi88.TEMPLATE))}
+    else:
+        presets = {k: file_digest(path / (k + ".json")) for k in FILES}
+        if spools:
+            presets["base"] = file_digest(base_path(root, item, spools[0]))
+    return dict(item, presets=presets)
+
+
+def capture(root, job, spools, multipart=False):
+    item = describe(root, spools, multipart)
+    with (job / "hardware.json").open("x") as stream:
+        json.dump(item, stream)
+    return item
+
+
+def require_match(root, job):
+    report = load(job / "report.json")
+    if "hardware" not in report:
+        selected = current(root)
+        if (
+            selected["revision"] == 1
+            and selected["profile"] == STOCK
+            and not os.path.lexists(job / "hardware.json")
+        ):
+            return
+        raise ValueError("Review legacy hardware and slice again.")
+    multi = report.get("multi")
+    spools = [report["spool"]] if report.get("spool") else []
+    if multi:
+        spools = multi["tools"]
+    item = describe(root, spools, bool(multi))
+    if item != report["hardware"] or item != load(job / "hardware.json"):
+        raise ValueError("Printer hardware or presets changed. Slice again.")
+
+
+def configure_multipart(data, item, spools):
+    if item["profile"] == STOCK:
+        if any(s["bed"] != 60 for s in spools):
+            raise ValueError("Use a 60 C bed for the stock multicolor template.")
+        return
+    n = len(spools)
+    if single(data, "nozzle_diameter") != item["nozzle"] or float(data["layer_height"]) != 0.08:
+        raise ValueError("The verified multipart template must match nozzle and fine layer height.")
+    if [float(v) for v in data["filament_diameter"]] != [item["diameter"]] * n:
+        raise ValueError(INVALID)
+    data["curr_bed_type"] = item["plate"]
+    for suffix in ("", "_initial_layer"):
+        key = PLATES[item["plate"]] + suffix
+        if [float(v) for v in data[key]] != [s["bed"] for s in spools]:
+            raise ValueError("Check plate temperatures in the trusted multipart template.")
+
+
+def verify_output(keys, item, count):
+    if item["profile"] == STOCK:
+        return
+    if keys.get("curr_bed_type") != item["plate"]:
+        raise ValueError("Plate mismatch. Slice again.")
+    values = keys.get("filament_diameter", "").split(",")
+    if [float(value) for value in values] != [item["diameter"]] * count:
+        raise ValueError("Filament diameter mismatch. Slice again.")
