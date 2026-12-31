@@ -16,6 +16,51 @@ PRINTERS = ("1" * 32, "2" * 32)
 JOB = "c" * 32
 
 
+def verify_chat(root, device, mode, progress):
+    """Use actual per-process registration, grant and summary readers in the simulator."""
+    import secrets
+    from types import SimpleNamespace
+    import chat_routes
+    import chat_access
+    from flask import Flask
+    from werkzeug.wrappers import Request
+    import studio_config
+
+    app = Flask(__name__)
+    local = SimpleNamespace(app=app, ROOT=root)
+    chat_routes.install(local)
+    grants = app.extensions["chat_access"]
+    code = secrets.token_hex(32)
+    grants.add(
+        dict(printer=device, client="Rehearsal", scope="read", code=chat_access.digest(code)),
+        chat_access.binding(root),
+    )
+    grant = grants.pair(code)
+
+    def status(target):
+        req = Request.from_values(
+            path="/chat/status",
+            base_url=studio_config.ORIGIN,
+            method="POST",
+            json={"printer": target, "grant": grant["grant"]},
+            headers={"Authorization": "Bearer " + grant["token"]},
+        )
+        return chat_routes.respond(local, req)
+
+    other = PRINTERS[1 - PRINTERS.index(device)]
+    assert status(other).status_code == 403
+    result = status(device)
+    assert result.status_code == 200
+    assert result.json["printer"] == device
+    assert result.json["label"] == "Printer " + device[0]
+    assert result.json["mode"] == mode
+    assert result.json["progress"] == progress
+    local.app = Flask(__name__)
+    chat_routes.install(local)
+    assert status(device).status_code == 403
+    return result.json["job"]
+
+
 def simulate(site, device, mode, progress):
     import studio_config
 
@@ -55,7 +100,8 @@ def simulate(site, device, mode, progress):
             alerts={},
         )
     )
-    return fleet_status.alert_title("Fixture"), target_scope.binding()
+    chat_job = verify_chat(root, device, mode, progress)
+    return fleet_status.alert_title("Fixture"), target_scope.binding(), chat_job
 
 
 def test_simultaneous_printers(tmp_path):
@@ -91,6 +137,7 @@ def test_simultaneous_printers(tmp_path):
         assert first[0] != second[0] and first[1] != second[1]
         a, b = cards()
         assert a["job"] != b["job"]
+        assert (first[2], second[2]) == (a["job"], b["job"])
         assert [a["progress"], b["progress"]] == [12, 64]
         pool.submit(simulate, tmp_path, PRINTERS[0], "offline", None).result(timeout=30)
         pool.submit(simulate, tmp_path, PRINTERS[1], "printing", 71).result(timeout=30)

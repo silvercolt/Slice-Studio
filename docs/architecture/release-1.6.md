@@ -1,10 +1,10 @@
 # Slice Studio 1.6.0 release plan
 
-**Proposed for review** · Baseline [merged 1.5.0 source](https://github.com/silvercolt/Slice-Studio/commit/4d26b50fa993935d77ec47cc8c87192115da1210aa3e6287497ff93c4188f218) · [Ordered backlog](backlog.md) · [Requirements](ASR.md) · [Decisions](ADR.md) · [C4](C4.md)
+**Implementation candidate** · Baseline [merged 1.5.0 source](https://github.com/silvercolt/Slice-Studio/commit/4d26b50fa993935d77ec47cc8c87192115da1210aa3e6287497ff93c4188f218) · [Ordered backlog](backlog.md) · [Requirements](ASR.md) · [Decisions](ADR.md) · [C4](C4.md)
 
 An operator launches a prepared Studio Core project once, finishes setup in the browser and asks a connected chat client to compare printers. The client can prepare a job for a named destination after the operator grants that permission. Only the operator can approve transfer and then start the print in Studio. Monitoring continues across printers.
 
-This plan does not change the application version or establish release availability. Review ADR-014 and ADR-015 before implementing their boundaries. Track chat capabilities in [#42](https://github.com/silvercolt/Slice-Studio/issues/42) and the full operator experience in [#19](https://github.com/silvercolt/Slice-Studio/issues/19).
+The [verification matrix](verification-1.6.md) distinguishes candidate behavior from published availability. See ADR-014 and ADR-015 for the implementation boundaries. Track chat capabilities in [#42](https://github.com/silvercolt/Slice-Studio/issues/42) and the full operator experience in [#19](https://github.com/silvercolt/Slice-Studio/issues/19).
 
 ## What gets simpler
 
