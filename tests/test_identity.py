@@ -76,3 +76,21 @@ def test_cold_migration(tmp_path):
     with pytest.raises(ValueError):
         migrate_printer.migrate(bundle, "bad", A, tmp_path / "interrupted")
     assert not (tmp_path / "interrupted").exists()
+
+
+def test_fixed_destination(tmp_path, monkeypatch):
+    import sys
+
+    monkeypatch.chdir(tmp_path)
+    bundle = tmp_path / "snapshot"
+    bundle.mkdir()
+    args = ["migrate", str(bundle), "digest", A, "--adopt"]
+    monkeypatch.setattr(sys, "argv", args)
+    with pytest.raises(SystemExit):
+        migrate_printer.main()
+    args.append("--verified-owner")
+    calls = []
+    monkeypatch.setattr(migrate_printer, "migrate", lambda *a: calls.append(a))
+    monkeypatch.setattr(migrate_printer.os, "umask", lambda _: None)
+    migrate_printer.main()
+    assert calls[0][-1] == tmp_path / "adopted-printer"
