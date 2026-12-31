@@ -12,10 +12,11 @@ import time
 import uuid
 
 from component_install import idle
-from tools import recovery
+from tools import recovery, fleet_maintenance
 
 
-def quiet():
+def quiet(*, include_current=False):
+    fleet_maintenance.verify(include_current=include_current)
     if not idle():
         raise RuntimeError("Printer busy or state uncertain")
 
@@ -78,10 +79,10 @@ def switch(old, new, folder):
     old.verify()
     new.verify()
     new.empty()
-    quiet()
+    quiet(include_current=True)
     record(journal, "stopping", old, new)
     with old.guard():
-        quiet()
+        quiet(include_current=True)
         old.command("down")
     attempted = False
     try:
@@ -118,8 +119,11 @@ class Slot:
             raise ValueError("Expected a release checkout")
 
     def environment(self, token=""):
+        env = os.environ.copy()
+        if os.getenv("STUDIO_PRINTER_ID"):
+            env["COMPOSE_PROJECT_NAME"] = "slice-studio-" + os.environ["STUDIO_PRINTER_ID"]
         return dict(
-            os.environ,
+            env,
             STUDIO_MANAGER=str(self.manager),
             STUDIO_PRIVATE=str(self.private),
             STUDIO_EVIDENCE=str(self.evidence),
@@ -164,6 +168,10 @@ class Slot:
         return json.loads(output)
 
     def active(self):
+        if os.getenv("STUDIO_PRINTER_ID"):
+            record = recovery.bounded_record(self.root / "dashboard/monitor/printer.json")
+            if record["id"] != os.environ["STUDIO_PRINTER_ID"]:
+                raise ValueError("Wrong release directory")
         data = self.report()
         if not acceptable(data, self.revision, data.get("deployment", ""), time.monotonic()):
             raise ValueError("Unexpected current deployment")
@@ -215,7 +223,7 @@ class Slot:
             folder / "snapshot",
             manager=old.manager,
             private=old.private,
-            staging=Path("/var/opt/qidi-mcp/staging"),
+            staging=recovery.staging_path(Path("/var/opt/qidi-mcp")),
         )
         (folder / "digest").write_text(digest)
         restored = folder / "checked"
