@@ -2,7 +2,7 @@
 set -euo pipefail
 [[ "$SOURCE_BRANCH" == main && "$REVISION" == "$GITHUB_SHA" && "$GITHUB_REF" == refs/heads/main ]]
 tag="v$(<VERSION)"
-test -s release.sigstore.json
+[[ -s release.sigstore.json ]]
 {
   echo "Validated commit $GITHUB_SHA"
   echo
