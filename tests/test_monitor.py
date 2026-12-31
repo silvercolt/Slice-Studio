@@ -116,7 +116,7 @@ def test_local_profile_and_offline_box(tmp_path, monkeypatch, client):
     (tmp_path / "library").mkdir()
     for slot in range(1, 5):
         (tmp_path / f"slots/{slot}.json").write_text(json.dumps({"slot": slot}))
-    monkeypatch.setattr(box42, "validate", lambda s, _: s)
+    monkeypatch.setattr(box42, "validate", lambda s, _, **kwargs: s)
     monkeypatch.setattr(box42, "read", lambda: ({"colordict": {"1": "#333333"}},))
     monkeypatch.setattr(box42, "get", offline)
     response = client.post(
