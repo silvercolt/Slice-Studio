@@ -54,7 +54,7 @@ PY
     "${run[@]}" -i --user "$(id -u):$(id -g)" -v "$PWD:/source:ro" -v "$tmp:/tls:ro" slice-studio-dashboard:local sh -eu <<'SH'
 mkdir /tmp/site
 cd /tmp/site
-cp -r /source/dashboard /source/*.py .
+cp -r /source/dashboard /source/*.py /source/VERSION .
 export PYTHONPATH=/tmp/site STUDIO_HOST=127.0.0.1:8766
 python -c 'import secrets,werkzeug.security as s;print(s.generate_password_hash(secrets.token_hex()))' > dashboard/lan/login.hash
 gunicorn --chdir dashboard/lan --bind "$STUDIO_HOST" --workers 1 --threads 5 --certfile=/tls/cert --keyfile=/tls/key studio_lan:application &
