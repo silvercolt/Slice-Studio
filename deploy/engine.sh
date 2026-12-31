@@ -11,6 +11,9 @@ require_engine() {
   [[ "$STUDIO_ENGINE_SOCKET" =~ ^/run/user/([1-9][0-9]+)/docker\.sock$ ]] || return 1
   local uid=${BASH_REMATCH[1]}
   [[ $uid != "$STUDIO_UID" && -S $STUDIO_ENGINE_SOCKET && $(stat -c %u "$STUDIO_ENGINE_SOCKET") == "$uid" ]] || return 1
+  STUDIO_SOCKET_GID=$(stat -c %g "$STUDIO_ENGINE_SOCKET")
+  [[ $STUDIO_SOCKET_GID != 0 ]] || return 1
+  export STUDIO_SOCKET_GID
   engine info --format '{{json .}}' | python3 -c 'import execution,json,os,sys; execution.validate(json.load(sys.stdin),os.environ["STUDIO_ENGINE_ID"])'
 }
 
