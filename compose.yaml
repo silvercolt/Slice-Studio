@@ -63,6 +63,9 @@ services:
     profiles: [printer]
     working_dir: /opt/slice-studio
     network_mode: host
+    tmpfs:
+      - /tmp:rw,nosuid,nodev,size=256m
+      - /run/slice-health:rw,nosuid,nodev,noexec,uid=${STUDIO_UID},gid=${STUDIO_GID},mode=0700,size=1m
     depends_on:
       broker:
         condition: service_healthy
@@ -78,6 +81,8 @@ services:
       CAMERA_BASE: ${CAMERA_BASE:-http://127.0.0.1:10088}
       PYTHONPATH: /opt/slice-studio
       STUDIO_PACKAGED: "1"
+      STUDIO_REVISION: "${STUDIO_REVISION:-local}"
+      STUDIO_DEPLOYMENT: "${STUDIO_DEPLOYMENT:-}"
       PYTHONNOUSERSITE: "1"
     volumes:
       - "${STUDIO_ROOT}/jobs:/opt/slice-studio/jobs"

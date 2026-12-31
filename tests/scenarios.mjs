@@ -461,6 +461,14 @@ async function settingsPage({page,go,click,text,state,last,posts}){
  await text('#healthLabel','Partial')
  await click('#healthButton')
  await text('#serviceList','Running')
+ state.health.evidence={detector:{age:48}}
+ state.health.detector='Stale'
+ await click('#checkServices')
+ await text('#serviceList','Last report 48s ago')
+ await text('#healthLabel','Check')
+ state.health.detector='Idle'
+ await click('#checkServices')
+ await text('#serviceList','Idle')
  await text('#serviceList','Unverified')
  await text('#baseline','Alerts only')
  assert.deepEqual(posts,[])
