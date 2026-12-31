@@ -25,6 +25,8 @@ A trusted administrator provisions each destination once. Use separate private i
 
 ## Launch once per prepared printer
 
+Use the [guided Core launcher](CORE.md) for preflight and a single launch. The following manual configuration remains available to administrators.
+
 Set the following in each private Compose environment alongside the [normal deployment settings](DOCKER.md). Set the UID and GID, absolute checkout path, TLS files, approved dashboard image, pinned engine ID, socket, runtime group and mapped socket group for the installation. Use an actual reachable HTTPS bind address. The deployment's `STUDIO_HOST` must match its inventory entry.
 
 ```dotenv

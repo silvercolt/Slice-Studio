@@ -6,6 +6,7 @@
 !advisor_bundle.py
 !component_install.py
 !dashboard/fleet.py
+!dashboard/inventory.py
 !dashboard/static/fleet.js
 !dashboard/identity.py
 !dashboard/components.py
