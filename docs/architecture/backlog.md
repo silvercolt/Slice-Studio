@@ -1,6 +1,6 @@
 # Codex delivery backlog
 
-Read top to bottom. Each row is an independently testable increment. The prerequisite column references a prior ID. Versions are targets, not release authorizations. See [requirements](ASR.md), [decisions](ADR.md) and [models](C4.md). P13 tracks #23, D51 tracks #18 and D52 tracks #19. Preserve the existing issues. The [1.5.0 release plan](release-1.5.md) proposes the P51–P55 steps around D51 and D52.
+Read top to bottom. Each row is an independently testable increment. The prerequisite column references a prior ID. Versions are targets, not release authorizations. See [requirements](ASR.md), [decisions](ADR.md) and [models](C4.md). P13 tracks #23, D51 tracks #18 and D52 tracks #19. Preserve the existing issues. The [1.5.0 release plan](release-1.5.md) proposes the P51–P55 steps around D51 and D52. The [1.6.0 release plan](release-1.6.md) sequences guided Core setup, scoped chat and the remaining fleet acceptance tests.
 
 | ID | Version | Requires | Requirement | Decision | Work | Acceptance |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -28,4 +28,10 @@ Read top to bottom. Each row is an independently testable increment. The prerequ
 | P55 | 1.5.0 | P54 | ASR-14 | ADR-012 | Monitor simultaneous jobs independently | Disconnect one fixture without interrupting the other or mixing alerts. |
 | W51 | 1.5.0 | P55 | ASR-15 | ADR-013 | Managed Core onboarding and Settings | Verify live-only initial calibration on fixtures and browser setup after Core launch. |
 | D52 | 1.5.0 | W51 | ASR-14 | ADR-012 | Verify multi-printer isolation and recovery (#19) | Rehearse concurrent jobs, backup, restore and single-printer compatibility. |
-| C61 | 1.6.0 | D52 | ASR-07 | ADR-005 | Expose scoped MCP and chat tools | Test read-only defaults, wrong-target denial and human approval for writes. |
+| R61 | 1.6.0 | D52 | ASR-09 | ADR-008 | Verify release inputs and migration baseline | Check published assets, clean install, supported upgrade sources and recovery. |
+| W61 | 1.6.0 | R61 | ASR-16 | ADR-014 | Package one Core launch and prerequisite checks | Repeat launch without duplicate workers and report every missing prerequisite safely. |
+| W62 | 1.6.0 | W61 | ASR-16 | ADR-014 | Guide three-screen setup and resume | Finish without host commands or file transfers. Test stale evidence and interrupted steps. |
+| W63 | 1.6.0 | W62 | ASR-17 | ADR-014 | Share optional module and repair paths with Settings | Preserve protections and recover from failed installs without blocking printer-only setup. |
+| C61 | 1.6.0 | W63 | ASR-18 | ADR-015 | Pair scoped read-only MCP clients (#42) | Enforce ADR-005 and ASR-07 across clients. Deny wrong targets and revoked grants. |
+| C62 | 1.6.0 | C61 | ASR-19 | ADR-015 | Prepare jobs and hand off to human review (#42) | Require separate preparation permission and human approval for each physical action. |
+| D61 | 1.6.0 | C62 | ASR-14 | ADR-012 | Verify integrated fleet, chat and recovery (#19) | Exercise parallel jobs, stale reviews, disconnected peers, rollback and nonpublishing release checks. |
