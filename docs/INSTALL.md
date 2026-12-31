@@ -1,5 +1,7 @@
 # Installation guide
 
+For browser-led registration, managed calibration and multiple printers, see [Studio Core](FLEET.md). Check the [hardware matrix](HARDWARE.md) before changing a preset.
+
 [← Slice Studio](../README.md)
 
 ## Quick start

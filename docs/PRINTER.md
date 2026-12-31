@@ -1,5 +1,7 @@
 # Connect a Plus4
 
+For browser-led registration, managed calibration and multiple printers, see [Studio Core](FLEET.md). Check the [hardware matrix](HARDWARE.md) before changing a preset.
+
 First run the [local dashboard](../README.md#quick-start) and check the example profiles. These instructions target Linux x86-64 with Docker Engine and a dedicated non-root operator. Run commands from the repository root, with the virtual environment active. Use a trusted local network. No GitHub or Sonar credentials belong on the print host.
 
 ## 1. Add the slicing engine

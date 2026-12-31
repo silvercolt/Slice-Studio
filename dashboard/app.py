@@ -204,6 +204,8 @@ def status():
 
 
 def run(args):
+    if os.getenv("STUDIO_FLEET"):
+        args = ["--printer", identity.printer_id(ROOT), *args]
     proc = subprocess.run(
         [str(ROOT / "slice"), *args], cwd=ROOT, capture_output=True, text=True, timeout=930
     )

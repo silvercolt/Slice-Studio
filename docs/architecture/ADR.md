@@ -107,3 +107,13 @@ Persist the effective machine, process, slot materials, nozzle, filament, plate 
 **Alternatives and cost.** One global selector races simultaneous sessions. A full stack per printer duplicates maintenance and splits history. Scoped state in one installation adds migration, per-device locks and resource scheduling. Keep the shared broker and its failure domain explicit. Block fleet-wide changes on any uncertain idle state.
 
 **Recovery and evidence.** Use verified copies and an idempotent migration journal. Retain the original single-printer snapshot and reconcile new history before reverting. Require the two-device tests in the release plan for ASR-07, ASR-13 and ASR-14.
+
+## ADR-013 · Accepted · Register prepared printer destinations through Core
+
+**Context.** The operator wants browser setup after the first Compose launch. ADR-006 required offline calibration import. ADR-012 considered a shared broker. The application still uses process-local job paths and device configuration.
+
+**Decision.** Use one isolated LAN process and broker per approved origin, with a shared read-only destination inventory and bounded fleet summaries. The operator provisions and approves each trust domain before onboarding. The broker starts only a packaged Compose project on the pinned rootless engine with the signed connector ID. The registration interface cannot choose URLs, images or mounts. The browser never receives engine credentials.
+
+For managed Core only, extend ADR-006 with a one-time receiver. Require two recent live captures, physical confirmation, an idle printer and an independently verified binding. Only the receiver can create the first reference set. The connector reads it without write access. Keep offline import for manual installations. Neither flow grants permission to start a print.
+
+**Cost, alternatives and recovery.** Per-printer processes consume more memory than a shared process. They isolate existing global state and keep each session on one authenticated destination. Switching a global URL would allow in-flight calls to move to another printer. A privileged web installer would violate ADR-010. On failure preserve the original installation. Disable the destination, restore its matching state and reverify before enabling it. Test disconnects, wrong targets, concurrent jobs, lock contention and interrupted initialization using fixtures. Covers ASR-07, ASR-13 through ASR-15.

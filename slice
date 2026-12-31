@@ -61,6 +61,8 @@ if args.hardware:
     print(json.dumps(dict(printer=device, hardware=hardware.current(root))))
     raise SystemExit
 if os.getenv("STUDIO_FLEET"):
+    if args.printer is None:
+        parser.error("Choose a printer with --printer ID before operating on a fleet.")
     import target_scope
 
     target_scope.require_enabled()
