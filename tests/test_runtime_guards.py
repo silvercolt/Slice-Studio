@@ -14,13 +14,17 @@ from v61 import vision
 
 def test_busy_and_failure_leave_lock_ownership_intact():
     lock = Lock()
-    with pytest.raises(RuntimeError, match="interrupted"):
+
+    def interrupted():
         with exclusive(lock, "busy"):
             with pytest.raises(Conflict, match="busy"):
                 with exclusive(lock, "busy"):
                     pytest.fail("second mutation acquired a busy lock")
             assert lock.locked()
             raise RuntimeError("interrupted")
+
+    with pytest.raises(RuntimeError, match="interrupted"):
+        interrupted()
     assert not lock.locked()
 
 

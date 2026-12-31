@@ -113,7 +113,7 @@ with hardware.lock(root):
     def digest(data):
         return hashlib.sha256(data).hexdigest()
 
-    def verify(p, spool):
+    def verify(p, spool, item):
         if p.is_symlink() or not p.is_file() or not 1000 < p.stat().st_size <= 128 * 1024 * 1024:
             abort("Missing or invalid G-code")
         raw = p.read_bytes()
@@ -156,8 +156,7 @@ with hardware.lock(root):
             abort("Printer ownership mismatch.")
         report = json.loads((job / "report.json").read_text())
         hardware.require_match(root, job)
-        item = hardware.current(root)
-        raw = verify(job / "output.gcode", report.get("spool"))
+        raw = verify(job / "output.gcode", report.get("spool"), hardware.current(root))
         if digest(raw) != report["sha256"]:
             abort("Output changed after slicing")
         if report.get("spool"):
@@ -238,7 +237,7 @@ with hardware.lock(root):
             if "[error]" in line
         }
     )
-    raw = verify(files[0], spool)
+    raw = verify(files[0], spool, item)
     if ("; curr_bed_type = " + item["plate"]).encode() not in raw.splitlines():
         abort("Unexpected plate")
     if spool:
@@ -270,7 +269,7 @@ with hardware.lock(root):
     ):
         raw += b"\n; estimated printing time (normal mode) = " + times[0] + b"\n"
         files[0].write_bytes(raw)
-        if verify(files[0], spool) != raw:
+        if verify(files[0], spool, item) != raw:
             abort("Timing metadata failed verification")
     from qidi_preview import attach, label
 
@@ -282,7 +281,7 @@ with hardware.lock(root):
         1,
     )
     files[0].write_bytes(raw)
-    if verify(files[0], spool) != raw:
+    if verify(files[0], spool, item) != raw:
         abort("Thumbnail verification failed")
     (job / "dashboard.json").write_text(json.dumps({"name": title + ".stl"}))
     files[0].rename(job / "output.gcode")
