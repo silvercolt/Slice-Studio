@@ -109,7 +109,8 @@ def test_seed(tmp_path, monkeypatch):
     (old.root / "jobs/record").write_text("job")
     (old.private / "vision").mkdir(parents=True)
     (old.private / "vision/manual-only").touch()
-    (old.root / "multi88.3mf").write_bytes(b"model")
+    (old.private / "template").mkdir()
+    (old.private / "template/multi88.3mf").write_bytes(b"model")
     (new.manager / "ipc").mkdir(parents=True)
     monkeypatch.setattr(life.recovery, "STATE", ("jobs",))
     new.empty()
@@ -151,3 +152,87 @@ def test_release_binding(monkeypatch):
         verify_slot.verify(dict(env, STUDIO_PROOF="other"))
     with pytest.raises(ValueError):
         verify_slot.verify(dict(env, STUDIO_CONNECTOR_IMAGE="other"))
+
+
+def test_slot_commands_and_guard(tmp_path, monkeypatch):
+    import socket
+    import threading
+
+    revision = "b" * 64
+    root = tmp_path / "release"
+    root.mkdir()
+    data = dict(
+        revision=revision,
+        schema=1,
+        ready=True,
+        observed=95,
+        generation="c" * 32,
+        deployment="current",
+    )
+
+    def output(args, **kwargs):
+        assert kwargs["cwd"] == root
+        return revision if args[0] == "git" else json.dumps(data)
+
+    monkeypatch.setattr(life.subprocess, "check_output", output)
+    commands = []
+
+    def execute(args, **kwargs):
+        commands.append(args)
+        assert kwargs["check"]
+
+    monkeypatch.setattr(life.subprocess, "run", execute)
+    monkeypatch.setattr(life.time, "monotonic", lambda: 100)
+    slot = life.Slot(root)
+    slot.active()
+    data["observed"] = 50
+    with pytest.raises(ValueError):
+        slot.active()
+    with pytest.raises(ValueError):
+        slot.verify()
+    (slot.manager / "trusted").mkdir(parents=True)
+    (slot.manager / "trusted/catalog.json").touch()
+    slot.verify()
+    assert commands[-1] == ["bash", "studio", "hub", "verify"]
+    (slot.manager / "ipc").mkdir()
+    control = slot.manager / "ipc/control"
+    with socket.socket(socket.AF_UNIX) as server:
+        server.bind(str(control))
+        server.listen()
+
+        def serve():
+            with server.accept()[0] as client:
+                assert client.recv(32) == b"status\n"
+                client.sendall(b'OK\n{"busy":true}')
+
+        worker = threading.Thread(target=serve, daemon=True)
+        worker.start()
+        with pytest.raises(RuntimeError), slot.guard():
+            pytest.fail("busy manager allowed")
+        worker.join(timeout=3)
+    assert not (slot.manager / "ipc/maintenance").exists()
+
+
+def test_coordinator_requires_separate_higher_release(tmp_path, monkeypatch):
+    import sys
+
+    old, new, vault = (tmp_path / name for name in ("old", "new", "vault"))
+    for path in (old, new, vault):
+        path.mkdir()
+    (old / "VERSION").write_text("1.4.0")
+    (new / "VERSION").write_text("1.3.0")
+    monkeypatch.setattr(
+        life.subprocess, "check_output", lambda *args, **kw: ("a" if kw["cwd"] == old else "b") * 64
+    )
+    monkeypatch.setattr(
+        sys, "argv", ["switch", str(old), str(new), str(vault), "--confirm-idle-switch"]
+    )
+    monkeypatch.setattr(life.os, "umask", lambda _: None)
+    monkeypatch.setenv("STUDIO_TRUSTED_ROOT", "trusted")
+    with pytest.raises(ValueError):
+        life.main()
+    (new / "VERSION").write_text("1.5.0")
+    calls = []
+    monkeypatch.setattr(life, "switch", lambda a, b, f: calls.append((a.root, b.root, f.parent)))
+    life.main()
+    assert calls == [(old, new, vault)]

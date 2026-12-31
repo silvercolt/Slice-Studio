@@ -174,6 +174,9 @@ class Installer:
             raise ValueError("Not eligible")
         if not self.lock.acquire(blocking=False):
             raise ValueError("Busy")
+        if self.active.with_name("maintenance").exists():
+            self.lock.release()
+            raise ValueError("Maintenance")
         self.phase[key] = "checking"
         try:
             threading.Thread(target=self.run, args=(key, images), daemon=True).start()

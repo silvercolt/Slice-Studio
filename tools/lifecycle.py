@@ -165,7 +165,7 @@ class Slot:
 
     def active(self):
         data = self.report()
-        if data.get("revision") != self.revision or not data.get("ready"):
+        if not acceptable(data, self.revision, data.get("deployment", ""), time.monotonic()):
             raise ValueError("Unexpected current deployment")
 
     @contextmanager
@@ -263,7 +263,14 @@ def main():
     args = parser.parse_args()
     os.umask(0o077)
     old, new = Slot(args.current), Slot(args.candidate)
-    if old.revision == new.revision:
+
+    def version(slot):
+        number = (slot.root / "VERSION").read_text().strip()
+        if not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", number):
+            raise ValueError("Stable versions required")
+        return tuple(map(int, number.split(".")))
+
+    if version(old) < (1, 4, 0) or version(new) <= version(old) or old.revision == new.revision:
         raise ValueError("Select a different release")
     if not os.getenv("STUDIO_TRUSTED_ROOT"):
         raise ValueError("Use offline evidence for deterministic rollback")

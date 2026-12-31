@@ -80,6 +80,8 @@ def exclusive():
     if not LIFECYCLE.acquire(blocking=False):
         raise ValueError("Broker busy")
     try:
+        if Path(ENDPOINT).with_name("maintenance").exists():
+            raise ValueError("Maintenance")
         yield
     finally:
         LIFECYCLE.release()
