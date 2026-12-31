@@ -143,7 +143,28 @@ case "${1:-demo}" in
     ;;
   slice)
     shift
-    exec "${compose[@]}" exec -T lan python slice "$@"
+    args=()
+    model=
+    while (($#)); do
+      case "$1" in
+        --stl|--stl=*)
+          [[ -z $model ]] || exit 2
+          if [[ $1 == --stl ]]; then shift; model=${1:?Missing STL path}; else model=${1#*=}; fi
+          [[ -f $model && ! -L $model && ${model,,} == *.stl ]] || exit 2
+          ;;
+        *) args+=("$1") ;;
+      esac
+      shift
+    done
+    if [[ -n $model ]]; then
+      exec "${compose[@]}" exec -T lan sh -ec '
+        dir=$(mktemp -d)
+        trap "rm -f -- $dir/input.stl; rmdir -- $dir" EXIT
+        head -c 134217729 > "$dir/input.stl"
+        python slice --stl "$dir/input.stl" "$@"
+      ' studio "--model-name=${model##*/}" "${args[@]}" < "$model"
+    fi
+    exec "${compose[@]}" exec -T lan python slice "${args[@]}"
     ;;
   down)
     "${compose[@]}" --profile printer down

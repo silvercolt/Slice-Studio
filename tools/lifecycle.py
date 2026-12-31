@@ -96,7 +96,7 @@ def switch(old, new, folder):
         record(journal, "recovery-required", old, new)
         quiet()
         if attempted:
-            with new.guard():
+            with new.guard(allow_absent=True):
                 quiet()
                 new.command("down")
         activate(old)
@@ -169,11 +169,13 @@ class Slot:
             raise ValueError("Unexpected current deployment")
 
     @contextmanager
-    def guard(self):
+    def guard(self, *, allow_absent=False):
         marker = self.manager / "ipc/maintenance"
         marker.touch(exist_ok=False)
         try:
             status = self.manager / "ipc/control"
+            if not status.is_socket() and not allow_absent:
+                raise RuntimeError("Active manager unavailable")
             if status.is_socket():
                 import socket
 

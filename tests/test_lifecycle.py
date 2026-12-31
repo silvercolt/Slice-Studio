@@ -18,7 +18,7 @@ def slots(tmp_path, monkeypatch):
             active=lambda: None,
             verify=lambda: calls.append(name + " verify"),
             empty=lambda: None,
-            guard=nullcontext,
+            guard=lambda **kwargs: nullcontext(),
             seed=lambda *_: calls.append("seed"),
             command=lambda op, *_: calls.append(name + " " + op),
         )
@@ -114,7 +114,9 @@ def test_seed(tmp_path, monkeypatch):
     (new.manager / "ipc").mkdir(parents=True)
     monkeypatch.setattr(life.recovery, "STATE", ("jobs",))
     new.empty()
-    with new.guard():
+    with pytest.raises(RuntimeError), new.guard():
+        pytest.fail("active manager is missing")
+    with new.guard(allow_absent=True):
         assert (new.manager / "ipc/maintenance").exists()
     assert not (new.manager / "ipc/maintenance").exists()
     new.seed(old, vault)
@@ -139,10 +141,11 @@ def test_release_binding(monkeypatch):
         STUDIO_ENGINE_SOCKET="engine",
         STUDIO_PROOF="proof",
         STUDIO_DASHBOARD_IMAGE="dashboard",
-        STUDIO_CONNECTOR_IMAGE="connector",
+        STUDIO_CONNECTOR_IMAGE="host-connector",
     )
     monkeypatch.setattr(verify_slot.component_catalog, "verified", lambda _: data)
     monkeypatch.setattr(verify_slot, "inspect", lambda ref: ref)
+    monkeypatch.setattr(verify_slot, "resolve", lambda ref: ref.removeprefix("host-"))
     monkeypatch.setattr(verify_slot, "run", lambda *args: args[-1])
     verify_slot.verify(env)
     monkeypatch.setattr(verify_slot, "run", lambda *_: "other")
@@ -236,3 +239,34 @@ def test_coordinator_requires_separate_higher_release(tmp_path, monkeypatch):
     monkeypatch.setattr(life, "switch", lambda a, b, f: calls.append((a.root, b.root, f.parent)))
     life.main()
     assert calls == [(old, new, vault)]
+
+
+def test_model_stream(tmp_path):
+    import os
+    import subprocess
+    from pathlib import Path
+
+    def stub(name, body):
+        command = tmp_path / name
+        command.write_text("#!/bin/sh\nset -eu\n" + body + "\n")
+        command.chmod(0o700)
+
+    stub("id", "echo 1001")
+    stub("docker", 'while [ "$1" != lan ]; do shift; done; shift; exec "$@"')
+    stub("python", 'echo "$@"; if [ "$2" = --stl ]; then cat "$3"; fi')
+    model = tmp_path / "case model.stl"
+    model.write_bytes(b"solid test")
+    env = dict(os.environ, PATH=str(tmp_path) + ":" + os.environ["PATH"])
+
+    def run(*args):
+        return subprocess.run(
+            ["bash", str(Path("studio").resolve()), "slice", *args], env=env, capture_output=True
+        )
+
+    result = run("--slot", "1", "--stl", str(model))
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.endswith(b"--model-name=case model.stl --slot 1\nsolid test")
+    assert run("--slots").stdout == b"slice --slots\n"
+    link = tmp_path / "link.stl"
+    link.symlink_to(model)
+    assert run("--stl=" + str(link)).returncode != 0

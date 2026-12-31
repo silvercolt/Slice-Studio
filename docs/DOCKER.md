@@ -28,7 +28,7 @@ Open the complete temporary URL printed by the launcher on the same host. Use **
 
 For the security changes after v1.0.0, rebuild the dashboard and connector together with `bash studio build` before starting the updated checkout. The connector now includes the reviewed bridge program, and the dashboard needs Flask-WTF. Keep using the matching v1.0.0 checkout with v1.0.0 Hub images until the next release. Reopen the private dashboard URL after upgrading.
 
-The live setup controls equipment. Use a trusted checkout on a private host. **The Compose broker receives the Docker socket**, which grants control of the host daemon. The LAN dashboard uses fixed operations through a private Unix socket. Review [component trust and recovery](COMPONENTS.md). Do not expose the dashboard or daemon to the internet. Keep untrusted users and pull request code off this host. The demo is the appropriate choice for evaluating changes.
+The live setup controls equipment. Use a trusted checkout on a private host. Before connecting equipment, [provision the dedicated rootless engine](EXECUTION.md). Only the broker receives its socket. The host Docker socket stays outside both services. The LAN dashboard uses fixed operations through a private Unix socket. Review [component trust and recovery](COMPONENTS.md). Do not expose the dashboard or daemon to the internet. Keep untrusted users and pull request code off this host. The demo is the appropriate choice for evaluating changes.
 
 1. Copy a verified QIDI Studio 2.7.2.73 Linux AppImage to `build/studio.AppImage`. The wrapper extracts it if `build/squashfs-root` is absent. It reuses existing extracted files on later builds. Check the [vendor profiles and optional 3MF template](PRINTER.md#1-add-the-slicing-engine).
 2. Create your private configuration and staging directory. For an existing installation, preserve the current owner and permissions. Use an absolute path for each TLS file. The service account must be able to read them.
@@ -67,7 +67,7 @@ bash studio logs
 bash studio slice --slots
 ```
 
-The dashboard uses one Gunicorn worker. The connector exposes no host port. The slicer and vision images are started on demand. The checkout is mounted at its original absolute path so sibling containers see the same job and profile files. Opening the dashboard does not start a print.
+The dashboard uses one Gunicorn worker. The connector exposes no host port. The slicer and vision images are started on demand. The LAN service uses read-only packaged code and mounts specific data directories. The broker exchanges temporary files with workers through a private directory. Opening the dashboard does not start a print.
 
 ## Use from chat or a terminal
 
@@ -77,9 +77,11 @@ Give the authorized Codex session access to a **specific** model file in the che
 bash studio slice --stl dashboard/static/twist.stl --slot 1
 ```
 
-Inspect the resulting Jobs entry and layer preview. Only after review, a separate `bash studio slice --stage JOB_ID` publishes that job to the staging directory. See the [chat walkthrough](WORKFLOW.md#from-a-chat-to-a-finished-part) for the separate transfer and print approvals. The wrapper passes arguments to the same CLI the dashboard uses. It does not register Fusion or a remote MCP connection in Codex.
+Inspect the resulting Jobs entry and layer preview. Only after review, a separate `bash studio slice --stage JOB_ID` publishes that job to the staging directory. See the [chat walkthrough](WORKFLOW.md#from-a-chat-to-a-finished-part) for the separate transfer and print approvals. The wrapper streams just the selected regular STL (up to 128 MiB) to the running LAN service over standard input. Relative paths start in the checkout. Other operations use the same CLI as the dashboard. It does not register Fusion or a remote MCP connection in Codex.
 
 ## Maintain and verify
+
+Use the [controlled upgrade and rollback procedure](UPGRADES.md) for compatible published releases. For source deployments use the manual procedure below.
 
 - The Linux amd64 dashboard image installs exact wheel versions with SHA-256 verification from `deploy/requirements.lock`. When changing `requirements.txt`, run `bash deploy/lock.sh` on Linux amd64, inspect the diff and commit the reviewed lockfile. CI audits the lock and verifies that the installed packages satisfy the source requirements offline.
 - `bash studio config` validates Compose syntax without printing configuration. It cannot validate hardware or the contents of a certificate.

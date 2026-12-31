@@ -59,7 +59,7 @@ Open the entire temporary URL on the same host. Rotate the twist cup in Workspac
 
 ## Configure the private host
 
-Only the Compose broker receives the Docker socket. Approve reviewed local images before startup. Keep it on a trusted private network. Never run unreviewed code on this host. For an upgrade, back up data and follow [maintenance instructions](DOCKER.md#maintain-and-verify) while idle. The following commands assume a new installation.
+[Set up the dedicated rootless engine](EXECUTION.md) first. Only the Compose broker receives its socket. Approve reviewed local images before startup. Keep it on a trusted private network. Never run unreviewed code on this host. For an upgrade, back up data and follow [maintenance instructions](DOCKER.md#maintain-and-verify) while idle. The following commands assume a new installation.
 
 Place the verified QIDI Studio 2.7.2.73 Linux AppImage at `build/studio.AppImage`. See [vendor prerequisites](PRINTER.md#1-add-the-slicing-engine).
 

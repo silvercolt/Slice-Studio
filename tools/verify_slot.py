@@ -4,6 +4,7 @@ import os
 from pathlib import Path
 
 import component_catalog
+from deploy.resolve_worker import resolve
 from deploy.provenance import inspect, run
 
 
@@ -12,10 +13,10 @@ def verify(env):
     publisher = approved["publisher"]
     if publisher.get("manifest") != env["STUDIO_PROOF"]:
         raise ValueError("Missing official inventory")
-    for key in ("dashboard", "connector"):
+    for key, identity in (("dashboard", inspect), ("connector", resolve)):
         if (
             key not in publisher["roles"]
-            or inspect(env["STUDIO_" + key.upper() + "_IMAGE"]) != approved[key]
+            or identity(env["STUDIO_" + key.upper() + "_IMAGE"]) != approved[key]
         ):
             raise ValueError("Release mismatch")
     for role in ("connector", "slicer", "vision"):
