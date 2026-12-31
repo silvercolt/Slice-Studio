@@ -77,6 +77,7 @@ export async function fixture(page){
     if(post)state.setup={...req.postDataJSON(),revision:state.setup.revision+1}
     return reply(state.setup)
   }
+  if(key==='hardware')return reply({profile:'plus4',revision:post?2:1,digest:'a',options:[{profile:'plus4',diameter:1.75,nozzle:0.4,plate:'Textured PEI Plate',digest:'a'}]})
   if(key==='preferences'){
    if(post)state.preferences={...state.preferences,...req.postDataJSON(),revision:state.preferences.revision+1}
    return reply(state.preferences)
