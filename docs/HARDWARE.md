@@ -19,3 +19,9 @@ After changing hardware, confirm the physical spool and use Filaments to save a 
 | Physical multipart transfer | The current connector independently enforces the stock 0.4 mm nozzle and 60 °C textured plate contract. Alternate packs support offline evaluation only. Verify each combination with the connector before enabling additional physical configurations. |
 
 The slicer receives the actual filament diameter for extrusion calculations. Never scale extrusion again after slicing. Check the reported spool usage and inspect the layers before staging. The automated 0.6 mm nozzle, 2.85 mm filament and high-temperature plate case is synthetic and does not certify the Plus4 feed path.
+
+## Confirm the chat target
+
+Use the existing session to request a hardware preview before slicing. The local CLI equivalent is `bash studio slice --hardware`. It returns the verified printer ID and effective hardware. Compare them with the physical printer. Include `--printer <id>` on the next slice command to reject a mismatched target. A printer ID only identifies a destination. It never grants upload or start authority.
+
+Saving a hardware choice never edits assigned spools. Saving during an active slice or transfer is rejected. If another session changes hardware, reload the printer and review all slots before continuing.

@@ -2,6 +2,7 @@
 """Offline Plus4 slicing. Only --stage publishes a reviewed job to the MCP staging directory."""
 
 import argparse
+import atexit
 import hashlib
 import json
 import os
@@ -26,6 +27,12 @@ group.add_argument(
     help="Local STL in millimetres. Uses the saved printer hardware and matching presets.",
 )
 group.add_argument("--stage", help="Previously reviewed job ID")
+group.add_argument(
+    "--hardware",
+    action="store_true",
+    help="Read the effective printer ID and hardware for chat review",
+)
+parser.add_argument("--printer", help="Require this exact verified printer ID")
 group.add_argument("--slots", action="store_true", help="Read current Box configuration")
 group.add_argument(
     "--sync-box",
@@ -46,6 +53,17 @@ parser.add_argument("--model-name", help="Project and model to show on the print
 args = parser.parse_args()
 import box42 as box
 
+atexit.register(os.close, hardware.acquire(root))
+device = identity.printer_id(root)
+if args.printer is not None and args.printer != device:
+    parser.error("Printer identity mismatch. Confirm your intended target.")
+if args.hardware:
+    print(json.dumps(dict(printer=device, hardware=hardware.current(root))))
+    raise SystemExit
+if os.getenv("STUDIO_FLEET"):
+    import target_scope
+
+    target_scope.require_enabled()
 if args.map_slot and not args.stage:
     parser.error("--map-slot requires --stage")
 if args.slot and not (args.stl or args.assign):
@@ -130,7 +148,7 @@ if args.stage:
     if not re.fullmatch("[0-9a-f]{32}", args.stage):
         abort("Invalid job ID")
     job = root / "jobs" / args.stage
-    if not identity.owns(job, identity.printer_id(root)):
+    if not identity.owns(job, device):
         abort("Printer ownership mismatch.")
     report = json.loads((job / "report.json").read_text())
     hardware.require_match(root, job)
@@ -184,7 +202,7 @@ if shutil.disk_usage(root).free < 1200 * 1024 * 1024:
 jid = uuid.uuid4().hex
 job = root / "jobs" / jid
 job.mkdir()
-identity.create(job / "printer.json", identity.printer_id(root))
+identity.create(job / "printer.json", device)
 print("Job", job, flush=True)
 shutil.copyfile(src, job / "input.stl")
 profiles = box.prepare(root, job, spool)
@@ -263,6 +281,7 @@ files[0].rename(job / "output.gcode")
 report = {
     "spool": spool,
     "hardware": item,
+    "printer": device,
     "job": jid,
     "image": image,
     "input_sha256": digest((job / "input.stl").read_bytes()),

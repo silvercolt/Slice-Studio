@@ -430,7 +430,8 @@ def install(app, job, summary, guard):
 
     @app.post("/api/multi88/<action>")
     def multi88(action):
-        with exclusive(guard, "Another slice is running."):
+        with exclusive(guard, "Another slice is running."), hardware.lock(ROOT):
+            hardware.require_revision(ROOT)
             try:
                 if action == "stage":
                     a = request.get_json()
@@ -478,7 +479,8 @@ def install(app, job, summary, guard):
                     write(w / "dashboard.json", dict(name=name))
                     from dashboard import identity
 
-                    identity.create(w / "printer.json", identity.printer_id(ROOT))
+                    report["printer"] = identity.printer_id(ROOT)
+                    identity.create(w / "printer.json", report["printer"])
                     write(w / "report.json", report)
                     w.rename(ROOT / "jobs" / jid)
                 return jsonify(summary(job(jid)))

@@ -7,6 +7,7 @@ import dispatch89
 import hashlib
 import io
 import json
+import hardware
 import os
 import re
 import stat
@@ -116,8 +117,6 @@ def candidate(j, names):
 
 
 def require_hardware(root, p):
-    import hardware
-
     try:
         hardware.require_match(root, p)
     except (ValueError, TypeError, KeyError, OSError):
@@ -377,7 +376,7 @@ class ReviewRoutes:
         a = request.get_json()
         if not isinstance(a, dict) or a.get("confirmMapping") is not True:
             abort(400)
-        with exclusive(self.guard, "Slice Studio is busy."):
+        with exclusive(self.guard, "Slice Studio is busy."), hardware.lock(self.jobs.parent):
             try:
                 p = self.job(jid)
                 j = self.summary(p)
@@ -395,7 +394,7 @@ class ReviewRoutes:
         a = request.get_json()
         if not isinstance(a, dict) or a.get("confirmed") is not True:
             abort(400, "Confirm this upload first.")
-        with exclusive(self.guard, "Slice Studio is busy."):
+        with exclusive(self.guard, "Slice Studio is busy."), hardware.lock(self.jobs.parent):
             p = self.job(jid)
             j = self.summary(p)
             require_hardware(self.jobs.parent, p)

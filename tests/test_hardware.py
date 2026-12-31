@@ -187,3 +187,60 @@ def test_legacy_replay(tmp_path):
         hw.require_match(tmp_path, job)
     with pytest.raises(ValueError):
         hw.file_digest(job / "missing")
+
+
+def test_hardware_changes_require_exclusive_access(tmp_path):
+    _, spool = choose(tmp_path)
+    slot = tmp_path / "slots/1.json"
+    slot.parent.mkdir()
+    baseline = json.dumps(spool)
+    slot.write_text(baseline)
+    stock = hw.catalog(tmp_path)[hw.STOCK]
+    request = dict(revision=2, profile=hw.STOCK, digest=stock["digest"])
+    with hw.lock(tmp_path), hw.lock(tmp_path):
+        with pytest.raises(BlockingIOError):
+            hw.store(tmp_path, request)
+        assert hw.current(tmp_path)["profile"] == "fixture"
+    hw.store(tmp_path, request)
+    assert slot.read_text() == baseline
+    with pytest.raises(ValueError):
+        hw.check_spools(hw.current(tmp_path), [json.loads(slot.read_text())])
+
+
+def test_conflicting_session(tmp_path):
+    from flask import Flask
+    from werkzeug.exceptions import Conflict
+
+    app = Flask(__name__)
+    choose(tmp_path)
+    with app.test_request_context(headers={"X-Hardware-Revision": "1"}), pytest.raises(Conflict):
+        hw.require_revision(tmp_path)
+    with app.test_request_context(headers={"X-Hardware-Revision": "2"}):
+        hw.require_revision(tmp_path)
+
+
+def test_cli_hardware_preview(tmp_path):
+    import shutil
+    import os
+    from pathlib import Path
+    import sys
+    import subprocess
+    from dashboard import identity
+
+    script = tmp_path / "slice"
+    shutil.copyfile(Path("slice"), script)
+    target = identity.printer_id(tmp_path)
+
+    def run(printer):
+        return subprocess.run(
+            [sys.executable, str(script), "--printer", printer, "--hardware"],
+            cwd=tmp_path,
+            env=dict(os.environ, PYTHONPATH=str(Path.cwd())),
+            capture_output=True,
+            text=True,
+        )
+
+    result = run(target)
+    assert result.returncode == 0, result.stderr
+    assert json.loads(result.stdout) == dict(printer=target, hardware=hw.current(tmp_path))
+    assert run("0" * 32).returncode != 0

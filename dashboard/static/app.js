@@ -86,6 +86,7 @@ async function csrfHeader(){
 async function api(path,body,headers={}){
  const url=endpoint(path)
  const request={headers:{'X-Session':key,...headers}}
+ if(body&&box?.hardware)request.headers['X-Hardware-Revision']=String(box.hardware.revision)
  if(path==='components'||path==='hardware'||path==='health'||path==='preferences'||path==='setup')request.signal=AbortSignal.timeout(8000)
  if(path==='setup/check')request.signal=AbortSignal.timeout(12000)
  if(body){request.headers['X-CSRFToken']=await csrfHeader();request.method='POST';if(body instanceof ArrayBuffer)request.body=body;else{request.body=JSON.stringify(body);request.headers['Content-Type']='application/json'}}

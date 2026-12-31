@@ -1,5 +1,7 @@
 """Resolve an exact printer hardware combination from trusted local presets."""
 
+from contextlib import contextmanager
+import fcntl
 import hashlib
 import json
 import os
@@ -129,6 +131,29 @@ def state(root):
     return root / "dashboard" / "monitor" / "hardware.json"
 
 
+def acquire(root, *, writing=False):
+    """Shared readers pin the printer settings for every worker and CLI dispatch."""
+    directory = state(root).parent
+    directory.mkdir(parents=True, exist_ok=True)
+    descriptor = os.open(directory, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+    try:
+        mode = fcntl.LOCK_EX | fcntl.LOCK_NB if writing else fcntl.LOCK_SH
+        fcntl.flock(descriptor, mode)
+    except OSError:
+        os.close(descriptor)
+        raise
+    return descriptor
+
+
+@contextmanager
+def lock(root, *, writing=False):
+    descriptor = acquire(root, writing=writing)
+    try:
+        yield
+    finally:
+        os.close(descriptor)
+
+
 def saved(root):
     path = state(root)
     if not os.path.lexists(path):
@@ -137,6 +162,14 @@ def saved(root):
     if data.get("schema") != 1 or type(data.get("revision")) is not int or data["revision"] < 1:
         raise ValueError(INVALID)
     return data
+
+
+def require_revision(root):
+    from flask import abort, request
+
+    expected = request.headers.get("X-Hardware-Revision", "1")
+    if str(saved(root)["revision"]) != expected:
+        abort(409, "Hardware changed. Reload the printer before continuing.")
 
 
 def preview(root):
@@ -155,6 +188,13 @@ def current(root):
 
 
 def store(root, update=None):
+    if update is None:
+        return selection(root, None)
+    with lock(root, writing=True):
+        return selection(root, update)
+
+
+def selection(root, update):
     data = saved(root)
     options = catalog(root)
     if update is not None:
@@ -189,6 +229,8 @@ def install(app, root, guard):
                 abort(400)
             with exclusive(guard, "Printer busy. Try again when idle."):
                 return store(root(), payload)
+        except BlockingIOError:
+            abort(409, "A printer operation is running. Wait before changing hardware.")
         except RuntimeError:
             abort(409, "Hardware changed elsewhere. Reload first.")
         except (TypeError, ValueError, KeyError):

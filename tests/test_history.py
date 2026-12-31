@@ -289,6 +289,10 @@ def test_multicolor_restaged_only_when_source_and_project_match(archive):
     jid = a.change().json["id"]
     renewed = a.source.parent / jid
     assert jobs91.read(renewed / "workspace-stage.json")["hash"] == digest(CODE)
+    from dashboard import identity as devices
+
+    assert devices.read(renewed / "printer.json") == devices.printer_id(renewed.parent.parent)
+    assert jobs91.read(renewed / "report.json")["printer"] == devices.read(renewed / "printer.json")
     assert jobs91.read(renewed / "lineage91.json")["parent"] == JOB
     assert (renewed / "project.3mf").read_bytes() == b"plate"
     assert a.change(jid).status_code == 200

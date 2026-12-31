@@ -134,6 +134,7 @@ def summary(p):
         )
     )
     return dict(
+        printer=report.get("printer"),
         hardware=report.get("hardware"),
         multi=report.get("multi"),
         id=p.name,
@@ -211,7 +212,8 @@ def run(args):
 
 @app.post("/api/<action>")
 def handle(action):
-    with exclusive(guard, "Another operation is running."):
+    with exclusive(guard, "Another operation is running."), hardware.lock(ROOT):
+        hardware.require_revision(ROOT)
         if action == "slice":
             slot = request.args.get("slot", "")
             check(slot in ("1", "2", "3", "4"))
