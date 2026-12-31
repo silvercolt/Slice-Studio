@@ -7,11 +7,12 @@ const hints = {
   Slicer: 'Check the local QIDI image or native installation. No slice was run.',
   Profile: 'Prepare the machine profile and verify it against the physical printer.',
   Camera: 'Open Monitor → Live to check a recent frame and inspect the plate.',
-  Detector: 'Optional worker heartbeat. Check Monitor → Detection for actual results.'
+  Advisor: 'Reviews run on demand. Check the engine and model if a review stalls.',
+  Detector: 'Idle means no active inference. During printing, check the camera and worker logs if scans stop.'
 }
-const observed = new Set(['Responding', 'Loaded', 'Online', 'Running', 'Installed', 'Present', 'Recent frame', 'Reporting'])
+const observed = new Set(['Responding', 'Loaded', 'Online', 'Running', 'Installed', 'Present', 'Recent frame', 'Reporting', 'Idle'])
 
-function renderHealth(rows, demo) {
+function renderHealth(rows, demo, evidence) {
   const list = byId('serviceList')
   list.replaceChildren()
   let partial = false
@@ -28,7 +29,8 @@ function renderHealth(rows, demo) {
     badge.dataset.state = ok ? 'good' : 'check'
     if (disabled) badge.dataset.state = 'off'
     const note = document.createElement('small')
-    note.textContent = hints[name]
+    const age = evidence?.[name.toLowerCase()]?.age
+    note.textContent = (Number.isFinite(age) ? 'Last report '+age+'s ago. ' : '') + hints[name]
     entry.append(name, badge, note)
     list.append(entry)
   }
@@ -57,10 +59,10 @@ export function installSettings(api, snapshot, reportError) {
       Object.assign(rows, {
         Printer: services.printer, Connector: services.connector, Slicer: services.slicer,
         Profile: services.profile, Camera: Date.now() - lastFrame < 45000 ? 'Recent frame' : 'Unverified',
-        Detector: services.detector
+        Detector: services.detector, Advisor: services.advisor || "Disabled"
       })
     }
-    renderHealth(rows, services?.mode === 'Demo')
+    renderHealth(rows, services?.mode === 'Demo', services?.evidence)
   }
 
   async function refreshHealth() {

@@ -100,3 +100,6 @@ if os.environ.get("STUDIO_VISION") == "1":
     studio.vision.start()
 elif os.environ.get("STUDIO_BROKER") == "1":
     studio.components.watch(studio.vision.start)
+
+if os.getenv("STUDIO_PACKAGED") == "1":
+    studio.health.start(studio.ROOT, studio.v6monitor.snapshot)

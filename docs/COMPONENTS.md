@@ -52,3 +52,9 @@ The first command pulls the matching CPU runtime (or builds the runtime stage lo
 Use **Refresh** after reconnecting. **Retry** resumes partial downloads where the server supports byte ranges. A server that ignores ranges triggers a fresh download. Corrupt data is discarded. Leave disk space for the download and a separate engine copy. Wait for idle telemetry if blocked. Inspect broker logs for failures. Existing installations with `STUDIO_VISION=1` remain host-managed and must use the original detector build and plain trust command. Native and demo installations cannot install through Settings.
 
 Stop Compose before changing approved images or files. Re-approve from a trusted checkout. For a different local engine retire the previous private `work/advisor` copy and `ipc/advisor.ready` marker while stopped, then reinstall. To roll back, restore the previous checkout, images and matching private manager backup while idle. Automated upgrade and rollback are outside 1.3.0.
+
+## Runtime health
+
+The packaged LAN process records successful observations for its current instance and job. Settings shows the most recent report age. During printing, a worker that stops completing scans for three 15-second intervals becomes stale. A new instance starts with unknown evidence. An idle camera loop reports Idle. Waiting indicates preparation or missing work evidence. Local AI reviews run on demand. A review waiting more than 45 seconds is stale. Disabled components do not block readiness. No diagnostic read initiates a print, pause, model request or upgrade.
+
+Inspect the camera and job identity before relying on automation. Check the broker, worker and telemetry logs if evidence stops. Repeated failures and missing profile, connector or slicer evidence block promotion. Previous job files cannot make a new instance ready.

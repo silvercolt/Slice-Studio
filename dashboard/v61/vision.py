@@ -12,6 +12,7 @@ import urllib.request
 from pathlib import Path
 
 import v6monitor as v
+import readiness
 
 import studio_config as config
 
@@ -463,12 +464,22 @@ def advise83(s, prev, job, now):
     if not _lock83.acquire(False):
         return
 
+    evidence = readiness.observations
+    generation = evidence.generation
+    evidence.finish("advisor", job, "waiting", generation)
+
     def run():
         try:
             result = reason83(t, shift, weak, t.get("enhanced", 0), history)
         except Exception:
             logging.warning("Local advisory review unavailable")
             result = "Model unavailable · inspect manually"
+        evidence.finish(
+            "advisor",
+            job,
+            "failed" if result.startswith("Model unavailable") else "completed",
+            generation,
+        )
         if time.time() - now < 45:
             _cache83[key] = (now, result)
         _lock83.release()
@@ -607,6 +618,7 @@ def scan():
 
     def finish(s):
         persist_scan(s, prev, frame)
+        readiness.completed(state, s)
 
     if (
         not state.get("online")

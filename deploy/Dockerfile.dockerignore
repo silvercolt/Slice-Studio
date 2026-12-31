@@ -17,6 +17,7 @@
 !dashboard/setup_checks.py
 !dashboard/setup_state.py
 !dashboard/preferences.py
+!dashboard/readiness.py
 !dashboard/health.py
 !dashboard/route_guards.py
 !dashboard/app.py
