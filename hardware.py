@@ -207,7 +207,12 @@ def selection(root, update):
             raise RuntimeError("Hardware changed elsewhere. Reload first.")
         if update["digest"] == data["digest"] and update["profile"] == data["profile"]:
             return dict(data, options=list(options.values()))
-        data = dict(update, schema=1, revision=data["revision"] + 1)
+        data = dict(
+            profile=selected["profile"],
+            digest=selected["digest"],
+            schema=1,
+            revision=data["revision"] + 1,
+        )
         path = state(root)
         with tempfile.NamedTemporaryFile(mode="w", dir=path.parent, delete=False) as stream:
             json.dump(data, stream)
@@ -228,7 +233,8 @@ def install(app, root, guard):
             if payload is None:
                 abort(400)
             with exclusive(guard, "Printer busy. Try again when idle."):
-                return store(root(), payload)
+                store(root(), payload)
+                return store(root())
         except BlockingIOError:
             abort(409, "A printer operation is running. Wait before changing hardware.")
         except RuntimeError:
