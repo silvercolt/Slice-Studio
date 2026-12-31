@@ -461,6 +461,14 @@ async function settingsPage({page,go,click,text,state,last,posts}){
  await text('#healthLabel','Partial')
  await click('#healthButton')
  await text('#serviceList','Running')
+ const devices=page.locator('.settingsPanels [data-printer-settings]')
+ await devices.getByText('Test printer and camera').click()
+ await devices.getByLabel('Printer name').fill('Printer A')
+ await devices.getByLabel('Enable this printer').check()
+ await devices.getByLabel('I verified the printer and camera in person').check()
+ await devices.getByText('Add printer').click()
+ await text('.settingsPanels [data-printer-settings]','Printer enabled.')
+ assert.equal(last('fleet').label,'Printer A')
  state.health.evidence={detector:{age:48}}
  state.health.detector='Stale'
  await click('#checkServices')

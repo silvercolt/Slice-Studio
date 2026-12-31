@@ -105,6 +105,9 @@ import jobs91
 import identity
 
 identity.install(app, ROOT)
+import fleet
+
+fleet.install(app, ROOT)
 
 
 def job(j):

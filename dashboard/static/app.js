@@ -50,7 +50,7 @@ function act(fn){return async e=>{try{note();await fn(e)}catch(err){reportError(
 // Only accept known relative routes. Reject dot segments, backslashes, encoded
 // separators and other input that a browser could normalize into a different API.
 const routes=new Set([
- 'components','health','hardware','preferences','setup','setup/check','box','jobs','past66','save','slice','stage','assign','print-control','vision','monitor',
+ 'fleet','components','health','hardware','preferences','setup','setup/check','box','jobs','past66','save','slice','stage','assign','print-control','vision','monitor',
  'detection-feedback','staged/latest','staged-review','learning','channels',
  'channels/manual','channels/automatic','channels/subscribe','channels/unsubscribe',
  'multi88/import','multi88/reslice','multi88/stage','approval/paused','approval/list',
@@ -777,6 +777,8 @@ async function snapshot(){
 }
 $('mrefresh').onclick=()=>{updateMonitor().catch(reportError);snapshot().catch(reportError)}
 $('msnap').onclick=snapshot
+import {installFleet} from './fleet.js'
+installFleet(api)
 installGuide(api,save88).catch(reportError)
 const settings=installSettings(api,()=>snapshot().catch(reportError),reportError,()=>refresh().catch(reportError))
 setInterval(()=>{if(!document.hidden)updateMonitor().catch(reportError)},10000)

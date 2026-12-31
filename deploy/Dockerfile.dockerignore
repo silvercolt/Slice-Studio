@@ -5,6 +5,8 @@
 !hardware.py
 !advisor_bundle.py
 !component_install.py
+!dashboard/fleet.py
+!dashboard/static/fleet.js
 !dashboard/identity.py
 !dashboard/components.py
 !broker_client.py
