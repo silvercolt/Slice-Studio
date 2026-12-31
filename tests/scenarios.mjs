@@ -269,6 +269,8 @@ async function referenceChange({go,page,text,click,picture,state,last}){
  await go('?approve')
  await click('#checkApproval')
  await text('#approvalMessage','Lower camera view changed')
+ assert.equal(await page.locator('img#platePreview').count(),1)
+ assert.equal(await page.locator('#platePreview').count(),1)
  for(const id of ['plateOk','spoolOk','personOk'])await page.check('#'+id)
  assert.ok(await page.isDisabled('#acceptApproval'))
  await page.check('#replace74')
