@@ -20,6 +20,8 @@ Once the connector reports ready, confirm the hardware and spools, then continue
 
 ## 3. Check readiness
 
+Choose [Chat access](CHAT.md) in Settings to connect an optional client. Authorize each destination independently. Skip this step to use Studio without a chat client.
+
 Resolve any blocked required service. Choose **Retry checks** to refresh evidence or **Fix in Settings** to review the same checks with details. **Finish** checks registration, the current hardware and spool choices, service readiness and the bound camera again. A changed configuration requires a fresh review. Completed setup stays closed after a refresh. Finishing grants no print approval.
 
 Under **Optional monitoring and chat**, leave everything unchanged for printer-only setup. Optional features can be added later in Settings.

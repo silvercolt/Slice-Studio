@@ -4,6 +4,10 @@
 
 In the author's setup, Codex coordinates Autodesk Fusion through its Model Context Protocol (MCP) tools, the Slice Studio host through an authorized workspace or shell, and the printer through a QIDI Plus4 MCP connector. QIDI Studio supplies the slicing engine. Slice Studio keeps the relationship between the design export, slice, uploaded file and actual print runs. You can also work directly in the dashboard.
 
+## Scoped Studio client
+
+The [optional Studio adapter](CHAT.md) reads authorized destinations and can prepare a retained STL with explicit permission. It hands off to Studio for both transfer and start. CAD export, external connectors and physical controls in the broader workflow below are independent integrations.
+
 ## From a chat to a finished part
 
 Suppose you need a cable guide that fits an existing desk. You can keep the design, review and print decisions in one Codex thread. These are example requests, each made after reviewing the previous result.

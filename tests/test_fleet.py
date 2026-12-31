@@ -2,6 +2,7 @@ import json
 import pytest
 import app
 import fleet
+from dashboard import inventory
 
 A = "a" * 32
 B = "b" * 32
@@ -76,7 +77,7 @@ def test_inventory(installation, monkeypatch):
     with pytest.raises(ValueError):
         fleet.label(" ")
     with pytest.raises(ValueError):
-        fleet.member(dict(rows[0], revision=-1))
+        inventory.member(dict(rows[0], revision=-1))
     monkeypatch.delenv("STUDIO_FLEET")
     assert fleet.registry(root)["managed"] is False
 

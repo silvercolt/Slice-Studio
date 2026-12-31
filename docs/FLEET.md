@@ -61,7 +61,7 @@ To switch, choose another approved printer in the header and sign in at its own 
 
 ## Chat and monitoring
 
-Ask for the printer by name and verify its ID before sending a command. Use the selected project's `bash studio slice --hardware` for a read-only preview and pass `--printer ID` on job commands. If the name is ambiguous, ask which printer the operator means. A legacy MCP connector stays pinned to its original printer. Automatic routing through a shared MCP adapter is tracked in [#42](https://github.com/silvercolt/Slice-Studio/issues/42).
+Ask for the printer by name and verify its ID before sending a command. Use the selected project's `bash studio slice --hardware` for a read-only preview and pass `--printer ID` on job commands. If the name is ambiguous, ask which printer the operator means. A legacy MCP connector stays pinned to its original printer. Use the [scoped MCP adapter](CHAT.md) for a combined view. It requires explicit pairing per printer and never redirects work.
 
 Monitor shows separate summaries. Open the matching destination for a camera, history, replay or full detection timeline. Offline or stale data must never be interpreted as idle. A shared engine outage can affect every printer. Check per-printer observations under load before enabling additional cameras. Two simulated printers are the validation baseline. Physical fleet capacity and alternate hardware support require real deployment evidence. There is no automatic load balancing or job redirection.
 

@@ -102,3 +102,7 @@
 #setupGuide.managedCore #guideMessage{text-align:left;max-width:100%;font-size:14px}
 #coreStatus{border-top:1px solid #d7e0e8;margin:12px 0 20px}
 #coreStatus details{margin:16px 0}
+#chatPanel fieldset{min-width:0;border:0;padding:0}
+#chatPanel input:not([type=checkbox]){width:100%;min-width:0}
+#chatPanel label[for=chatPrepare]{display:flex;align-items:center;gap:8px;white-space:normal;margin:12px 0}
+#chatClients p{overflow-wrap:anywhere}

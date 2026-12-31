@@ -50,7 +50,12 @@ parser.add_argument(
     "--map-slot", action="store_true", help="Explicitly allow T0 selection when staging"
 )
 parser.add_argument("--model-name", help="Project and model to show on the printer")
+parser.add_argument("--delegation", nargs=2, help=argparse.SUPPRESS)
 args = parser.parse_args()
+if args.delegation and not (
+    args.stl and args.printer and all(identity.valid(key) for key in args.delegation)
+):
+    parser.error("Invalid chat preparation")
 import box42 as box
 
 atexit.register(os.close, hardware.acquire(root))
@@ -294,6 +299,10 @@ report = {
     "slicer_log_errors": messages,
     "filaments": status["sliced_plates"][0].get("filaments"),
 }
+if args.delegation:
+    report["delegation"] = dict(
+        grant=args.delegation[0], request=args.delegation[1], job=jid, hash=report["sha256"]
+    )
 if box.walnut(spool):
     report["material_review"] = dict(
         nominal_g=spool["net_g"],

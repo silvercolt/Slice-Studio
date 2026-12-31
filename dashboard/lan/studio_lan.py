@@ -11,6 +11,7 @@ from collections import deque
 
 import app as studio
 import target_guard
+import chat_routes
 from flask import Response, abort, request
 from werkzeug.security import check_password_hash
 from werkzeug.wrappers import Request
@@ -82,6 +83,8 @@ def application(environ, start_response):
                 "Content-Security-Policy": "default-src 'none'; connect-src 'self'; img-src 'self' data:",
             },
         )(environ, start_response)
+    if req.path in {"/chat/pair", "/chat/status", "/chat/prepare"}:
+        return chat_routes.respond(studio, req)(environ, start_response)
     if not authenticate(str(addr), req.authorization):
         return Response(
             "Slice Studio login required",
@@ -97,6 +100,7 @@ def application(environ, start_response):
 
 # A single worker polls even when no browser is connected.
 target_guard.install(studio.app, studio.ROOT)
+chat_routes.install(studio)
 studio.v6monitor.start()
 if os.environ.get("STUDIO_VISION") == "1":
     studio.vision.start()
