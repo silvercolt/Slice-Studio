@@ -754,6 +754,7 @@ def routes(app):
                     "adaptive",
                     "texture",
                     "limited",
+                    "job",
                     "advice",
                     "graph",
                 ]

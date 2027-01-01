@@ -85,3 +85,12 @@ A staged file with only G-code is view-only. Workspace keeps the model and slici
 **Restage** creates a new job identity and preserves earlier attempts. **Reprint** is enabled for a fresh staged copy and opens the review workflow. Previously uploaded or used copies cannot be sent through that button again. **Delete** permanently removes the selected local version, including its model, slice, previews, job metadata and verified staging copies. Other versions, shared monitoring evidence, backups and printer history stay intact. A small deletion marker keeps the hidden record out of Jobs. A printer-only history entry can be hidden without deleting files.
 
 **Also delete from printer** starts unchecked. It is available in the secure dashboard for a matching, verified upload when the printer is idle and the queue is empty. Check the displayed filename before confirming. Studio rechecks the printer, binding, upload and file contents before sending one delete request. If the response is lost, inspect printer files before retrying. Local removal follows confirmed printer removal. These operations are not atomic. If local cleanup fails, refresh Jobs and verify both locations. Reimport a model if an older printer-only record lacks a verified source.
+
+
+## Reading an alert
+
+Open **Alert Center** to see the affected screen, what happened and what to check next. **Acknowledge** dismisses the receipt. It does not resolve a printer fault or authorize a transfer or start. A cleared alert needs no action.
+
+- **Model preview** identifies the affected file. If an STL is incomplete, export it again in millimetres. Choose the replacement without losing your current preview on a failed read.
+- **Slicing** links to Jobs so you can check whether a request completed before repeating it.
+- **Detection** can include a local AI inspection suggestion from the current print’s existing camera analysis. The suggestion disappears if evidence is stale or belongs to another print. Guidance works with the advisor disabled. Alert Center sends no files or error messages to a model and cannot act on a recommendation.

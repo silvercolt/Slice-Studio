@@ -23,7 +23,8 @@ const alerts77=installAlerts(async(action,s)=>{
   alerts77.flash('Resume request copied. Paste it into chat when ready.',0,'monitor')
   return
  }
- const page={workspace:'studio',jobs:'history',library:'library'}[action]
+ if(action==='model'||action==='project')return $('file').click()
+ const page={workspace:'studio',jobs:'history',slice:'history',library:'library'}[action]
  if(page){await tab(page);window.scrollTo(0,0);return}
  if(action==='settings')return showSettings()
  if($('monitor').hidden)await tab('monitor')
@@ -46,11 +47,31 @@ function note(msg=''){
  const saved=/^Updated local slot|^Staged on/.test(msg)
  alerts77.flash(msg,saved?0:1,/slot/i.test(msg)?'library':/staged|job/i.test(msg)?'jobs':'workspace')
 }
-function reportError(err){
+function reportError(err,area){
  if(err instanceof InterruptedRead)return
- note(err?.message||'Unexpected dashboard error. Check the printer and reconnect.')
+ const action=err?.alertArea||area
+ const message=err?.message||'The dashboard could not complete this action.'
+ if(typeof action==='string')alerts77.flash(message,1,action)
+ else note(message)
 }
-function act(fn){return async e=>{try{note();await fn(e)}catch(err){reportError(err)}}}
+const onFailure=area=>error=>reportError(error,area)
+function act(fn,area){return async e=>{try{note();await fn(e)}catch(err){reportError(err,area)}}}
+function modelError(name,reason,area){
+ const label=String(name||'Selected file').split(/[\\/]/).pop().replace(/[\r\n]/g,' ').slice(0,96)
+ return Object.assign(new Error(label+' · '+reason),{alertArea:area})
+}
+function previewBuffer(buf,name,area){
+ if(buf.byteLength>=84){
+  const count=new DataView(buf).getUint32(80,true)
+  if(count>0&&84+50*count===buf.byteLength)return buf
+  const header=new TextDecoder().decode(buf.slice(0,80))
+  if(/^solid(?:\s|$)/.test(header.trimStart())&&!header.includes('\0')){
+   const start=new Uint8Array(buf,0,80).indexOf(115)
+   if(start>=0)return buf.slice(start)
+  }
+ }
+ throw modelError(name,'The STL is incomplete or has an invalid triangle count.',area)
+}
 // Only accept known relative routes. Reject dot segments, backslashes, encoded
 // separators and other input that a browser could normalize into a different API.
 const routes=new Set([
@@ -289,8 +310,14 @@ async function refresh(){
 }
 function show(buf,name,source,j=null){
  if(working)return
+ const area=j?'jobs':'model'
+ const geometry=previewBuffer(buf,name,area)
+ let dims
+ try{dims=view.load(geometry,j?.multi)}catch(error){
+  const reason=/units|dimensions/.test(error.message)?'Check STL units and dimensions.':'Could not read the model geometry.'
+  throw modelError(name,reason,area)
+ }
  auto66=false;showing66=j?.id||'';clear66()
- const dims=view.load(buf,j?.multi)
  version++
  model={buf,name}
  job=j
@@ -302,10 +329,16 @@ function show(buf,name,source,j=null){
 }
 async function openFile(f){
  if(!f)return
- if(/\.3mf$/i.test(f.name))return run88(f)
- if(!/\.stl$/i.test(f.name)||f.size>67108864||f.size<84)throw Error('Choose an STL up to 64 MiB.')
- const b=await f.arrayBuffer()
- if(84+50*new DataView(b).getUint32(80,true)!==f.size&&!new TextDecoder().decode(b.slice(0,32)).trimStart().toLowerCase().startsWith('solid'))throw Error('Invalid STL file.')
+ if(/\.3mf$/i.test(f.name)){
+  try{return await run88(f)}catch(error){
+   if(error instanceof InterruptedRead || error.alertArea)throw error
+   const message=error instanceof RangeError ? 'Could not read the 3MF project.' : error.message
+   throw modelError(f.name,message,'project')
+  }
+ }
+ if(!/\.stl$/i.test(f.name)||f.size>67108864||f.size<84)throw modelError(f.name,'Choose a valid STL up to 64 MiB.','model')
+ let b
+ try{b=await f.arrayBuffer()}catch{throw modelError(f.name,'Could not read this file. Choose an accessible local copy.','model')}
  show(b,f.name,'Local model')
 }
 import {mountToolpath} from './pathreview66.js?v=88'
@@ -391,7 +424,11 @@ async function openJob66(j,follow=false){
  const token=++request66,v=version
  if(!follow){auto66=false;seenStage88=Math.max(seenStage88,Date.now()/1000)}
  if(!/^[a-f0-9]{32}$/.test(j.id))throw Error('Invalid saved job identifier.')
- const b=await api('file/'+j.id+'/input.stl')
+ let b
+ try{b=await api('file/'+j.id+'/input.stl')}catch(error){
+  if(error instanceof InterruptedRead)throw error
+  throw modelError(j.name,'Could not load the saved model. Refresh Jobs to check its availability.','jobs')
+ }
  if(token!==request66||working||version!==v)return
  if(!follow){opening88=true;try{await tab('studio')}finally{opening88=false}}
  show(b,j.name,j.printed?'Print #'+j.printed:j.staged?'Staged job':'Saved slice',j)
@@ -484,8 +521,8 @@ async function tab(id){
  if(working)throw Error('Wait for slicing to finish.')
  for(const el of document.querySelectorAll('main > section'))el.hidden=el.id!==id
  for(const b of document.querySelectorAll('[data-tab]'))b.classList.toggle('active',b.dataset.tab===id)
- if(id==='monitor'){view72('Live');snapshot().catch(reportError);status61().catch(reportError)}
- updateMonitor().catch(reportError)
+ if(id==='monitor'){view72('Live');snapshot().catch(onFailure('snapshot'));status61().catch(onFailure('settings'))}
+ updateMonitor().catch(onFailure('monitor'))
  if(id==='history')await jobs()
  if(id==='studio'&&(auto66||job)&&!direct66&&!opening88)await latest66()
  if(id==='library')await refresh()
@@ -494,10 +531,10 @@ document.querySelectorAll('[data-tab]').forEach(el=>el.onclick=act(()=>tab(el.da
 $('reload').onclick=act(jobs);$('refresh').onclick=act(refresh);$('manage').onclick=act(()=>tab('library'))
 $('reset').onclick=()=>view.reset()
 $('upload').onclick=()=>$('file').click()
-$('file').onchange=act(e=>{const f=e.target.files[0];e.target.value='';return openFile(f)})
+$('file').onchange=act(e=>{const f=e.target.files[0];e.target.value='';return openFile(f)},'model')
 window.ondragover=e=>{e.preventDefault();$('drop').hidden=false}
 window.ondragleave=e=>{if(!e.relatedTarget)$('drop').hidden=true}
-window.ondrop=act(async e=>{e.preventDefault();$('drop').hidden=true;if(working)return;await tab('studio');await openFile(e.dataTransfer.files[0])})
+window.ondrop=act(async e=>{e.preventDefault();$('drop').hidden=true;if(working)return;await tab('studio');await openFile(e.dataTransfer.files[0])},'model')
 $('slice').onclick=act(async()=>{
  if(working||!model)return
  if(job?.multi)return run88()
@@ -509,7 +546,7 @@ $('slice').onclick=act(async()=>{
  job=await api('slice?slot='+slot+'&name='+encodeURIComponent(model.name),model.buf,{'Content-Type':'application/octet-stream','X-Profile':JSON.stringify(box.slots[slot-1]),'X-Digest':hash})
  $('source').textContent='Sliced model';result();$('result').scrollIntoView({behavior:'smooth',block:'nearest'})
  }finally{working=false;$('slice').disabled=$('upload').disabled=$('refresh').disabled=false;$('slice').textContent='Slice model  →'}
-})
+},'slice')
 function ranges(){
  const pla=$('mat').value==='PLA', f=$('form').elements
  const a=pla?[190,240,0,65]:[240,270,60,90]
@@ -607,7 +644,7 @@ function controls69(s,lost){
     const result=await api('print-control',{action,controlId:s.controlId,mode:s.mode,confirmed:true})
     msg.textContent=result.message
    }catch(e){msg.textContent=e.message+' Check the Plus4 before retrying.'}
-   finally{$('no').textContent='Cancel';$('yes').textContent='Confirm';busy69=false;updateMonitor().catch(reportError)}
+   finally{$('no').textContent='Cancel';$('yes').textContent='Confirm';busy69=false;updateMonitor().catch(onFailure('monitor'))}
   }
   host.append(button)
  }
@@ -770,7 +807,7 @@ function show82(s,v){
 }
 badge82.onclick=()=>{
  view72('Detection')
- status61().catch(reportError)
+ status61().catch(onFailure('settings'))
  $('vdetail').setAttribute('tabindex','-1')
  $('vdetail').focus()
 }
@@ -794,7 +831,7 @@ async function updateMonitor(){
   const text=s.stale?'Monitor has no fresh readings':!s.online?'Printer not responding':s.phase==='startup'?'Preparing print':s.filamentChange?'Switching filament \u00b7 Slot '+s.filamentChange.source+' \u2192 '+s.filamentChange.target:s.mode
   $('mstatus').classList.toggle('lost',lost)
   $('mstatus').innerHTML='<strong>'+fmt(text.charAt(0).toUpperCase()+text.slice(1))+'</strong><span>'+(lost?'Last good reading ':'Updated ')+mdate(s.good)+'</span>'
-  alerts77.monitor(s,alerts[0])
+  alerts77.monitor(s,alerts[0],scan82)
   mtab.classList.toggle('alertDot',lost||alerts.length>0||Object.keys(s.alerts||{}).length>0)
   const running=['printing','paused'].includes(s.mode)
   $('plate72').hidden=lost||running||s.phase==='startup'
@@ -835,14 +872,14 @@ async function snapshot(){
  }catch{settings.frame(false);$('mimg').hidden=true;$('mplaceholder').hidden=false;$('mplaceholder').textContent='Camera unavailable';$('mwhen').textContent='No current image';alerts77.condition('snapshot','Camera snapshot unavailable. Inspect the Plus4 in person.',1,'snapshot')}
  finally{sBusy=false}
 }
-$('mrefresh').onclick=()=>{updateMonitor().catch(reportError);snapshot().catch(reportError)}
+$('mrefresh').onclick=()=>{updateMonitor().catch(onFailure('monitor'));snapshot().catch(onFailure('snapshot'))}
 $('msnap').onclick=snapshot
 import {installFleet} from './fleet.js'
 installGuide(api,save88,installFleet(api)).catch(reportError)
-const settings=installSettings(api,()=>snapshot().catch(reportError),reportError,()=>refresh().catch(reportError))
-setInterval(()=>{if(!document.hidden)updateMonitor().catch(reportError)},10000)
-document.addEventListener('visibilitychange',()=>{if(!document.hidden){updateMonitor().catch(reportError);snapshot().catch(reportError)}})
-updateMonitor().catch(reportError)
+const settings=installSettings(api,()=>snapshot().catch(onFailure('snapshot')),reportError,()=>refresh().catch(reportError))
+setInterval(()=>{if(!document.hidden)updateMonitor().catch(onFailure('monitor'))},10000)
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){updateMonitor().catch(onFailure('monitor'));snapshot().catch(onFailure('snapshot'))}})
+updateMonitor().catch(onFailure('monitor'))
 
 
 function diagnostics(j){
@@ -868,7 +905,7 @@ async function showSettings(health=false){
  const current=document.querySelector('main > section:not([hidden])')
  if(current && current.id!=='viewSettings')previousTab=current.id
  await tab('viewSettings')
- status61().catch(reportError)
+ status61().catch(onFailure('settings'))
  settings.refreshHealth().catch(reportError)
  refreshComponents().catch(reportError)
  const heading=$(health?'healthHeading':'preferencesTitle')
@@ -950,8 +987,8 @@ $('enablepush').onclick=async()=>{
  }catch(err){$('pushresult').textContent=err.message}
  finally{await status61()}
 }
-setInterval(()=>{if(!document.hidden)status61().catch(reportError)},10000)
-status61().catch(reportError)
+setInterval(()=>{if(!document.hidden)status61().catch(onFailure('settings'))},10000)
+status61().catch(onFailure('settings'))
 
 
 if(location.search==='?monitor')tab('monitor').catch(reportError)
@@ -1286,7 +1323,7 @@ $('acceptApproval').onclick=async()=>{
  if(startNow){
   if(a.accepted!==true||a.filename!==filename)throw Error('Start not confirmed. Check the printer before taking another action.')
   $('approvalInfo').textContent='Start accepted · '+title67(filename)+'. Stay with the printer for the first layers.'
-  modal62.close();updateMonitor().catch(reportError);return
+  modal62.close();updateMonitor().catch(onFailure('monitor'));return
  }
  if(a.armed!==true||a.action!=='resume'||a.filename!==filename||!a.expires)throw Error('Resume approval not confirmed. Check the printer.')
  const name=filename.replace(/^\.cache\//,'')
