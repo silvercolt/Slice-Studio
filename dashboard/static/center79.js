@@ -1,3 +1,48 @@
+// Alerts carry a destination and recovery step. Only approved inspection hints
+// from the existing local advisor may accompany a current camera observation.
+const guidance={
+ workspace:['Workspace','Check the model and settings. Review Jobs before repeating a request.'],
+ model:['Workspace · Model preview','Export the original as a complete binary STL in millimetres, then choose it again.'],
+ project:['Workspace · 3MF import','Check the project in your slicer and open a supported multipart 3MF.'],
+ slice:['Workspace · Slicing','Check Jobs for a completed slice before trying again. Verify the selected spool and model.'],
+ jobs:['Jobs · Saved files','Refresh Jobs and check the saved model before retrying.'],
+ library:['Filaments','Check the selected slot and compare its profile with the installed spool.'],
+ monitor:['Monitor','Check live printer status before taking further action.'],
+ camera:['Monitor · Camera','Check the live view and inspect the print in person.'],
+ detection:['Monitor · Detection','Review the latest camera frame and inspect the print in person.'],
+ temps:['Monitor · Temperature','Compare current and target readings. Check the printer display for faults.'],
+ sensors:['Monitor · Filament','Inspect the spool, feed path and sensor readings.'],
+ retry:['Monitor · Connection','Check the printer directly and refresh status.'],
+ history:['Monitor · History','Review the event and the current printer state.'],
+ settings:['Settings','Review service health and notification permissions.'],
+ snapshot:['Monitor · Camera','Retry the camera and inspect the printer directly if the image is unavailable.'],
+ plate:['Monitor · Plate','Inspect the plate in person before continuing.'],
+ review:['Monitor · Print review','Recheck the printer, plate and selected file before approving.'],
+ resume:['Monitor · Paused print','Resolve the cause of the pause and inspect the print before resuming.']
+}
+const inspectionHints=new Set([
+ 'Inspect for tangled strands near the nozzle',
+ 'Check whether the part has shifted on the bed',
+ 'Inspect the obscured area in person',
+ 'Inspect the edge of the part when the head clears'
+])
+function readable(text){
+ if(/bounds of the DataView|offset is outside|out of bounds of the buffer/i.test(text))return 'The browser could not read the preview data. Reopen the original model or refresh the saved job.'
+ if(/^(?:TypeError|RangeError|SyntaxError|Cannot read properties|undefined is not|Unexpected token|Invalid typed array)/i.test(text))return 'The dashboard could not process the data it received. Refresh the page.'
+ if(/^(?:Failed to fetch|NetworkError|Load failed)/i.test(text))return 'The connection was interrupted. Check whether the operation completed before retrying.'
+ return text
+}
+function describe(item,vision,run){
+ const [source,step]=guidance[item.action]||guidance.monitor
+ const lines=[source,readable(item.text)]
+ if(item.cleared)lines.push('This condition has cleared. No action is required.')
+ else if(item.level>0)lines.push(step)
+ if(run&&item.id==='vision:'+run&&!item.cleared&&vision?.job===run&&inspectionHints.has(vision.advice)){
+  lines.push('Local AI suggestion · '+vision.advice+'.')
+ }
+ return lines.join('\n')
+}
+
 // One pending queue per browser origin. Live conditions and one-time notices
 // have separate lifetimes. Clearing a condition never clears its receipt.
 export function installAlerts(go){
@@ -5,7 +50,7 @@ export function installAlerts(go){
  const $=id=>document.getElementById(id)
  const host=$('toast77'),home=host.parentElement,card=$('card77'),fold=$('fold77'),body=$('body77')
  const labels=['Info','Warning','Critical']
- let collapsed=true,shown='',last='',current=null,signature='',state=read()
+ let latestVision=null,collapsed=true,shown='',last='',current=null,signature='',state=read()
  const identity=a=>JSON.stringify([a.id,a.at,a.text,a.level,a.cleared])
  let seen=new Set(state.queue.map(identity)),timer,manual=false,hover=false,swipe=null,skipClick=0
  function stop(){clearTimeout(timer)}
@@ -71,7 +116,8 @@ export function installAlerts(go){
  }
  function flash(text,level=0,action='monitor'){
   if(!text||(action==='jobs'&&text==='Job deleted.'))return
-  put('notice:'+action+':'+text,text,level,action)
+  const summary=readable(String(text))
+  put('notice:'+action+':'+summary,summary,level,action)
   commit()
  }
  function condition(id,text,level,action){
@@ -79,8 +125,9 @@ export function installAlerts(go){
   else clear(id)
   commit()
  }
- function monitor(s,vision){
+ function monitor(s,vision,scan){
   current=s
+  latestVision=scan?.enabled&&!scan.stale&&s.mode==='printing'?scan:null
   const alerts=new Map(),lost=!s.online||s.stale
   if(lost){
    put('offline',s.online?'Printer readings are stale. Check the Plus4 in person.':'Printer connection lost. Check the Plus4 in person.',2,'retry','single')
@@ -127,7 +174,7 @@ export function installAlerts(go){
   }
   commit()
  }
- const actions={resume:'Review resume',monitor:'Open monitor',camera:'View camera',temps:'View temperatures',sensors:'Check sensors',
+ const actions={model:'Choose STL / 3MF',project:'Choose 3MF',slice:'Check jobs',resume:'Review resume',monitor:'Open monitor',camera:'View camera',temps:'View temperatures',sensors:'Check sensors',
    history:'View history',settings:'Alert settings',detection:'Review detection',retry:'Refresh status',plate:'Review plate',
    approval:'Review upload',workspace:'Open workspace',jobs:'View jobs',library:'View filaments',snapshot:'Retry camera',
    dialog:'Review details',copy:'Copy resume request',review:'Review print'}
@@ -142,7 +189,8 @@ export function installAlerts(go){
   shown=uid
   const level=item?labels[item.level]:''
   const action=modal?'dialog':item?.action
-  const sig=JSON.stringify([uid,action,count,collapsed])
+  const message=item?describe(item,latestVision,current?.controlId):''
+  const sig=JSON.stringify([uid,action,count,collapsed,message])
   if(signature===sig)return
   signature=sig
   host.dataset.level=item?.level??'idle'
@@ -167,10 +215,10 @@ export function installAlerts(go){
   $('severity77').textContent=item.cleared?'Cleared':level
   $('count77').textContent=count+' pending'
   $('time77').textContent=new Date(item.at).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})
-  const message=item.past?'Earlier alert · '+item.text:item.text
-  if(body.textContent!==message){
+  const display=item.past?'Earlier alert · '+message:message
+  if(body.textContent!==display){
    body.setAttribute('role',item.level===2?'alert':'status')
-   body.textContent=message
+   body.textContent=display
   }
   const button=$('action77')
   const related=modal&&(item.action==='review'||item.action==='library'||item.action==='jobs')

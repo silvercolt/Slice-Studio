@@ -2,6 +2,44 @@ import {chatAccess} from './chat.mjs'
 import assert from 'node:assert/strict'
 import {createHash} from 'node:crypto'
 
+async function actionableAlerts({page,go,text,click,stl,printing,monitor,vision}){
+ await page.addInitScript(()=>{
+  const text='Offset is outside the bounds of the DataView'
+  const queue=[{id:'notice:workspace:'+text,text,at:1,level:1,action:'workspace'}]
+  localStorage.setItem('slice-studio.notifications.77',JSON.stringify({queue,live:{},finished:[],first:true}))
+ })
+ await go()
+ await text('#name','Twist cup.stl')
+ await text('#body77','could not read the preview')
+ assert.doesNotMatch(await page.textContent('#body77'),/DataView/)
+ await click('#fold77')
+ await click('#ack77')
+ const truncated=Buffer.alloc(94)
+ truncated.writeUInt32LE(30,80)
+ await page.setInputFiles('#file',{name:'broken.stl',mimeType:'model/stl',buffer:truncated})
+ await text('#body77','Workspace · Model preview')
+ await text('#body77','broken.stl')
+ await text('#body77','binary STL')
+ await text('#name','Twist cup.stl')
+ const chooser=page.waitForEvent('filechooser')
+ await click('#action77')
+ await (await chooser).setFiles({name:'fixed.stl',mimeType:'model/stl',buffer:stl})
+ await text('#name','fixed.stl')
+ await click('#fold77')
+ await click('#ack77')
+ printing('printing')
+ Object.assign(vision,{enabled:true,stale:false,job:monitor.controlId,status:'Possible strand buildup',streak:2,advice:'Inspect for tangled strands near the nozzle'})
+ await click('[data-tab="monitor"]')
+ await text('#body77','Local AI suggestion')
+ await text('#body77','Inspect for tangled strands')
+ vision.job='other'
+ const refreshed=page.waitForResponse(r=>r.url().endsWith('/api/vision'))
+ await click('#mrefresh')
+ await refreshed
+ await page.waitForFunction(()=>!document.querySelector('#body77').textContent.includes('Local AI suggestion'))
+ await text('#body77','Review the latest camera frame')
+}
+
 async function workspace({go,page,click,text,submitted,last,stl,j,state}){
  await go()
  await text('#name','Twist cup.stl')
@@ -979,4 +1017,4 @@ async function coreOffline({go,page,state,text,click,picture,submitted}){
  assert.equal(state.setup.state,'skipped')
 }
 
-export const checks=[chatAccess,coreGuide,coreResume,coreRepair,coreUnavailable,coreOffline,initialReferences,fleetOverview,components,calibration,resumeSetup,settingsPage,setupGuide,detection,referenceChange,toolMapping,requestBoundaries,historyLink,workspaceReconnect,workspaceNavigation,workspaceOffline,browserDiagnostics,partialBrowserChecks,notifications,alerts,workspace,library,history,rawLayers,colors,approval,badReceipt,paused,monitorControls]
+export const checks=[actionableAlerts,chatAccess,coreGuide,coreResume,coreRepair,coreUnavailable,coreOffline,initialReferences,fleetOverview,components,calibration,resumeSetup,settingsPage,setupGuide,detection,referenceChange,toolMapping,requestBoundaries,historyLink,workspaceReconnect,workspaceNavigation,workspaceOffline,browserDiagnostics,partialBrowserChecks,notifications,alerts,workspace,library,history,rawLayers,colors,approval,badReceipt,paused,monitorControls]
