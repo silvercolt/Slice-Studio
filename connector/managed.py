@@ -3,6 +3,7 @@
 import hashlib
 from http.client import HTTPConnection, HTTPSConnection, HTTPException
 import json
+import logging
 import os
 from pathlib import Path
 import socket
@@ -115,7 +116,7 @@ def run():
                 connection.connect(SOCKET)
                 receive(connection)
         except OSError:
-            pass
+            logging.debug("Reference receiver unavailable. Checking installation state.")
         if not FOLDER.exists():
             time.sleep(1)
     references()

@@ -3,6 +3,7 @@
 from contextlib import contextmanager
 import fcntl
 import hashlib
+import logging
 import json
 import math
 import os
@@ -10,6 +11,11 @@ from pathlib import Path
 import re
 import tempfile
 
+TEMPLATE = (
+    Path("/state/template")
+    if os.getenv("STUDIO_PACKAGED") == "1"
+    else Path(__file__).resolve().parent
+) / "multi88.3mf"
 STOCK = "plus4"
 PEI = "Textured PEI Plate"
 PLATES = {
@@ -117,7 +123,7 @@ def catalog(root):
     try:
         options.update(vendor_plates(root))
     except (ValueError, OSError, KeyError, TypeError, OverflowError):
-        pass
+        logging.debug("Vendor plate catalog unavailable. Using validated profiles.")
     packs = root / "profiles" / "hardware"
     if packs.is_dir() and not packs.is_symlink():
         for pack in sorted(packs.iterdir()):
@@ -237,13 +243,13 @@ def install(app, root, guard):
                 store(root(), payload)
                 return store(root())
         except BlockingIOError:
-            abort(409, "A printer operation is running. Wait before changing hardware.")
+            return abort(409, "A printer operation is running. Wait before changing hardware.")
         except RuntimeError:
-            abort(409, "Hardware changed elsewhere. Reload first.")
+            return abort(409, "Hardware changed elsewhere. Reload first.")
         except (TypeError, ValueError, KeyError):
-            abort(400, INVALID)
+            return abort(400, INVALID)
         except OSError:
-            abort(503, "Check hardware storage permissions.")
+            return abort(503, "Check hardware storage permissions.")
 
 
 def matches_spool(item, spool):
@@ -297,9 +303,7 @@ def describe(root, spools, multipart=False):
     check_spools(item, spools)
     path = folder(root, item["profile"])
     if multipart:
-        import multi88
-
-        presets = {"template": file_digest(multipart_template(item, root, multi88.TEMPLATE))}
+        presets = {"template": file_digest(multipart_template(item, root, TEMPLATE))}
     else:
         presets = {k: file_digest(path / (k + ".json")) for k in FILES}
         if spools:

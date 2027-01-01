@@ -21,6 +21,8 @@ def manifest(monkeypatch, tmp_path):
     monkeypatch.setattr(p, "run", run)
     doc = p.generate(SHA, [f"{r}:{p.VERSION} {r}@{DIGEST}" for r in p.ROLES.values()])
     (tmp_path / "release.json").write_text(json.dumps(doc))
+    (tmp_path / "release.sigstore.json").write_text("{}")
+    (tmp_path / "roots.json").write_text("{}")
     return doc, calls
 
 
@@ -34,7 +36,7 @@ def test_official(tmp_path, manifest):
     assert "--deny-self-hosted-runners" in verify
     assert len([c for c in calls if c[1] == "pull"]) == 3
     calls.clear()
-    assert p.resolve(tmp_path, SHA, "roots.json")[0] == proof
+    assert p.resolve(tmp_path, SHA, tmp_path / "roots.json")[0] == proof
     assert "--custom-trusted-root" in calls[0]
     assert not any(c[1] == "pull" for c in calls)
     for field in [*p.metadata(SHA), "images"]:
@@ -47,6 +49,21 @@ def test_official(tmp_path, manifest):
     doc["images"]["vision"]["manifest"] = "latest"
     with pytest.raises(ValueError):
         p.validate(doc, SHA)
+
+
+def test_reject_untrusted_paths(tmp_path, manifest):
+    with pytest.raises(ValueError):
+        p.trusted_path("--untrusted")
+    with pytest.raises(ValueError):
+        p.trusted_path(tmp_path / ".." / "outside")
+    link = tmp_path / "linked"
+    link.symlink_to(tmp_path / "roots.json")
+    with pytest.raises(ValueError):
+        p.resolve(tmp_path, SHA, link)
+    (tmp_path / "release.sigstore.json").write_bytes(b"")
+    with pytest.raises(ValueError):
+        p.resolve(tmp_path, SHA)
+    assert not any(call[0] == "gh" for call in manifest[1])
 
 
 def test_verify_first(tmp_path, manifest, monkeypatch):

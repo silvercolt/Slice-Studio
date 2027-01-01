@@ -36,6 +36,7 @@ export async function fixture(page){
   'fleet/status':{printers:[]},
   box,monitor,vision,channels:{devices:2,mail:true,key:'AAE',last:{event:id,at,title:'Inspection',photo:true}},
   ['review-job/'+id]:{job:j},
+  ['jobs91/'+id+'/review-delete']:{filename,ticket:'single-use'},
   ['run/'+past.id]:{job:past,spec:[filename,'PLA'],events:[event],alerts:[{title:'Check',key:id,at}]},
   ['jobs91/run/'+past.key91]:{events:[{at:at-80,kind:'start',text:'Start'},event,{at:at+11,kind:'end',text:'Completed'}],checks:1,photos:[[at,'/api/jobs91/frame/'+past.key91]]},
   ['staged/'+id+'/upload']:{filename,verified:true,sha256:hash,source_sha256:hash,print_started:false,print_queued:false},
@@ -112,7 +113,7 @@ export async function fixture(page){
   if(key==='approval/review')return reply({...posts.at(-1).data,position:[12],token:'review',until:Date.now()/1000+200,fingerprint:{sha256:hash},slot:1,material:'PLA',nozzle:.4,hotend:210,bed:60,cautions:[],...state.review})
   if(key==='detection-feedback')return reply(u.searchParams.has('key')?{image:picture.toString('base64')}:{frames:[camera]})
   if(key.endsWith('/restage')){
-   const copy={...j,id:'b'.repeat(32),restaged:true,staged:true,at:at+100}
+   const copy={...j,upload:null,id:'b'.repeat(32),restaged:true,staged:true,at:at+100}
    state.jobs.unshift(copy)
    return reply({id:copy.id})
   }

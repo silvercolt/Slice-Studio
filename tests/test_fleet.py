@@ -2,7 +2,7 @@ import json
 import pytest
 import app
 import fleet
-from dashboard import inventory
+from dashboard import inventory, fleet_registry
 
 A = "a" * 32
 B = "b" * 32
@@ -25,7 +25,7 @@ def installation(tmp_path, monkeypatch):
         monkeypatch.setenv(key, str(value))
     for device in (A, B):
         (tmp_path / device).mkdir()
-    monkeypatch.setattr(fleet.studio_config, "ORIGIN", rows[0]["origin"])
+    monkeypatch.setattr(fleet_registry.studio_config, "ORIGIN", rows[0]["origin"])
     monkeypatch.setattr(fleet.setup_checks, "identify", lambda: "A")
     monkeypatch.setattr(fleet.setup_checks, "origin", lambda _: "https://a")
     monkeypatch.setattr(fleet.setup_checks.v6monitor, "fetch", lambda *_: b"\xff\xd8\xff\xd9")
@@ -73,7 +73,7 @@ def test_inventory(installation, monkeypatch):
         "javascript:alert(1)",
     ):
         with pytest.raises(ValueError):
-            fleet.origin(invalid)
+            inventory.origin(invalid)
     with pytest.raises(ValueError):
         fleet.label(" ")
     with pytest.raises(ValueError):

@@ -86,4 +86,6 @@ def install(app):
             )
             return first_references.capture(name, frame)
         except (OSError, ValueError, KeyError):
-            abort(503, "Check timed out or returned invalid data. Verify the configured services.")
+            return abort(
+                503, "Check timed out or returned invalid data. Verify the configured services."
+            )

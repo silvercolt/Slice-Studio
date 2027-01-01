@@ -33,7 +33,7 @@ def site(tmp_path, monkeypatch):
         (tmp_path / p["id"]).mkdir()
     data = dict(current=a["id"], printers=[a, b])
     module = SimpleNamespace(registry=lambda _: data)
-    monkeypatch.setitem(sys.modules, "fleet", module)
+    monkeypatch.setitem(sys.modules, "dashboard.fleet_registry", module)
     monkeypatch.setenv("STUDIO_FLEET_STATUS", str(tmp_path))
     monkeypatch.delenv("STUDIO_VISION", raising=False)
     app = Flask(__name__)

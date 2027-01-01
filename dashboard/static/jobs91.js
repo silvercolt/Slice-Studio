@@ -87,12 +87,13 @@ export function createJobs({$,api,key,fmt,swatch,duration,confirmAction,act,repo
   async function change(action){
    const del=action==='delete'
    const target=j.id||j.runs[Number(body.querySelector('select')?.value||0)].key91
-   if(!await confirmAction(del?(j.id?'Delete this job?':'Delete selected attempt?'):'Restage this slice?',del?'Remove from Slice Studio. Stored files and the printer’s own records are retained.':'Confirm that you reviewed the model, toolpath and colors. This creates a new staged copy without starting a print.'))return
+   const choice=del?await deletion(j):await confirmAction('Restage this slice?','Confirm that you reviewed the model, toolpath and colors. This creates a new staged copy without starting a print.')
+   if(!choice)return
    const msg=body.querySelector('[role=status]')
    body.querySelectorAll('button').forEach(b=>b.disabled=true)
    msg.textContent=del?'Removing…':'Checking the slice and staging a copy…'
    try{
-    const result=await api('jobs91/'+target+'/'+action,{hash:j.hash,confirmed:true})
+    const result=await api('jobs91/'+target+'/'+action,{hash:j.hash,confirmed:true,...(del?choice:{})})
     active=result.id||''
     if(!del){$('filter66').value='all';$('search66').value=''}
     await jobs()
@@ -161,9 +162,37 @@ export function createJobs({$,api,key,fmt,swatch,duration,confirmAction,act,repo
   }
   show(1)
  }
+ async function deletion(j){
+  if(!j.id)return await confirmAction('Hide this print attempt?','Printer files and history will be kept.')?{removeLocal:true}:null
+  const label=document.createElement('label'),box=document.createElement('input')
+  box.type='checkbox';box.disabled=true
+  label.style.cssText='display:block;margin-top:1rem;overflow-wrap:anywhere'
+  box.style.width='auto'
+  const caption=document.createElement('span')
+  caption.textContent=' Also delete from printer · No verified upload'
+  label.append(box,caption)
+  let ticket
+  if(j.upload){
+   caption.textContent=' Checking printer copy…'
+   api('jobs91/'+j.id+'/review-delete',{hash:j.hash,confirmed:true}).then(result=>{
+    if(!result.ticket||result.filename!==j.upload)throw Error('Unavailable')
+    ticket=result.ticket;box.disabled=false
+    caption.textContent=' Also delete from printer · '+j.upload
+   }).catch(()=>{caption.textContent=' Also delete from printer · Requires an idle printer and verified copy'})
+  }
+  const ok=await confirmAction('Permanently delete this job?',(j.name||'This job')+' and its local files will be removed from Slice Studio. Other versions and printer history will stay. Printer files are kept unless selected below.',label)
+  return ok?{removeLocal:true,printer:box.checked?ticket:undefined}:null
+ }
  async function jobs(){
   const seq=sequence()
-  const local=await api('jobs')
+  let local
+  try{local=await api('jobs')}catch{
+   if(current(seq)){
+    loading=true;all=[];draw()
+    $('historyMsg66').textContent='Could not load jobs. Refresh to try again.'
+   }
+   return
+  }
   if(!current(seq))return
   loading=true;all=combine(local,[]);draw()
   $('historyMsg66').textContent='Loading printer history…'

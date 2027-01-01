@@ -27,7 +27,7 @@ export function installAlerts(go){
    const s=JSON.parse(localStorage.getItem(key))
    if(Array.isArray(s?.queue)&&s.live&&Array.isArray(s.finished)){
     // Older clients queued browser diagnostics on reload. Keep all printer receipts.
-    s.queue=s.queue.filter(item=>item.id!=='browser-checks')
+    s.queue=s.queue.filter(item=>item.id!=='browser-checks'&&item.id!=='notice:jobs:Job deleted.')
     delete s.live['browser-checks']
     return s
    }
@@ -70,7 +70,7 @@ export function installAlerts(go){
   for(const [id,values] of items)put(id,...values,group)
  }
  function flash(text,level=0,action='monitor'){
-  if(!text)return
+  if(!text||(action==='jobs'&&text==='Job deleted.'))return
   put('notice:'+action+':'+text,text,level,action)
   commit()
  }
@@ -244,10 +244,9 @@ export function installAlerts(go){
  listen('approvalMessage',msg=>{
   if(/blocked|unavailable|expired|Lower camera|failed|not confirmed|^No matching|error|mismatch|changed|refused/i.test(msg))flash(msg,/not confirmed|uncertain/i.test(msg)?2:1,'review')
  })
- for(const [id,action] of Object.entries({jobResult69:'monitor',pushresult:'settings',plateResult64:'plate',formError:'library',reply70:'detection',historyMsg66:'jobs'})){
+ for(const [id,action] of Object.entries({jobResult69:'monitor',pushresult:'settings',plateResult64:'plate',formError:'library',reply70:'detection'})){
   listen(id,msg=>{
    if(!msg||/^(Waiting|Comparing|Reading|Loading|Check expired|Open the HTTPS)/.test(msg))return
-   if(id==='historyMsg66'&&!/unavailable|error/i.test(msg))return
    flash(msg,/blocked|error|unavailable|inspect|failed|before retrying|denied|unknown|uncertain|could not/i.test(msg)||id==='formError'?1:0,action)
   })
  }

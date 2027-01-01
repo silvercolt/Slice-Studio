@@ -35,7 +35,7 @@ def legacy_label(root):
             if isinstance(label, str) and label.isprintable() and label.strip():
                 return label.strip()[:32]
     except (ValueError, OSError):
-        pass
+        return "Plus4"
     return "Plus4"
 
 
@@ -94,4 +94,4 @@ def install(app, root):
         try:
             return jsonify(store(root(), update))
         except (sqlite3.Error, OSError):
-            abort(503, UNAVAILABLE)
+            return abort(503, UNAVAILABLE)

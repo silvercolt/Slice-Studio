@@ -6,7 +6,7 @@ import time
 
 import pytest
 
-import broker_client
+import broker_transport
 import component_install
 import target_scope
 from tools import fleet_maintenance as safety, lifecycle, recovery
@@ -172,14 +172,16 @@ def test_broker_probe_and_native_cli(fleet, monkeypatch):
         target_scope.require_enabled()
     with pytest.raises(ValueError):
         target_scope.idle_report()
+    monkeypatch.setenv("MOONRAKER_URL", "https://printer.test")
+    monkeypatch.setenv("CAMERA_BASE", "https://camera.test")
     monkeypatch.setenv("STUDIO_FLEET", "1")
     monkeypatch.setattr(target_scope, "REGISTRATION", fleet / A / "registration.json")
     change(fleet / A / "registration.json", enabled=True)
     monkeypatch.setattr(component_install, "idle", lambda: True)
     for busy in (True, False):
 
-        def status(_args, _source, sink, value=busy):
+        def status(_args, _source, sink, _binding, value=busy):
             sink.write(json.dumps(dict(busy=value)).encode())
 
-        monkeypatch.setattr(broker_client, "connect", status)
+        monkeypatch.setattr(broker_transport, "connect", status)
         assert target_scope.idle_report() == [A, "3", not busy]

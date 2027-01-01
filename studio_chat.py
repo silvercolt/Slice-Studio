@@ -212,7 +212,7 @@ def main():
             "Check destinations, trusted certificates and an unused private code path."
         )
     try:
-        server(clients).run(transport="stdio")
+        return server(clients).run(transport="stdio")
     finally:
         args.codes.unlink(missing_ok=True)
 

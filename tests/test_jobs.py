@@ -164,9 +164,11 @@ def test_restage_and_delete(model, monkeypatch):
     assert calls == [["--stage", new.name]]
     assert jobs91.origin(new) == model.name
     assert not (new / "receipt66.json").exists()
-    assert c.post(url + "delete", json=body).status_code == 200
-    assert jobs91.archived(root, model.name)
+    assert c.post(url + "delete", json=body).status_code == 409
     assert (model / "receipt66.json").exists()
+    assert c.post(url + "delete", json=dict(body, removeLocal=True)).status_code == 200
+    assert jobs91.archived(root, model.name)
+    assert not model.exists() and (new / "input.stl").is_file()
 
 
 def test_unique_stage_name(tmp_path, monkeypatch):

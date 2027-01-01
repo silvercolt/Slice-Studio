@@ -13,6 +13,9 @@ concurrency:
   cancel-in-progress: true
 jobs:
   analyze:
+    name: Full CodeQL scan (${{ matrix.language }})
+    env:
+      CODEQL_ACTION_DIFF_INFORMED_QUERIES: "false"
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
@@ -34,3 +37,6 @@ jobs:
       - uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4
         with:
           category: "/language:${{ matrix.language }}"
+          output: "${{ runner.temp }}/codeql-results"
+      - name: Require zero findings in the full checkout
+        run: python3 tools/check_sarif.py "$RUNNER_TEMP/codeql-results"

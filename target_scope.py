@@ -23,7 +23,7 @@ REGISTRATION = Path("/run/registration/registration.json")
 def require_enabled():
     fleet = os.getenv("STUDIO_FLEET")
     if not fleet:
-        return
+        return None
     machine = printer()
     path = (
         REGISTRATION
@@ -103,14 +103,14 @@ def check_connector(raw):
 
 def idle_report():
     import component_install
-    import broker_client
+    import broker_transport
     from io import BytesIO
 
     if os.getenv("STUDIO_FLEET") != "1":
         raise ValueError("Fleet broker required")
     require_enabled()
     output = BytesIO()
-    broker_client.connect(["status"], None, output)
+    broker_transport.connect(["status"], None, output, binding())
     quiet = json.loads(output.getvalue())["busy"] is False and component_install.idle()
     return [printer(), os.environ["STUDIO_BINDING_REVISION"], quiet]
 

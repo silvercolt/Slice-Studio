@@ -72,6 +72,19 @@ def api(resource, **params):
     return r.json()
 
 
+def check_candidate(number, revision):
+    data = api("project_pull_requests/list", branch=None, project=PROJECT)
+    row = next((item for item in data["pullRequests"] if item["key"] == number), None)
+    if not row or row["commit"]["sha"] != revision:
+        raise ValueError("Missing or stale Sonar analysis for this pull request")
+    status = row["status"]
+    if status.get("qualityGateStatus") != "OK" or any(
+        status.get(metric) != 0 for metric in ("bugs", "vulnerabilities", "codeSmells")
+    ):
+        raise ValueError("Resolve all Sonar findings on this revision before merging")
+    print("Sonar reported zero findings on the pull request revision")
+
+
 def latest():
     rows = api("project_analyses/search", project=PROJECT, ps=1)["analyses"]
     return rows[0]["revision"] if rows else None
@@ -97,5 +110,7 @@ def check_main(revision):
 
 if __name__ == "__main__":
     check_reports(Path("reports"))
-    if len(sys.argv) > 1:
+    if len(sys.argv) == 3:
+        check_candidate(sys.argv[1], sys.argv[2])
+    elif len(sys.argv) > 1:
         check_main(sys.argv[1])

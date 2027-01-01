@@ -11,7 +11,7 @@
 | CAD and chat | Fusion, Codex and authorized MCP connections are configured separately. A mesh export must be accessible on the slicing host. Changing the CAD design does not update an existing slice. Export and slice the new revision. |
 | Model and printer | The browser accepts STL files up to 64 MiB in millimetres. Multipart PLA requires a local 3MF template. The presets and plate checks assume a Plus4, Box, 0.4 mm nozzle, textured PEI and a fixed camera. Recalibrate after changing the camera position. |
 | Monitoring | Glare, poor contrast, occlusion and stale telemetry can hide defects. Alerts can be late or wrong. The LLM gives suggestions only. Always confirm printer state and physical conditions in person. |
-| History | Replay uses retained events and snapshots. It cannot recover missing frames or provide continuous video. Deleting a job from the dashboard does not erase files on the host or printer. |
+| History | Replay uses retained events and snapshots. It cannot recover missing frames or provide continuous video. Deleting a local job permanently removes its folder and matched staging copies. Printer files are kept by default. Optional removal requires a verified Studio upload and idle printer with an empty queue. Printer history and monitoring records remain. |
 
 ### QIDI Studio on Ubuntu 26.04
 

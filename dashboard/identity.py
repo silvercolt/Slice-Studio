@@ -34,7 +34,7 @@ def create(path, value):
         try:
             os.link(stream.name, path)
         except FileExistsError:
-            pass
+            return
 
 
 def printer_id(root):

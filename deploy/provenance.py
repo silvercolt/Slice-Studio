@@ -6,6 +6,7 @@ import json
 import os
 from pathlib import Path
 import re
+import stat
 import subprocess
 import tempfile
 
@@ -82,10 +83,30 @@ def validate(doc, commit):
     return images
 
 
+def trusted_path(value):
+    path = Path(value)
+    if not path.is_absolute() or ".." in path.parts or path.resolve(strict=True) != path:
+        raise ValueError("Select an absolute, non-linked evidence path")
+    return path
+
+
+def snapshot(source, destination):
+    path = trusted_path(source)
+    with os.fdopen(os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK), "rb") as stream:
+        if not stat.S_ISREG(os.fstat(stream.fileno()).st_mode):
+            raise ValueError("Evidence must be a regular file")
+        data = stream.read(8 * 1024**2 + 1)
+        if not data or len(data) > 8 * 1024**2:
+            raise ValueError("Invalid evidence size")
+        destination.write_bytes(data)
+
+
 def signed(folder, commit, roots=None):
     with tempfile.TemporaryDirectory() as temp:
         manifest = Path(temp) / "release.json"
-        manifest.write_bytes((folder / "release.json").read_bytes())
+        bundle = Path(temp) / "release.sigstore.json"
+        snapshot(folder / manifest.name, manifest)
+        snapshot(folder / bundle.name, bundle)
         cmd = [
             "gh",
             "attestation",
@@ -94,7 +115,7 @@ def signed(folder, commit, roots=None):
             "--repo",
             REPO,
             "--bundle",
-            str(folder / "release.sigstore.json"),
+            str(bundle),
             "--signer-workflow",
             WORKFLOW,
             "--source-ref",
@@ -108,7 +129,9 @@ def signed(folder, commit, roots=None):
             "--deny-self-hosted-runners",
         ]
         if roots:
-            cmd.extend(["--custom-trusted-root", roots])
+            trusted = Path(temp) / "roots.json"
+            snapshot(roots, trusted)
+            cmd.extend(["--custom-trusted-root", str(trusted)])
         run(*cmd)
         raw = manifest.read_bytes()
         return validate(json.loads(raw), commit), hashlib.sha256(raw).hexdigest()
@@ -138,7 +161,7 @@ def main():
         doc = generate(args.commit, lines)
         Path("release.json").write_text(json.dumps(doc, sort_keys=True))
     else:
-        folder = Path(os.environ["STUDIO_EVIDENCE"])
+        folder = trusted_path(os.environ["STUDIO_EVIDENCE"])
         print(*resolve(folder, args.commit, os.getenv("STUDIO_TRUSTED_ROOT")))
 
 

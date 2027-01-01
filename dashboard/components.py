@@ -11,6 +11,7 @@ import studio_config as config
 from flask import abort, jsonify, request
 
 import broker_client
+import broker_transport
 from route_guards import require_lan_session
 
 
@@ -21,7 +22,7 @@ def call(action):
         )
         return json.loads(reply.stdout)
     except (OSError, ValueError, subprocess.SubprocessError):
-        abort(503, "Manager unavailable. Check the broker and signed catalog.")
+        return abort(503, "Manager unavailable. Check the broker and signed catalog.")
 
 
 def install(app):
@@ -52,7 +53,7 @@ def install(app):
 
 def watch(start):
     def activate():
-        marker = Path(broker_client.ENDPOINT).with_name("vision.ready")
+        marker = Path(broker_transport.ENDPOINT).with_name("vision.ready")
         while not marker.is_file():
             time.sleep(5)
         os.environ["STUDIO_VISION"] = "1"

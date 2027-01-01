@@ -18,7 +18,7 @@ import core_workers
 import component_install
 import execution
 import target_scope
-from broker_client import ENDPOINT
+from broker_transport import ENDPOINT
 
 WORK = Path(os.environ.get("BROKER_WORK", "/work"))
 JOBS = Path("/jobs")

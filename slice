@@ -2,7 +2,6 @@
 """Offline Plus4 slicing. Only --stage publishes a reviewed job to the MCP staging directory."""
 
 import argparse
-import atexit
 import hashlib
 import json
 import os
@@ -58,258 +57,259 @@ if args.delegation and not (
     parser.error("Invalid chat preparation")
 import box42 as box
 
-atexit.register(os.close, hardware.acquire(root))
-device = identity.printer_id(root)
-if args.printer is not None and args.printer != device:
-    parser.error("Printer identity mismatch. Confirm your intended target.")
-if args.hardware:
-    print(json.dumps(dict(printer=device, hardware=hardware.current(root))))
-    raise SystemExit
-if os.getenv("STUDIO_FLEET"):
-    if args.printer is None:
-        parser.error("Choose a printer with --printer ID before operating on a fleet.")
-    import target_scope
+with hardware.lock(root):
+    device = identity.printer_id(root)
+    if args.printer is not None and args.printer != device:
+        parser.error("Printer identity mismatch. Confirm your intended target.")
+    if args.hardware:
+        print(json.dumps(dict(printer=device, hardware=hardware.current(root))))
+        raise SystemExit
+    if os.getenv("STUDIO_FLEET"):
+        if args.printer is None:
+            parser.error("Choose a printer with --printer ID before operating on a fleet.")
+        import target_scope
 
-    target_scope.require_enabled()
-if args.map_slot and not args.stage:
-    parser.error("--map-slot requires --stage")
-if args.slot and not (args.stl or args.assign):
-    parser.error("--slot requires --stl or --assign")
-if args.library:
-    for p in sorted((root / "library").glob("*.json")):
-        s = json.loads(p.read_text())
-        print(p.stem, s["brand"], s["product"], s["rgb"], s["nozzle"], s["bed"])
-    raise SystemExit
-if args.assign:
-    if not args.slot or not re.fullmatch("[A-Za-z0-9_-]{1,60}", args.assign):
-        parser.error("Provide library name and --slot 1-4")
-    s = json.loads((root / "library" / (args.assign + ".json")).read_text())
-    s["slot"] = args.slot
-    box.validate(s, args.slot)
-    tmp = root / "slots" / (uuid.uuid4().hex + ".tmp")
-    tmp.write_text(json.dumps(s, indent=2))
-    tmp.replace(root / "slots" / f"{args.slot}.json")
-    print("Local assignment only. Inspect --slots before --sync-box.")
-    raise SystemExit
-if args.slots:
-    state = box.read()
-    for n, item in state[2].items():
-        local = box.profile(n)
-        item.update(
-            local=local["brand"] + " " + local["product"],
-            sync_required=bool(box.plan(local, state)) if item["configured"] else None,
+        target_scope.require_enabled()
+    if args.map_slot and not args.stage:
+        parser.error("--map-slot requires --stage")
+    if args.slot and not (args.stl or args.assign):
+        parser.error("--slot requires --stl or --assign")
+    if args.library:
+        for p in sorted((root / "library").glob("*.json")):
+            s = json.loads(p.read_text())
+            print(p.stem, s["brand"], s["product"], s["rgb"], s["nozzle"], s["bed"])
+        raise SystemExit
+    if args.assign:
+        if not args.slot or not re.fullmatch("[A-Za-z0-9_-]{1,60}", args.assign):
+            parser.error("Provide library name and --slot 1-4")
+        s = json.loads((root / "library" / (args.assign + ".json")).read_text())
+        s["slot"] = args.slot
+        box.validate(s, args.slot)
+        tmp = root / "slots" / (uuid.uuid4().hex + ".tmp")
+        tmp.write_text(json.dumps(s, indent=2))
+        tmp.replace(root / "slots" / f"{args.slot}.json")
+        print("Local assignment only. Inspect --slots before --sync-box.")
+        raise SystemExit
+    if args.slots:
+        state = box.read()
+        for n, item in state[2].items():
+            local = box.profile(n)
+            item.update(
+                local=local["brand"] + " " + local["product"],
+                sync_required=bool(box.plan(local, state)) if item["configured"] else None,
+            )
+        print(json.dumps(state[2], indent=2))
+        raise SystemExit
+    if args.sync_box:
+        selected = box.profile(args.sync_box)
+        hardware.check_spools(hardware.current(root), [selected])
+        box.sync(selected)
+        raise SystemExit
+    spool = box.profile(args.slot) if args.slot else None
+
+    def abort(msg):
+        raise SystemExit(msg)
+
+    def digest(data):
+        return hashlib.sha256(data).hexdigest()
+
+    def verify(p, spool, item):
+        if p.is_symlink() or not p.is_file() or not 1000 < p.stat().st_size <= 128 * 1024 * 1024:
+            abort("Missing or invalid G-code")
+        raw = p.read_bytes()
+        values = dict(
+            re.findall(r"(?m)^; ([a-z_]+) = ([^\r\n]*)", raw.decode("utf8", errors="replace"))
         )
-    print(json.dumps(state[2], indent=2))
-    raise SystemExit
-if args.sync_box:
-    selected = box.profile(args.sync_box)
-    hardware.check_spools(hardware.current(root), [selected])
-    box.sync(selected)
-    raise SystemExit
-spool = box.profile(args.slot) if args.slot else None
+        hardware.verify_output(values, item, 1)
+        expected_height = (
+            0.16
+            if item["profile"] == hardware.STOCK
+            else float(hardware.load(p.parent / "presets/process.json")["layer_height"])
+        )
+        if (
+            float(values.get("nozzle_diameter", 0)) != item["nozzle"]
+            or float(values.get("layer_height", 0)) != expected_height
+        ):
+            abort("Nozzle or layer height mismatch")
+        for pattern in [
+            rb"QIDIStudio",
+            rb"(?m)^; filament_type = "
+            + (box.plastic(spool).encode() if spool else b"PLA")
+            + rb"\s*$",
+            rb"(?m)^; printer_model = X-Plus 4\s*$",
+            rb"(?m)^PRINT_START ",
+            rb"(?m)^G1 .*E[0-9]",
+            rb"(?m)^M140 S0",
+            rb"(?m)^M104 S0",
+        ]:
+            if not re.search(pattern, raw, re.I):
+                abort("Profile or output check failed: " + str(pattern))
+        return raw
 
+    if args.map_job:
+        args.stage = args.map_job
+    if args.stage:
+        if not re.fullmatch("[0-9a-f]{32}", args.stage):
+            abort("Invalid job ID")
+        job = root / "jobs" / args.stage
+        if not identity.owns(job, device):
+            abort("Printer ownership mismatch.")
+        report = json.loads((job / "report.json").read_text())
+        hardware.require_match(root, job)
+        raw = verify(job / "output.gcode", report.get("spool"), hardware.current(root))
+        if digest(raw) != report["sha256"]:
+            abort("Output changed after slicing")
+        if report.get("spool"):
+            selected = box.profile(report["spool"]["slot"])
+            if selected != report["spool"]:
+                abort("Spool settings changed. Re-slice.")
+            ids = box.ids(selected)
+            prefix = "plus4-s%d-v%d-f%d-c%d-" % (
+                selected["slot"],
+                ids["vendor"],
+                ids["filament"],
+                ids["color"],
+            )
+        else:
+            abort("Select a Box slot when slicing before staging this job.")
+        import tracking67
 
-def abort(msg):
-    raise SystemExit(msg)
+        dest = stage / (prefix + args.stage + ".gcode")
+        if not args.map_job and (
+            dest.exists() or any(x["identity"] == dest.name for x in tracking67.index().values())
+        ):
+            abort("Already staged")
+        box.verify_slot(selected, args.map_slot or bool(args.map_job))
+        if args.map_job:
+            print("T0 verified for slot", selected["slot"])
+            raise SystemExit
+        title = (
+            json.loads((job / "dashboard.json").read_text())["name"]
+            if (job / "dashboard.json").is_file()
+            else "Fusion Model"
+        )
+        occupied = [
+            x["path"] for x in json.loads(box.get("/server/files/list?root=gcodes"))["result"]
+        ]
+        dest = tracking67.publish(dest.name, raw, title, occupied)
+        print(dest, digest(raw))
+        raise SystemExit
+    src = args.stl
+    if (
+        src.suffix.lower() != ".stl"
+        or src.is_symlink()
+        or not src.is_file()
+        or not 0 < src.stat().st_size <= 128 * 1024 * 1024
+    ):
+        abort("Expected a regular STL up to 128 MiB")
+    if shutil.disk_usage(root).free < 1200 * 1024 * 1024:
+        abort("Insufficient free space on /var. Review old jobs.")
+    jid = uuid.uuid4().hex
+    job = root / "jobs" / jid
+    job.mkdir()
+    identity.create(job / "printer.json", device)
+    print("Job", job, flush=True)
+    shutil.copyfile(src, job / "input.stl")
+    profiles = box.prepare(root, job, spool)
+    item = hardware.load(job / "hardware.json")
+    image = "slice-studio-qidi:2.7.2.73"
+    import broker_jobs
+    import broker_client
 
-
-def digest(data):
-    return hashlib.sha256(data).hexdigest()
-
-
-def verify(p, spool):
-    if p.is_symlink() or not p.is_file() or not 1000 < p.stat().st_size <= 128 * 1024 * 1024:
-        abort("Missing or invalid G-code")
-    raw = p.read_bytes()
-    values = dict(
-        re.findall(r"(?m)^; ([a-z_]+) = ([^\r\n]*)", raw.decode("utf8", errors="replace"))
+    cmd = broker_jobs.slicer(job, image, False)
+    cmd = slicer_runtime.command(cmd, job, profiles)
+    if cmd[0] != "docker" and not broker_client.managed():
+        image = "native:QIDI-Studio-2.7.2.73"
+    with (job / "slice.log").open("wb") as log:
+        result = subprocess.run(cmd, cwd=job, stdout=log, stderr=subprocess.STDOUT, timeout=900)
+    if result.returncode:
+        abort("Slicing failed. See slice.log")
+    files = list(job.glob("*.gcode"))
+    if len(files) != 1:
+        abort("Expected one G-code output")
+    status = json.loads((job / "result.json").read_text())
+    if status.get("return_code") != 0 or len(status.get("sliced_plates", [])) != 1:
+        abort("Expected one successful plate")
+    messages = sorted(
+        {
+            line.split("[error]", 1)[1].strip()[:200]
+            for line in (job / "slice.log").read_text(errors="replace").splitlines()
+            if "[error]" in line
+        }
     )
-    hardware.verify_output(values, item, 1)
-    expected_height = (
-        0.16
-        if item["profile"] == hardware.STOCK
-        else float(hardware.load(p.parent / "presets/process.json")["layer_height"])
+    raw = verify(files[0], spool, item)
+    if ("; curr_bed_type = " + item["plate"]).encode() not in raw.splitlines():
+        abort("Unexpected plate")
+    if spool:
+        text = raw.decode("utf-8", errors="replace")
+        lines = set(text.splitlines())
+        for line in [
+            f"PRINT_START BED={spool['bed']} HOTEND={spool['nozzle']} CHAMBER=0 EXTRUDER=0",
+            f"; filament_vendor = {spool['brand']}",
+            f"; filament_colour = {spool['rgb']}",
+            f"; nozzle_temperature = {spool['nozzle']}",
+            f"; {hardware.PLATES[item['plate']]} = {spool['bed']}",
+            "T0",
+        ]:
+            if line not in lines:
+                abort("Slicer output mismatch: " + line)
+        if set(re.findall(r"(?m)^T(\d+)", text)) != {"0"}:
+            abort("Unexpected tool selection")
+        for cmd, temp in re.findall(r"(?m)^M(104|109|140|190)\s+S([\d.]+)", text):
+            if float(temp) not in (0, spool["nozzle" if cmd in ("104", "109") else "bed"]):
+                abort("Unexpected temperature command")
+    # Supply the QIDI Studio duration in the older Moonraker comment format too.
+    times = re.findall(
+        rb"(?m)^; model printing time: [^;\n]+; total estimated time: ([0-9dhms ]+)$", raw
     )
     if (
-        float(values.get("nozzle_diameter", 0)) != item["nozzle"]
-        or float(values.get("layer_height", 0)) != expected_height
+        len(times) == 1
+        and re.fullmatch(rb"(?:[0-9]+[dhms] ?){1,4}", times[0])
+        and b"; estimated printing time" not in raw
     ):
-        abort("Nozzle or layer height mismatch")
-    for pattern in [
-        rb"QIDIStudio",
-        rb"(?m)^; filament_type = " + (box.plastic(spool).encode() if spool else b"PLA") + rb"\s*$",
-        rb"(?m)^; printer_model = X-Plus 4\s*$",
-        rb"(?m)^PRINT_START ",
-        rb"(?m)^G1 .*E[0-9]",
-        rb"(?m)^M140 S0",
-        rb"(?m)^M104 S0",
-    ]:
-        if not re.search(pattern, raw, re.I):
-            abort("Profile or output check failed: " + str(pattern))
-    return raw
+        raw += b"\n; estimated printing time (normal mode) = " + times[0] + b"\n"
+        files[0].write_bytes(raw)
+        if verify(files[0], spool, item) != raw:
+            abort("Timing metadata failed verification")
+    from qidi_preview import attach, label
 
-
-if args.map_job:
-    args.stage = args.map_job
-if args.stage:
-    if not re.fullmatch("[0-9a-f]{32}", args.stage):
-        abort("Invalid job ID")
-    job = root / "jobs" / args.stage
-    if not identity.owns(job, device):
-        abort("Printer ownership mismatch.")
-    report = json.loads((job / "report.json").read_text())
-    hardware.require_match(root, job)
-    item = hardware.current(root)
-    raw = verify(job / "output.gcode", report.get("spool"))
-    if digest(raw) != report["sha256"]:
-        abort("Output changed after slicing")
-    if report.get("spool"):
-        selected = box.profile(report["spool"]["slot"])
-        if selected != report["spool"]:
-            abort("Spool settings changed. Re-slice.")
-        ids = box.ids(selected)
-        prefix = "plus4-s%d-v%d-f%d-c%d-" % (
-            selected["slot"],
-            ids["vendor"],
-            ids["filament"],
-            ids["color"],
-        )
-    else:
-        abort("Select a Box slot when slicing before staging this job.")
-    import tracking67
-
-    dest = stage / (prefix + args.stage + ".gcode")
-    if not args.map_job and (
-        dest.exists() or any(x["identity"] == dest.name for x in tracking67.index().values())
-    ):
-        abort("Already staged")
-    box.verify_slot(selected, args.map_slot or bool(args.map_job))
-    if args.map_job:
-        print("T0 verified for slot", selected["slot"])
-        raise SystemExit
-    title = (
-        json.loads((job / "dashboard.json").read_text())["name"]
-        if (job / "dashboard.json").is_file()
-        else "Fusion Model"
+    title = label(args.model_name or src.name)
+    raw = attach(raw, (job / "input.stl").read_bytes(), title)
+    raw = raw.replace(
+        b"; HEADER_BLOCK_END",
+        b"; HEADER_BLOCK_END\n; Slice Studio job ID: " + jid.encode("ascii"),
+        1,
     )
-    occupied = [x["path"] for x in json.loads(box.get("/server/files/list?root=gcodes"))["result"]]
-    dest = tracking67.publish(dest.name, raw, title, occupied)
-    print(dest, digest(raw))
-    raise SystemExit
-src = args.stl
-if (
-    src.suffix.lower() != ".stl"
-    or src.is_symlink()
-    or not src.is_file()
-    or not 0 < src.stat().st_size <= 128 * 1024 * 1024
-):
-    abort("Expected a regular STL up to 128 MiB")
-if shutil.disk_usage(root).free < 1200 * 1024 * 1024:
-    abort("Insufficient free space on /var. Review old jobs.")
-jid = uuid.uuid4().hex
-job = root / "jobs" / jid
-job.mkdir()
-identity.create(job / "printer.json", device)
-print("Job", job, flush=True)
-shutil.copyfile(src, job / "input.stl")
-profiles = box.prepare(root, job, spool)
-item = hardware.load(job / "hardware.json")
-image = "slice-studio-qidi:2.7.2.73"
-import broker_jobs
-import broker_client
-
-cmd = broker_jobs.slicer(job, image, False)
-cmd = slicer_runtime.command(cmd, job, profiles)
-if cmd[0] != "docker" and not broker_client.managed():
-    image = "native:QIDI-Studio-2.7.2.73"
-with (job / "slice.log").open("wb") as log:
-    result = subprocess.run(cmd, cwd=job, stdout=log, stderr=subprocess.STDOUT, timeout=900)
-if result.returncode:
-    abort("Slicing failed. See slice.log")
-files = list(job.glob("*.gcode"))
-if len(files) != 1:
-    abort("Expected one G-code output")
-status = json.loads((job / "result.json").read_text())
-if status.get("return_code") != 0 or len(status.get("sliced_plates", [])) != 1:
-    abort("Expected one successful plate")
-messages = sorted(
-    {
-        line.split("[error]", 1)[1].strip()[:200]
-        for line in (job / "slice.log").read_text(errors="replace").splitlines()
-        if "[error]" in line
-    }
-)
-raw = verify(files[0], spool)
-if ("; curr_bed_type = " + item["plate"]).encode() not in raw.splitlines():
-    abort("Unexpected plate")
-if spool:
-    text = raw.decode("utf-8", errors="replace")
-    lines = set(text.splitlines())
-    for line in [
-        f"PRINT_START BED={spool['bed']} HOTEND={spool['nozzle']} CHAMBER=0 EXTRUDER=0",
-        f"; filament_vendor = {spool['brand']}",
-        f"; filament_colour = {spool['rgb']}",
-        f"; nozzle_temperature = {spool['nozzle']}",
-        f"; {hardware.PLATES[item['plate']]} = {spool['bed']}",
-        "T0",
-    ]:
-        if line not in lines:
-            abort("Slicer output mismatch: " + line)
-    if set(re.findall(r"(?m)^T(\d+)", text)) != {"0"}:
-        abort("Unexpected tool selection")
-    for cmd, temp in re.findall(r"(?m)^M(104|109|140|190)\s+S([\d.]+)", text):
-        if float(temp) not in (0, spool["nozzle" if cmd in ("104", "109") else "bed"]):
-            abort("Unexpected temperature command")
-# Supply the QIDI Studio duration in the older Moonraker comment format too.
-times = re.findall(
-    rb"(?m)^; model printing time: [^;\n]+; total estimated time: ([0-9dhms ]+)$", raw
-)
-if (
-    len(times) == 1
-    and re.fullmatch(rb"(?:[0-9]+[dhms] ?){1,4}", times[0])
-    and b"; estimated printing time" not in raw
-):
-    raw += b"\n; estimated printing time (normal mode) = " + times[0] + b"\n"
     files[0].write_bytes(raw)
-    if verify(files[0], spool) != raw:
-        abort("Timing metadata failed verification")
-from qidi_preview import attach, label
-
-title = label(args.model_name or src.name)
-raw = attach(raw, (job / "input.stl").read_bytes(), title)
-raw = raw.replace(
-    b"; HEADER_BLOCK_END", b"; HEADER_BLOCK_END\n; Slice Studio job ID: " + jid.encode("ascii"), 1
-)
-files[0].write_bytes(raw)
-if verify(files[0], spool) != raw:
-    abort("Thumbnail verification failed")
-(job / "dashboard.json").write_text(json.dumps({"name": title + ".stl"}))
-files[0].rename(job / "output.gcode")
-report = {
-    "spool": spool,
-    "hardware": item,
-    "printer": device,
-    "job": jid,
-    "image": image,
-    "input_sha256": digest((job / "input.stl").read_bytes()),
-    "sha256": digest(raw),
-    "bytes": len(raw),
-    "profiles": {p.stem: json.loads(p.read_text())["name"] for p in profiles.glob("*.json")},
-    "review_required": True,
-    "slicer_log_errors": messages,
-    "filaments": status["sliced_plates"][0].get("filaments"),
-}
-if args.delegation:
-    report["delegation"] = dict(
-        grant=args.delegation[0], request=args.delegation[1], job=jid, hash=report["sha256"]
-    )
-if box.walnut(spool):
-    report["material_review"] = dict(
-        nominal_g=spool["net_g"],
-        estimated_g=sum(f["total_used_g"] for f in report["filaments"]),
-        density_assumed_g_cm3=1.2,
-        profile="OVV3D Walnut",
-        source="Spool label",
-    )
-(job / "report.json").write_text(json.dumps(report, indent=2))
-print(json.dumps(report, indent=2))
+    if verify(files[0], spool, item) != raw:
+        abort("Thumbnail verification failed")
+    (job / "dashboard.json").write_text(json.dumps({"name": title + ".stl"}))
+    files[0].rename(job / "output.gcode")
+    report = {
+        "spool": spool,
+        "hardware": item,
+        "printer": device,
+        "job": jid,
+        "image": image,
+        "input_sha256": digest((job / "input.stl").read_bytes()),
+        "sha256": digest(raw),
+        "bytes": len(raw),
+        "profiles": {p.stem: json.loads(p.read_text())["name"] for p in profiles.glob("*.json")},
+        "review_required": True,
+        "slicer_log_errors": messages,
+        "filaments": status["sliced_plates"][0].get("filaments"),
+    }
+    if args.delegation:
+        report["delegation"] = dict(
+            grant=args.delegation[0], request=args.delegation[1], job=jid, hash=report["sha256"]
+        )
+    if box.walnut(spool):
+        report["material_review"] = dict(
+            nominal_g=spool["net_g"],
+            estimated_g=sum(f["total_used_g"] for f in report["filaments"]),
+            density_assumed_g_cm3=1.2,
+            profile="OVV3D Walnut",
+            source="Spool label",
+        )
+    (job / "report.json").write_text(json.dumps(report, indent=2))
+    print(json.dumps(report, indent=2))

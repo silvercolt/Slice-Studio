@@ -33,3 +33,8 @@ Dashboard changes require a session-bound Flask-WTF token in X-CSRFToken. The br
 Review Bandit low-severity findings even when the blocking checks succeed. The code quality workflow enforces the Ruff complexity limit in `pyproject.toml`. Two B108 annotations identify Docker tmpfs mount arguments in the slicers. The paths refer to an isolated container filesystem. Dependency auditing uses OSV for every resolved package version, including upstream development builds. It has no advisory allowlist. If it reports a vulnerable version, inspect the affected path and test a patched release before deployment.
 
 References include [SonarQube Cloud and GitHub Actions](https://docs.sonarsource.com/sonarqube-cloud/advanced-setup/ci-based-analysis/github-actions-for-sonarcloud), [automatic analysis](https://docs.sonarsource.com/sonarqube-cloud/advanced-setup/automatic-analysis), [CodeQL](https://github.com/github/codeql-action) and the [ZAP baseline](https://www.zaproxy.org/docs/docker/baseline-scan/).
+
+
+## Merge checks
+
+The main branch requires both full CodeQL scans, lint, dependencies, security scans, OWASP, unit tests, Sonar and the four Docker compatibility jobs. The CodeQL workflow checks the raw Python and JavaScript SARIF reports for the entire candidate, including unchanged code. Missing reports, unsuccessful analysis and any finding block the job. Keep job names synchronized with the repository ruleset. GitHub additionally enforces all CodeQL and Code Quality severities. Review security findings before merging. A skipped third-party scan does not establish a clean result.

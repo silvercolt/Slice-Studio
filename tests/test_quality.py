@@ -106,3 +106,18 @@ def test_regression(metrics, metric, value):
     metrics[metric] = value
     with pytest.raises(ValueError, match=metric):
         quality.check_main("tested")
+
+
+def test_candidate_requires_matching_clean_revision(monkeypatch):
+    status = dict(bugs=0, vulnerabilities=0, codeSmells=0, qualityGateStatus="OK")
+    row = dict(key="9", commit=dict(sha="tested"), status=status)
+    monkeypatch.setattr(quality, "api", lambda *a, **kw: dict(pullRequests=[row]))
+    quality.check_candidate("9", "tested")
+    with pytest.raises(ValueError):
+        quality.check_candidate("9", "older")
+    with pytest.raises(ValueError):
+        quality.check_candidate("10", "tested")
+    for metric in status:
+        row["status"] = dict(status, **{metric: 1})
+        with pytest.raises(ValueError):
+            quality.check_candidate("9", "tested")
