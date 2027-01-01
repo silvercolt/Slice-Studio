@@ -331,8 +331,9 @@ async function openFile(f){
  if(!f)return
  if(/\.3mf$/i.test(f.name)){
   try{return await run88(f)}catch(error){
-   if(error instanceof InterruptedRead||error.alertArea)throw error
-   throw modelError(f.name,error instanceof RangeError?'Could not read the 3MF project.':error.message,'project')
+   if(error instanceof InterruptedRead || error.alertArea)throw error
+   const message=error instanceof RangeError ? 'Could not read the 3MF project.' : error.message
+   throw modelError(f.name,message,'project')
   }
  }
  if(!/\.stl$/i.test(f.name)||f.size>67108864||f.size<84)throw modelError(f.name,'Choose a valid STL up to 64 MiB.','model')
